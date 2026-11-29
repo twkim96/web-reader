@@ -1,4 +1,4 @@
-import React, { useCallback, useState, useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useState, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { Book, UserProgress, ViewerSettings } from '../../types';
 import { ManageModal } from '../ManageModal';
 import { ShelfSearchModal } from '../ShelfSearchModal';
@@ -33,6 +33,15 @@ import {
 } from './progressiveBooks';
 import { useShelfBookCovers } from './useShelfBookCovers';
 import { installSampleBooks } from '../../lib/sampleBook';
+
+const desktopTagLayout = '(min-width: 640px)';
+const shouldMeasureListTags = () => !window.matchMedia(desktopTagLayout).matches;
+const measureListTagsOnServer = () => false;
+const subscribeTagLayout = (onChange: () => void) => {
+  const query = window.matchMedia(desktopTagLayout);
+  query.addEventListener('change', onChange);
+  return () => query.removeEventListener('change', onChange);
+};
 
 interface ShelfProps {
   books: Book[];
@@ -115,9 +124,10 @@ export const Shelf: React.FC<ShelfProps> = ({
   const loadMorePendingRef = useRef(false);
   const visibleBookCountRef = useRef(SHELF_PAGE_SIZE);
 
-  const theme = getThemeClasses(settings);
+  const theme = useMemo(() => getThemeClasses(settings), [settings]);
   const themeBackgroundColor = getThemeColors(settings).bg;
   const { viewMode, sortMode, toggleViewMode, setSortMode } = useShelfPreferences();
+  const measureListTags = useSyncExternalStore(subscribeTagLayout, shouldMeasureListTags, measureListTagsOnServer);
   const catalog = usePublicBookCatalog(books, books.length > 0 || showSearch || showFilter);
   const { offlineIds, refreshOfflineBookIds } = useOfflineBookIds(books);
   const preparedBooks = usePreparedShelfBooks(books, progress, catalog.booksById);
@@ -459,12 +469,13 @@ export const Shelf: React.FC<ShelfProps> = ({
                 progress={progress[book.id]}
                 isDownloaded={isOfflineMode || offlineIds.has(book.id)}
                 viewMode={viewMode}
+                measureListTags={viewMode === 'list' && measureListTags}
                 theme={theme}
                 themeBackgroundColor={themeBackgroundColor}
                 catalog={catalog.booksById.get(book.id)}
                 coverUrl={coverUrls.get(book.id)}
                 onOpen={onOpen}
-                onDeleteProgress={() => setPendingDeleteProgressId(book.id)}
+                onDeleteProgress={setPendingDeleteProgressId}
                 onRequestBookInfo={handleRequestBookInfo}
               />
             ))}

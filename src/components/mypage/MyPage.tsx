@@ -2,7 +2,7 @@
 
 import type { SharedDriveConnection } from './SharedDriveImport';
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Archive, AtSign, BookCopy, BookOpen, ChartNoAxesColumn, Check, Cloud, Compass, Hash, House, Library, LockKeyhole, Plus, Search, Settings2, X } from 'lucide-react';
 import type { Book, ThemeClasses, UserProgress } from '../../types';
 import { isGuestOwner, type OwnerKey } from '../../lib/ownerIdentity';
@@ -68,10 +68,11 @@ const catalogSorts = [
 const wishlistSorts = [['saved', '최근 담은 순'], ...catalogSorts] as const;
 const recommendationSorts = [['recommended', '추천순'], ...catalogSorts] as const;
 type CatalogSort = typeof catalogSorts[number][0];
+const compareKoreanText = new Intl.Collator('ko').compare;
 const bookOrder: Record<CatalogSort, (a: DiscoveryBook, b: DiscoveryBook) => number> = {
-  title: (a, b) => a.title.localeCompare(b.title, 'ko'),
-  popular: (a, b) => (b.popularity ?? -1) - (a.popularity ?? -1) || a.title.localeCompare(b.title, 'ko'),
-  views: (a, b) => (b.sourceCount ?? -1) - (a.sourceCount ?? -1) || a.title.localeCompare(b.title, 'ko'),
+  title: (a, b) => compareKoreanText(a.title, b.title),
+  popular: (a, b) => (b.popularity ?? -1) - (a.popularity ?? -1) || compareKoreanText(a.title, b.title),
+  views: (a, b) => (b.sourceCount ?? -1) - (a.sourceCount ?? -1) || compareKoreanText(a.title, b.title),
 };
 const sourceCountFormat = new Intl.NumberFormat('ko', { notation: 'compact', maximumFractionDigits: 1 });
 type DiscoveryList = {
@@ -141,7 +142,7 @@ function getDiscoveryList(rows: readonly DiscoveryBook[], sort: CatalogSort): Di
       for (const name of book.tags) counts.set(name, (counts.get(name) ?? 0) + 1);
     }
     const tags = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 120)
-      .map(([name]) => name).sort((a, b) => a.localeCompare(b, 'ko'));
+      .map(([name]) => name).sort(compareKoreanText);
     const catalogTags = [...counts].map(([label, titleCount], id) => ({ id, label, titleCount }));
     finishDiscoveryTiming('search', started);
     return { searchableTitles, genres: [...genres].sort(), tags, catalogTags };
@@ -415,37 +416,44 @@ export function MyPage(props: Props) {
   const genres = discoveryList?.genres ?? [];
   const tags = discoveryList?.tags ?? [];
   const tagMode = query.trim().startsWith('#');
-  const tagQuery = tagMode ? normalizeShelfTagQuery(query.trim().slice(1)) : '';
   const authorMode = query.trim().startsWith('@');
-  const authorQuery = authorMode ? query.trim().slice(1).trim() : '';
+  const searchInput = useMemo(() => ({ query, exactAuthor }), [query, exactAuthor]);
+  const deferredSearch = useDeferredValue(searchInput);
+  const searchPending = deferredSearch !== searchInput;
+  const deferredQuery = deferredSearch.query.trim();
+  const searchByTag = deferredQuery.startsWith('#');
+  const searchByAuthor = deferredQuery.startsWith('@');
+  const tagQuery = searchByTag ? normalizeShelfTagQuery(deferredQuery.slice(1)) : '';
+  const authorQuery = searchByAuthor ? deferredQuery.slice(1).trim() : '';
   const tagMatches = useMemo(() => {
-    if (!tagMode || !discovering || bookId || !catalog) return [];
-    const { catalogTags } = getDiscoveryList(catalog, discoverySort);
-    return searchPublicBookCatalogTags(catalogTags, tagQuery, Infinity);
-  }, [bookId, catalog, discovering, discoverySort, tagMode, tagQuery]);
-  const availableTagSuggestions = tagMatches.filter(({ label }) => !selectedTags.includes(label));
-  const tagSuggestions = tagQuery ? availableTagSuggestions : availableTagSuggestions.slice(0, 8);
+    if (!searchByTag || !discovering || bookId || !catalog) return [];
+    return searchPublicBookCatalogTags(getDiscoveryList(catalog, discoverySort).catalogTags, tagQuery, Infinity);
+  }, [bookId, catalog, discovering, discoverySort, searchByTag, tagQuery]);
   const authorMatches = useMemo(() => {
-    if (exactAuthor || !authorQuery || !discovering || bookId || !catalog) return [];
+    if (deferredSearch.exactAuthor || !authorQuery || !discovering || bookId || !catalog) return [];
     return searchDiscoveryAuthors(catalog, authorQuery);
-  }, [authorQuery, bookId, catalog, discovering, exactAuthor]);
-  const suggestions = tagMode ? tagSuggestions : authorMatches.slice(0, 24).map(({ label, books }) => ({
-    label, titleCount: books.size,
-  }));
+  }, [authorQuery, bookId, catalog, deferredSearch.exactAuthor, discovering]);
+  const suggestions = useMemo(() => {
+    if (!searchByTag) {
+      return authorMatches.slice(0, 24).map(({ label, books }) => ({ label, titleCount: books.size }));
+    }
+    const available = tagMatches.filter(({ label }) => !selectedTags.includes(label));
+    return tagQuery ? available : available.slice(0, 8);
+  }, [authorMatches, searchByTag, selectedTags, tagMatches, tagQuery]);
   const discoveryResults = useMemo(() => {
     if (!discovering || bookId || !catalog) return [];
     const { books, searchableTitles } = getDiscoveryList(catalog, discoverySort);
-    const normalized = authorMode ? authorQuery : query.trim().normalize('NFC').toLocaleLowerCase();
+    const normalized = searchByAuthor ? authorQuery : deferredQuery.normalize('NFC').toLocaleLowerCase();
     if (!normalized && !source && !genre && !selectedTags.length) return books;
     const started = startDiscoveryTiming();
     const matchingTags = new Set(tagMatches.map(({ label }) => label));
-    const authorBooks = authorQuery && exactAuthor
+    const authorBooks = searchByAuthor && (deferredSearch.exactAuthor
       ? getDiscoveryAuthorBooks(catalog, authorQuery)
-      : new Set(authorMatches.flatMap((entry) => [...entry.books]));
+      : new Set(authorMatches.flatMap((entry) => [...entry.books])));
     const matchesQuery = (book: DiscoveryBook) => {
       if (!normalized) return true;
-      if (authorMode) return authorBooks?.has(book) ?? false;
-      if (tagMode) return book.tags.some((name) => matchingTags.has(name));
+      if (searchByAuthor) return Boolean(authorBooks && authorBooks.has(book));
+      if (searchByTag) return book.tags.some((name) => matchingTags.has(name));
       return (searchableTitles.get(book.id) ?? [book.title.normalize('NFC').toLocaleLowerCase()])
         .some((title) => title.includes(normalized));
     };
@@ -457,7 +465,7 @@ export function MyPage(props: Props) {
     ));
     finishDiscoveryTiming('filter', started);
     return filtered;
-  }, [authorMatches, authorMode, authorQuery, bookId, catalog, discovering, discoverySort, exactAuthor, genre, query, selectedTags, source, tagMode, tagMatches]);
+  }, [authorMatches, authorQuery, bookId, catalog, deferredQuery, deferredSearch.exactAuthor, discovering, discoverySort, genre, searchByAuthor, searchByTag, selectedTags, source, tagMatches]);
   useLayoutEffect(() => {
     if (!discovering || bookId) {
       discoveryStarted.current = undefined;
@@ -505,6 +513,15 @@ export function MyPage(props: Props) {
     applyDiscoverySearch(search);
     navigate('discover', preset, search);
     discoverySearchRef.current?.focus();
+  };
+  const firstSuggestion = () => {
+    if (!searchPending) return suggestions[0]?.label;
+    const value = query.trim().slice(1);
+    if (tagMode && discoveryList) {
+      return searchPublicBookCatalogTags(discoveryList.catalogTags, normalizeShelfTagQuery(value), Infinity)
+        .find(({ label }) => !selectedTags.includes(label))?.label;
+    }
+    if (authorMode && catalog && !exactAuthor) return searchDiscoveryAuthors(catalog, value)[0]?.label;
   };
   const detailLabel = tabLabels[tab];
   const activeGroup = primaryMenu.find(({ tabs }) => tabs.some((id) => id === (showRecommendationList ? 'overview' : tab)));
@@ -736,14 +753,16 @@ export function MyPage(props: Props) {
                 <input ref={discoverySearchRef} aria-label="도서 제목, 작가 또는 태그 검색" value={query}
                   onChange={(event) => { setQuery(event.target.value); setExactAuthor(false); setVisibleCount(60); }}
                   onKeyDown={(event) => {
-                    if (event.key === 'Enter' && !event.nativeEvent.isComposing && suggestions[0]) {
+                    if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                      const label = firstSuggestion();
+                      if (!label) return;
                       event.preventDefault();
-                      selectSuggestion(suggestions[0].label);
+                      selectSuggestion(label);
                     }
                   }}
                   placeholder="제목, @작가명 또는 #태그 검색" className="min-h-8 min-w-0 flex-1 basis-36 bg-transparent text-sm outline-none" />
               </div>
-              {suggestions.length > 0 && (
+              {!searchPending && suggestions.length > 0 && (
                 <DiscoverySuggestions key={tagMode ? `#${tagQuery}` : query}
                   suggestions={suggestions} tagMode={tagMode} onSelect={selectSuggestion} />
               )}
@@ -753,7 +772,7 @@ export function MyPage(props: Props) {
                 <select aria-label="도서 태그 필터" value="" onChange={(event) => addTag(event.target.value)} className={inputClass}><option value="">태그 추가</option>{tags.filter((name) => !selectedTags.includes(name)).map((name) => <option key={name}>{name}</option>)}</select>
               </div>
             </section>}
-            <section aria-label="도서 목록">
+            <section aria-label="도서 목록" aria-busy={discovering && searchPending}>
               {loading ? <div role="status" className="py-10 text-center text-sm opacity-65">{tab === 'discover' ? '도서 정보를 불러오는 중…' : '위시리스트를 불러오는 중…'}</div>
               : tab === 'discover' && catalogError ? <div role="alert" className="py-8 text-center"><p className="text-sm opacity-70">도서 정보를 불러오지 못했습니다.</p><button type="button" onClick={retryCatalog} className="mt-3 min-h-10 px-3 text-sm font-medium text-accent-500">다시 시도</button></div>
               : results.length === 0 ? <div className="py-8 text-center"><BookOpen size={28} className="mx-auto mb-3 opacity-40" /><p className="text-sm opacity-70">{tab === 'wishlist' ? '담아둔 책이 없습니다.' : discoveryBooks?.length ? '조건에 맞는 책이 없습니다.' : '공개된 도서 정보가 없습니다.'}</p>{Boolean(discoveryBooks?.length) && <button type="button" onClick={() => openTab('discover')} className="mt-3 text-sm text-accent-500">필터 초기화</button>}</div>

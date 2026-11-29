@@ -35,6 +35,7 @@ const {
 const { getPendingLocalCommitCount } = await import('../src/lib/localCommitTracker.ts');
 const {
   loadBookCoverFromLocalV14,
+  loadBookCoversFromLocalV14,
   saveBookCoverToLocalV14,
 } = await import('../src/lib/bookCoverCache.ts');
 const { getOutboxEventsV5, storeRemoteHeadsBatchV5 } = await import('../src/lib/syncOutboxV5.ts');
@@ -707,6 +708,24 @@ test('loads only a current fingerprinted book cover without rebuilding it', asyn
     }),
     null,
   );
+});
+
+test('shelf reads matching covers for the device owner in one transaction', async (t) => {
+  const owner = DEVICE_CONTENT_OWNER_KEY;
+  const first = { id: 'batch-cover-a', md5Checksum: 'first-v1' };
+  const second = { id: 'batch-cover-b', md5Checksum: 'second-v1' };
+  const otherOwner = { id: 'batch-cover-c', md5Checksum: 'third-v1' };
+  await saveBookCoverToLocalV14(owner, first, new Blob(['first']));
+  await saveBookCoverToLocalV14(owner, second, new Blob(['second']));
+  await saveBookCoverToLocalV14('alternate-owner', otherOwner, new Blob(['private']));
+
+  const transaction = t.mock.method(IDBDatabase.prototype, 'transaction');
+  const covers = await loadBookCoversFromLocalV14(owner, [
+    first, { ...second, md5Checksum: 'second-v2' }, otherOwner,
+  ]);
+  assert.equal(transaction.mock.callCount(), 1);
+  assert.deepEqual([...covers.keys()], [first.id]);
+  assert.equal(await covers.get(first.id).text(), 'first');
 });
 
 test('a deferred import cover requires the saved book and its current fingerprint', async () => {

@@ -20,6 +20,7 @@ interface BookCardProps {
   progress?: UserProgress;
   isDownloaded: boolean;
   viewMode: ShelfViewMode;
+  measureListTags?: boolean;
   theme: ShelfTheme;
   themeBackgroundColor?: string;
   onOpen: (book: Book) => void;
@@ -63,11 +64,59 @@ export const getFittingShelfTagCount = ({
 
 const useClientLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
-export const BookCard: React.FC<BookCardProps> = ({
+const tagRowMeasurements = new Map<Element, () => () => void>();
+const pendingTagRows = new Set<Element>();
+let tagRowObserver: ResizeObserver | undefined;
+let tagMeasurementFrame = 0;
+
+function scheduleTagRowMeasurements(rows: Iterable<Element>) {
+  for (const row of rows) pendingTagRows.add(row);
+  if (tagMeasurementFrame) return;
+  tagMeasurementFrame = window.requestAnimationFrame(() => {
+    tagMeasurementFrame = 0;
+    const updates = [...pendingTagRows].flatMap((row) => {
+      const measure = tagRowMeasurements.get(row);
+      return measure ? [measure()] : [];
+    });
+    pendingTagRows.clear();
+    for (const update of updates) update();
+  });
+}
+
+const measureAllTagRows = () => scheduleTagRowMeasurements(tagRowMeasurements.keys());
+
+function observeTagRow(row: Element, measure: () => () => void) {
+  if (!tagRowMeasurements.size) {
+    window.addEventListener('resize', measureAllTagRows);
+    if (typeof ResizeObserver !== 'undefined') {
+      tagRowObserver = new ResizeObserver((entries) => {
+        scheduleTagRowMeasurements(entries.map(({ target }) => target));
+      });
+    }
+  }
+  tagRowMeasurements.set(row, measure);
+  tagRowObserver?.observe(row);
+  scheduleTagRowMeasurements([row]);
+  return () => {
+    tagRowObserver?.unobserve(row);
+    tagRowMeasurements.delete(row);
+    pendingTagRows.delete(row);
+    if (tagRowMeasurements.size) return;
+    window.removeEventListener('resize', measureAllTagRows);
+    tagRowObserver?.disconnect();
+    tagRowObserver = undefined;
+    window.cancelAnimationFrame(tagMeasurementFrame);
+    tagMeasurementFrame = 0;
+    pendingTagRows.clear();
+  };
+}
+
+export const BookCard = React.memo(function BookCard({
   book,
   progress,
   isDownloaded,
   viewMode,
+  measureListTags = false,
   theme,
   themeBackgroundColor,
   onOpen,
@@ -75,13 +124,13 @@ export const BookCard: React.FC<BookCardProps> = ({
   onRequestBookInfo,
   catalog,
   coverUrl,
-}) => {
+}: BookCardProps) {
   const longPressTimerRef = useRef<number | null>(null);
   const longPressTriggeredRef = useRef(false);
   const longPressStartRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
   const tagRowRef = useRef<HTMLDivElement | null>(null);
   const tagMeasureRef = useRef<HTMLDivElement | null>(null);
-  const [listTagLimit, setListTagLimit] = useState(10);
+  const [listTagLimit, setListTagLimit] = useState(2);
 
   const formatDate = (timestamp: unknown) => {
     const time = getProgressTime(timestamp);
@@ -99,10 +148,11 @@ export const BookCard: React.FC<BookCardProps> = ({
   const rawTags = catalog?.tags.filter((tag) => tag.label !== catalog.genreLabel) ?? [];
   const fixedListTagCount = (isDownloaded ? 1 : 0) + (catalog?.genreLabel ? 1 : 0);
   const maxListRawTagCount = Math.max(0, 10 - fixedListTagCount);
+  const needsTagMeasurement = viewMode === 'list' && measureListTags && rawTags.length > 0;
   const tagLayoutKey = `${isDownloaded ? 'local' : ''}\u0000${catalog?.genreLabel ?? ''}\u0000${rawTags.map((tag) => `${tag.id}:${tag.label}`).join('\u0000')}`;
   const visibleTags = viewMode === 'grid'
     ? rawTags
-    : rawTags.slice(0, Math.min(listTagLimit, maxListRawTagCount));
+    : rawTags.slice(0, needsTagMeasurement ? Math.min(listTagLimit, maxListRawTagCount) : maxListRawTagCount);
   const remainingTagCount = viewMode === 'grid'
     ? 0
     : Math.max(0, rawTags.length - visibleTags.length);
@@ -118,17 +168,12 @@ export const BookCard: React.FC<BookCardProps> = ({
   }, null);
 
   useClientLayoutEffect(() => {
-    if (viewMode !== 'list') return undefined;
+    if (!needsTagMeasurement) return;
     const row = tagRowRef.current;
     const measure = tagMeasureRef.current;
-    if (!row || !measure) return undefined;
+    if (!row || !measure) return;
 
-    const updateTagLimit = () => {
-      if (window.matchMedia('(min-width: 640px)').matches) {
-        const nextLimit = Math.min(maxListRawTagCount, rawTags.length);
-        setListTagLimit((current) => current === nextLimit ? current : nextLimit);
-        return;
-      }
+    return observeTagRow(row, () => {
       const localWidth = measure.querySelector<HTMLElement>(
         '[data-shelf-tag-measure-local="true"]',
       )?.offsetWidth ?? 0;
@@ -155,26 +200,9 @@ export const BookCard: React.FC<BookCardProps> = ({
         gap: Number.isFinite(parsedGap) ? parsedGap : 4,
         maxTagCount: maxListRawTagCount,
       });
-      setListTagLimit((current) => current === nextLimit ? current : nextLimit);
-    };
-
-    updateTagLimit();
-    let resizeFrame = 0;
-    const scheduleTagLimitUpdate = () => {
-      window.cancelAnimationFrame(resizeFrame);
-      resizeFrame = window.requestAnimationFrame(updateTagLimit);
-    };
-    const observer = typeof ResizeObserver === 'undefined'
-      ? null
-      : new ResizeObserver(scheduleTagLimitUpdate);
-    observer?.observe(row);
-    window.addEventListener('resize', scheduleTagLimitUpdate);
-    return () => {
-      window.cancelAnimationFrame(resizeFrame);
-      observer?.disconnect();
-      window.removeEventListener('resize', scheduleTagLimitUpdate);
-    };
-  }, [tagLayoutKey, viewMode]);
+      return () => setListTagLimit((current) => current === nextLimit ? current : nextLimit);
+    });
+  }, [maxListRawTagCount, needsTagMeasurement, tagLayoutKey]);
 
   const localChipClass = 'app-tag-radius app-tag-material shrink-0 px-1.5 py-0.5 text-[9px] font-black [--app-tag-color:var(--color-green-500)]';
   const genreChipClass = 'app-tag-radius app-tag-material shrink-0 px-1.5 py-0.5 text-[9px] font-black [--app-tag-color:var(--accent-500)]';
@@ -210,7 +238,7 @@ export const BookCard: React.FC<BookCardProps> = ({
             <span className="shrink-0 text-[9px] font-bold opacity-40">+{remainingTagCount}</span>
           )}
         </div>
-        {viewMode === 'list' && (
+        {needsTagMeasurement && (
           <div
             ref={tagMeasureRef}
             aria-hidden="true"
@@ -668,4 +696,4 @@ export const BookCard: React.FC<BookCardProps> = ({
       </div>
     </div>
   );
-};
+});

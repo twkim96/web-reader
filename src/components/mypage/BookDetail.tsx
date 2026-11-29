@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, Bookmark as BookmarkIcon, Check, ChevronDown, Heart, Star } from 'lucide-react';
 import type { Book, UserProgress } from '../../types';
 import { buildLocalReviewReading, buildPersonalBookReading, getWorkReadingTitles } from '../../lib/bookDetail';
@@ -146,17 +146,18 @@ export function BookDetail({ bookId, discovery, readBook, ownerKey, sharedDrive,
 }) {
   const relatedBookId = discovery?.id;
   const author = discovery?.author;
+  const relatedCatalog = useDeferredValue(catalog, null);
   const relatedBooks = useMemo(() => {
-    if (!catalog || !relatedBookId) return [];
-    const grouped = getGroupedBookDiscovery(catalog);
+    if (!relatedCatalog || !relatedBookId) return [];
+    const grouped = getGroupedBookDiscovery(relatedCatalog);
     const current = grouped.byId.get(relatedBookId);
     return current ? getRelatedDiscoveryBooks(grouped.books, current, rotationSeed) : [];
-  }, [catalog, relatedBookId, rotationSeed]);
+  }, [relatedCatalog, relatedBookId, rotationSeed]);
   const authorBooks = useMemo(() => {
-    if (!catalog || !author) return [];
-    return [...(getDiscoveryAuthorBooks(catalog, author) ?? [])].filter((book) => book.id !== relatedBookId)
+    if (!relatedCatalog || !author) return [];
+    return [...(getDiscoveryAuthorBooks(relatedCatalog, author) ?? [])].filter((book) => book.id !== relatedBookId)
       .sort((a, b) => (b.popularity ?? -1) - (a.popularity ?? -1) || a.title.localeCompare(b.title, 'ko'));
-  }, [author, catalog, relatedBookId]);
+  }, [author, relatedCatalog, relatedBookId]);
   const lookupId = discovery?.id ?? bookId;
   const reviews = useMyPageWorkReview(ownerKey, !isGuestOwner(ownerKey) && Boolean(discovery) && !identityBlocked, lookupId);
   const [reviewChangeVersion, setReviewChangeVersion] = useState(0);

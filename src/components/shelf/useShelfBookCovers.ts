@@ -5,6 +5,7 @@ import type { Book } from '../../types';
 import {
   BOOK_COVER_CACHE_CHANGE_EVENT,
   loadBookCoverFromLocalV14,
+  loadBookCoversFromLocalV14,
 } from '../../lib/bookCoverCache';
 import { DEVICE_CONTENT_OWNER_KEY } from '../../lib/ownerIdentity';
 import { supportsCachedBookCover } from '../../lib/bookCoverPolicy';
@@ -89,7 +90,8 @@ export const useShelfBookCovers = (books: readonly Book[]) => {
   useEffect(() => {
     let cancelled = false;
     const currentEntries = activeEntriesRef.current;
-    void Promise.all(books.map(async (book) => {
+    const missing: Book[] = [];
+    const results = books.map((book) => {
       const fingerprint = getBookFingerprint(book);
       const bookRevision = coverRevisionsRef.current.get(book.id) ?? 0;
       const existing = currentEntries.get(book.id);
@@ -100,17 +102,13 @@ export const useShelfBookCovers = (books: readonly Book[]) => {
       ) {
         return { bookId: book.id, fingerprint, revision: bookRevision, url: existing.url };
       }
-      if (!supportsCachedBookCover(book)) {
-        return { bookId: book.id, fingerprint, revision: bookRevision };
-      }
-      try {
-        const image = await loadBookCoverFromLocalV14(DEVICE_CONTENT_OWNER_KEY, book);
-        return { bookId: book.id, fingerprint, revision: bookRevision, image: image ?? undefined };
-      } catch (error) {
-        console.warn(`[Shelf] Failed to load cached book cover for ${book.id}:`, error);
-        return { bookId: book.id, fingerprint, revision: bookRevision };
-      }
-    })).then((results) => {
+      if (supportsCachedBookCover(book)) missing.push(book);
+      return { bookId: book.id, fingerprint, revision: bookRevision };
+    });
+    void loadBookCoversFromLocalV14(DEVICE_CONTENT_OWNER_KEY, missing).catch((error) => {
+      console.warn('[Shelf] Failed to load cached book covers:', error);
+      return new Map<string, Blob>();
+    }).then((images) => {
       if (cancelled) return;
       const nextEntries = new Map<string, {
         fingerprint: string | null;
@@ -119,7 +117,8 @@ export const useShelfBookCovers = (books: readonly Book[]) => {
       }>();
       const nextUrls = new Map<string, string>();
       for (const result of results) {
-        const url = result.url ?? (result.image ? URL.createObjectURL(result.image) : undefined);
+        const image = images.get(result.bookId);
+        const url = image ? URL.createObjectURL(image) : result.url;
         nextEntries.set(result.bookId, {
           fingerprint: result.fingerprint,
           revision: result.revision,

@@ -433,7 +433,7 @@ test('deduplicates shelf history, reuses cover URLs, and labels theme choices', 
   assert.match(shelfSource, /if \(window\.history\.state\?\.panel !== 'shelf'\) \{\s*window\.history\.pushState/);
   assert.match(coverSource, /existing\.fingerprint === fingerprint/);
   assert.match(coverSource, /existing\.revision === bookRevision/);
-  assert.match(coverSource, /catch \(error\) \{\s*console\.warn\(`\[Shelf\] Failed to load cached book cover for/);
+  assert.match(coverSource, /loadBookCoversFromLocalV14\(DEVICE_CONTENT_OWNER_KEY, missing\)\.catch\(/);
   assert.match(coverSource, /useLayoutEffect\(\(\) => \{\s*const staleUrls = pendingRevocationsRef\.current/);
   assert.match(themeSource, /aria-pressed=\{settings\.theme === key\}/);
   assert.match(themeSource, /aria-label=\{`\$\{label\} 테마`\}/);

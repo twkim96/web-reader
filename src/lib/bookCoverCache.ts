@@ -78,6 +78,21 @@ export const loadBookCoverFromLocalV14 = async (
   return getCurrentCover(stored, getBookFingerprint(book));
 };
 
+export const loadBookCoversFromLocalV14 = async (ownerKey: OwnerKey, books: readonly Book[]) => {
+  const images = new Map<string, Blob>();
+  if (!books.length) return images;
+
+  const db = await initDB();
+  const tx = db.transaction(V14_BOOK_COVERS_STORE, 'readonly');
+  const reads = books.map(async (book) => {
+    const record = await tx.store.get([ownerKey, book.id]) as StoredBookCoverV14 | undefined;
+    const image = getCurrentCover(record, getBookFingerprint(book));
+    if (image) images.set(book.id, image);
+  });
+  await Promise.all([...reads, tx.done]);
+  return images;
+};
+
 export const removeBookCoverFromLocalV14 = async (
   ownerKey: OwnerKey,
   bookId: string,

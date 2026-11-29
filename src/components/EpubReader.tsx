@@ -573,7 +573,7 @@ const EpubReaderInner: React.FC<EpubReaderProps> = ({
     setStyle,
     onBack,
   });
-  const readerCatalog = usePublicBookCatalog(readerCatalogBooks, isLoaded || showBookInfo);
+  const readerCatalog = usePublicBookCatalog(readerCatalogBooks, showBookInfo);
 
   const {
     annotations,
