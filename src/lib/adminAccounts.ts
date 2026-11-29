@@ -18,3 +18,15 @@ export type AdminRollupStatus = {
   blockedReason: string | null;
   weeks: { start: string; writtenAt: number | null }[];
 };
+
+export type AdminRecentReading = {
+  firstDay: string;
+  lastDay: string;
+  documentCount: number;
+  totalMs: number;
+  books: { bookId: string; bookTitle: string; totalMs: number }[];
+};
+
+export type AdminAccountDetails = AdminRollupStatus & {
+  recentReading: AdminRecentReading | null;
+};

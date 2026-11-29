@@ -33,7 +33,8 @@ const { parseBookMetadataRefreshRequest } = unwrap(await import('../src/server/b
 const { platformWorkKey } = unwrap(await import('../src/lib/readBooks.ts'));
 const { getPublicBookMetadataAliasCandidates } = unwrap(await import('../src/lib/publicBookMetadataSchema.ts'));
 const { APP_ID } = unwrap(await import('../src/lib/appIdentity.ts'));
-const { identifyReadingDaySession, readingDayBucketFromSessionId, readingDayPartId } = unwrap(await import('../src/lib/readingStatisticsDay.ts'));
+const { appendReadingDaySession } = unwrap(await import('../src/server/readingStatisticsDayStore.ts'));
+const { identifyReadingDaySession, parseReadingDaySession, readingDayBucketFromSessionId, readingDayPartId } = unwrap(await import('../src/lib/readingStatisticsDay.ts'));
 
 const base = 'http://localhost/api/mypage';
 const get = (params, token) => GET(new Request(base + '?' + new URLSearchParams(params), {
@@ -92,7 +93,7 @@ test('the reading day route uses the authenticated owner and can replay a lost a
   assert.ok((await ref(account.localId).get()).get('lastReceivedAt').isEqual(before.get('lastReceivedAt')));
 });
 
-test('admin accounts authorizes only the pilot and reads two published weeks on demand', async (t) => {
+test('admin accounts authorizes only the pilot and reads published weeks and recent day documents on demand', async (t) => {
   const pilot = await emulatorLogin('admin-pilot');
   const reader = await emulatorLogin('admin-reader');
   const env = 'WEB_READER_ADMIN_UID';
@@ -122,11 +123,13 @@ test('admin accounts authorizes only the pilot and reads two published weeks on 
       account('week-reader', today - day)], pageToken: 'next' });
   const db = getAdminFirestore();
   const reads = t.mock.method(db, 'getAll');
+  const collections = t.mock.method(db, 'collection');
   assert.equal((await request()).status, 401);
   assert.equal((await request(reader.idToken)).status, 403);
   assert.equal((await request(reader.idToken, pilot.localId)).status, 403);
   assert.equal(pages.mock.callCount(), 0);
   assert.equal(reads.mock.callCount(), 0);
+  assert.equal(collections.mock.callCount(), 0);
 
   const overviewResponse = await request(pilot.idToken);
   assert.equal(overviewResponse.status, 200);
@@ -136,6 +139,7 @@ test('admin accounts authorizes only the pilot and reads two published weeks on 
   assert.deepEqual(overview.accounts.map(({ uid }) => uid), [pilot.localId, 'week-reader', 'recent-reader', 'month-boundary']);
   assert.equal(pages.mock.callCount(), 2);
   assert.equal(reads.mock.callCount(), 0);
+  assert.equal(collections.mock.callCount(), 0);
 
   const job = db.doc(`artifacts/${APP_ID}/readingStatsRollupJobsV1/${pilot.localId}`);
   t.after(async () => db.recursiveDelete(job));
@@ -161,6 +165,49 @@ test('admin accounts authorizes only the pilot and reads two published weeks on 
   assert.deepEqual(detail.weeks.map(({ start }) => start), ['2026-11-16', '2026-11-09']);
   assert.ok(detail.weeks.every(({ writtenAt }) => Number.isFinite(writtenAt)));
   assert.doesNotMatch(detailText, /private|payload|calendarTail/);
+
+  const dateKey = (offset) => new Date(today + offset * day + 9 * 3_600_000).toISOString().slice(0, 10);
+  const session = (nonce, dateOffset, startMinute, minutes, bookId = 'first-book') => {
+    const startedAtClient = today + dateOffset * day + startMinute * 60_000;
+    const durationMs = minutes * 60_000;
+    return {
+      schemaVersion: 1, sessionId: `00000000-0000-4000-8000-${String(nonce).padStart(12, '0')}`,
+      deviceId: 'tablet', bookId, bookTitle: bookId, mode: 'screen', completed: false,
+      startProgressPercent: 0, endProgressPercent: 3, startedAtClient, endedAtClient: startedAtClient + durationMs,
+      durationMs, localDate: dateKey(dateOffset), timezoneOffsetMinutes: -540,
+    };
+  };
+  const library = (uid) => db.doc(`artifacts/${APP_ID}/users/${uid}/libraries/local`);
+  t.after(async () => Promise.all([db.recursiveDelete(library(pilot.localId)), db.recursiveDelete(library(reader.localId))]));
+  for (const uid of [pilot.localId, reader.localId]) {
+    const legacy = session(8, 0, 0, 5, 'legacy-book');
+    await library(uid).collection('readingStatsV1').doc(legacy.sessionId).set(legacy);
+  }
+  for (const row of [
+    session(1, 0, 0, 3), session(2, 0, 1, 3), session(3, -2, 10, 3, 'second-book'),
+    session(4, -3, 0, 5, 'too-old'), session(5, 1, 0, 5, 'too-new'), session(6, -1, 0, 0.5, 'too-short'),
+  ]) {
+    await appendReadingDaySession(db, pilot.localId, await parseReadingDaySession(await identifyReadingDaySession(row)));
+  }
+
+  collections.mock.resetCalls();
+  const recentResponse = await request(pilot.idToken, pilot.localId);
+  assert.equal(recentResponse.status, 200);
+  assert.deepEqual((await recentResponse.json()).recentReading, {
+    firstDay: dateKey(-2), lastDay: dateKey(0), documentCount: 3, totalMs: 420_000,
+    books: [
+      { bookId: 'first-book', bookTitle: 'first-book', totalMs: 240_000 },
+      { bookId: 'second-book', bookTitle: 'second-book', totalMs: 180_000 },
+    ],
+  });
+  const legacyResponse = await request(pilot.idToken, reader.localId);
+  assert.equal(legacyResponse.status, 200);
+  assert.deepEqual((await legacyResponse.json()).recentReading, {
+    firstDay: dateKey(-2), lastDay: dateKey(0), documentCount: 0, totalMs: 0, books: [],
+  });
+  assert.deepEqual(collections.mock.calls.map(({ arguments: [path] }) => path), [
+    `${library(pilot.localId).path}/readingStatsDaysV2`, `${library(reader.localId).path}/readingStatsDaysV2`,
+  ]);
 });
 
 test('shared Drive imports restrict search and Drive-native copy to the shared folder tree', async (t) => {

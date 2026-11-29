@@ -5,8 +5,9 @@ import { ArrowLeft, ChevronDown } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useViewerSettings } from '../../hooks/useViewerSettings';
-import type { AdminAccount, AdminAccountsOverview, AdminRollupStatus } from '../../lib/adminAccounts';
+import type { AdminAccount, AdminAccountDetails, AdminAccountsOverview, AdminRecentReading, AdminRollupStatus } from '../../lib/adminAccounts';
 import { auth } from '../../lib/firebase';
+import { formatReadingDuration } from '../../lib/readingStatistics';
 import { getThemeCssVariables } from '../../lib/themeUtils';
 
 const timeFormat = new Intl.DateTimeFormat('ko-KR', {
@@ -35,18 +36,42 @@ const stateLabels: Record<AdminRollupStatus['state'], string> = {
   unregistered: '미등록', preparing: '첫 집계 준비 중', scheduled: '대기 중', blocked: '차단됨',
 };
 
-function RollupDetails({ admin, uid }: { admin: User; uid: string }) {
-  const [result, setResult] = useState<AdminRollupStatus | 'failed'>();
+function RecentReading({ summary }: { summary: AdminRecentReading | null }) {
+  return (
+    <section aria-label="최근 3일 독서시간" className="mt-5">
+      <h3 className="font-medium">최근 3일 독서시간</h3>
+      {!summary ? <p className="mt-2 opacity-65">일간 기록을 불러오지 못했습니다.</p> : (
+        <>
+          <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <p className="text-xs tabular-nums opacity-65">{summary.firstDay} ~ {summary.lastDay}</p>
+            {summary.books.length > 0 && <p className="font-semibold tabular-nums">총 {formatReadingDuration(summary.totalMs)}</p>}
+          </div>
+          {summary.books.length > 0 ? (
+            <ul className="mt-1 divide-y divide-current/10">
+              {summary.books.map((book) => <li key={book.bookId} className="flex items-baseline justify-between gap-4 py-2">
+                <span className="min-w-0 break-words">{book.bookTitle}</span>
+                <span className="shrink-0 tabular-nums">{formatReadingDuration(book.totalMs)}</span>
+              </li>)}
+            </ul>
+          ) : <p className="mt-2 opacity-65">{summary.documentCount ? '집계 기준을 충족한 독서시간이 없습니다.' : '저장된 일간 기록이 없습니다.'}</p>}
+        </>
+      )}
+    </section>
+  );
+}
+
+function AccountDetails({ admin, uid }: { admin: User; uid: string }) {
+  const [result, setResult] = useState<AdminAccountDetails | 'failed'>();
   useEffect(() => {
     const request = new AbortController();
-    void requestAdmin<AdminRollupStatus>(admin, request.signal, uid).then((data) => {
+    void requestAdmin<AdminAccountDetails>(admin, request.signal, uid).then((data) => {
       if (!request.signal.aborted) setResult(data);
     }).catch(() => { if (!request.signal.aborted) setResult('failed'); });
     return () => request.abort();
   }, [admin, uid]);
 
-  if (result === 'failed') return <p role="alert" className="px-1 pb-4 text-sm opacity-70">집계 상태를 불러오지 못했습니다.</p>;
-  if (!result) return <p role="status" className="px-1 pb-4 text-sm opacity-70">집계 상태를 불러오는 중…</p>;
+  if (result === 'failed') return <p role="alert" className="px-1 pb-4 text-sm opacity-70">계정 상세를 불러오지 못했습니다.</p>;
+  if (!result) return <p role="status" className="px-1 pb-4 text-sm opacity-70">계정 상세를 불러오는 중…</p>;
   return (
     <div className="px-1 pb-5 text-sm">
       <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-2 break-words">
@@ -54,6 +79,7 @@ function RollupDetails({ admin, uid }: { admin: User; uid: string }) {
         <dt className="opacity-65">다음 마감</dt><dd>{formatTime(result.nextDue)}</dd>
         <dt className="opacity-65">작업 상태</dt><dd>{stateLabels[result.state]}{result.blockedReason && <span className="ml-2 break-all opacity-65">{result.blockedReason}</span>}</dd>
       </dl>
+      <RecentReading summary={result.recentReading} />
       <h3 className="mt-5 font-medium">최근 마감 문서</h3>
       {result.weeks.length === 0 ? <p className="mt-2 opacity-65">발행된 주간 문서가 없습니다.</p> : (
         <ul className="mt-1 divide-y divide-current/10">
@@ -85,7 +111,7 @@ function AccountRow({ account, admin, expanded, onToggle }: {
       </span>
       <ChevronDown size={17} aria-hidden="true" className={`mt-0.5 shrink-0 opacity-65 ${expanded ? 'rotate-180' : ''}`} />
     </button>
-    {expanded && <RollupDetails admin={admin} uid={account.uid} />}
+    {expanded && <AccountDetails admin={admin} uid={account.uid} />}
   </li>;
 }
 

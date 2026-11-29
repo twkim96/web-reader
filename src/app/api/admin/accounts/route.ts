@@ -1,8 +1,13 @@
+import { FieldPath } from 'firebase-admin/firestore';
 import { APP_ID } from '../../../../lib/appIdentity';
-import type { AdminAccountsOverview, AdminRollupStatus } from '../../../../lib/adminAccounts';
+import type { AdminAccountDetails, AdminAccountsOverview, AdminRecentReading, AdminRollupStatus } from '../../../../lib/adminAccounts';
+import type { ReadingSessionV1 } from '../../../../lib/readingStatistics';
+import { parseReadingDayDocument } from '../../../../lib/readingStatisticsDay';
+import { prepareLocalReadingReport } from '../../../../lib/readingStatisticsReport';
 import { parseReadingRollupMonday, readingRollupDayKey } from '../../../../lib/readingStatisticsRollup';
 import { adminAccountHash, configuredAdminHash } from '../../../../server/adminAccess';
 import { getAdminAuth, getAdminFirestore } from '../../../../server/firebaseAdmin';
+import { readingDaySource } from '../../../../server/readingStatisticsDayStore';
 
 const dayMs = 86_400_000;
 const kstOffsetMs = 9 * 3_600_000;
@@ -68,6 +73,31 @@ async function readRollup(uid: string): Promise<AdminRollupStatus> {
   };
 }
 
+async function readRecentReading(uid: string, now: number): Promise<AdminRecentReading> {
+  const kst = now + kstOffsetMs;
+  const firstDay = readingRollupDayKey(kst - 2 * dayMs);
+  const lastDay = readingRollupDayKey(kst);
+  const nextDay = readingRollupDayKey(kst + dayMs);
+  // Day parts have IDs starting with the captured date, including any split parts.
+  const source = readingDaySource(getAdminFirestore(), uid);
+  const snapshot = await source.orderBy(FieldPath.documentId())
+    .startAt(`${firstDay}_`).endBefore(`${nextDay}_`).get();
+  const sessions = new Map<string, ReadingSessionV1>();
+  for (const doc of snapshot.docs) {
+    const { entries } = parseReadingDayDocument(doc.data(), doc.id);
+    for (const { session } of entries) sessions.set(session.sessionId, session);
+  }
+
+  const books = prepareLocalReadingReport([...sessions.values()])
+    .books({ startLocalDate: firstDay, endLocalDate: lastDay })
+    .map(({ bookId, bookTitle, screenMs, ttsMs }) => ({ bookId, bookTitle, totalMs: screenMs + ttsMs }))
+    .sort((a, b) => b.totalMs - a.totalMs);
+  return {
+    firstDay, lastDay, documentCount: snapshot.size,
+    totalMs: books.reduce((sum, book) => sum + book.totalMs, 0), books,
+  };
+}
+
 export async function GET(request: Request) {
   const adminHash = configuredAdminHash();
   if (!adminHash) return json({ error: 'unavailable' }, 404);
@@ -88,7 +118,11 @@ export async function GET(request: Request) {
     if (!uid || uid.length > 128 || uid.includes('/') || uid === '.' || uid === '..' || /^__.*__$/.test(uid)) {
       return json({ error: 'invalid-account' }, 400);
     }
-    return json(await readRollup(uid));
+    const [rollup, recentReading] = await Promise.all([
+      readRollup(uid), readRecentReading(uid, Date.now()).catch(() => null),
+    ]);
+    const detail: AdminAccountDetails = { ...rollup, recentReading };
+    return json(detail);
   } catch {
     return json({ error: 'unavailable' }, 503);
   }
