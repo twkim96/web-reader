@@ -90,9 +90,9 @@ function usePublishedReadingArchive(owner: OwnerKey, enabled: boolean) {
   }, [load, owner]);
   useEffect(() => {
     if (!enabled) return;
-    const revalidate = () => { if (document.visibilityState !== 'hidden') void refresh(); };
+    const revalidate = () => { if (document.visibilityState !== 'hidden') void load(true); };
     const unsubscribe = subscribeReadingStatisticsChanges(owner, () => { void refresh(); });
-    void refresh();
+    void load(true);
     window.addEventListener('focus', revalidate);
     document.addEventListener('visibilitychange', revalidate);
     return () => {
@@ -100,7 +100,7 @@ function usePublishedReadingArchive(owner: OwnerKey, enabled: boolean) {
       window.removeEventListener('focus', revalidate);
       document.removeEventListener('visibilitychange', revalidate);
     };
-  }, [enabled, refresh, owner]);
+  }, [enabled, load, refresh, owner]);
   return { archive: snapshot.data, refresh };
 }
 

@@ -292,7 +292,7 @@ export type ArchiveImageSource<T> = {
   close: () => void;
 };
 
-export const loadArchiveImageBlob = async <T>(
+export const loadArchiveImage = async <T>(
   entry: ArchiveImageEntry<T>,
   loadBlob: ArchiveImageSource<T>['loadBlob'],
   signal?: AbortSignal,
@@ -313,7 +313,7 @@ export const loadArchiveImageBlob = async <T>(
       `압축 이미지 해상도가 ${MAX_ARCHIVE_IMAGE_DIMENSION}px 또는 ${Math.round(MAX_ARCHIVE_IMAGE_PIXELS / (1024 * 1024))}MP 제한을 초과합니다: ${entry.normalizedName}`,
     );
   }
-  return imageBlob;
+  return { blob: imageBlob, dimensions };
 };
 
 type CreateArchiveImageBookOptions<T> = ArchiveImageSource<T> & {
@@ -370,7 +370,7 @@ export const createArchiveImageBook = <T>({
     const loadPromise = (async () => {
       const entry = entries[index];
       try {
-        const imageBlob = await loadArchiveImageBlob(entry, loadBlob, signal);
+        const { blob: imageBlob } = await loadArchiveImage(entry, loadBlob, signal);
         if (destroyed) throw new Error('Archive image source is closed.');
 
         const imageUrl = URL.createObjectURL(imageBlob);
@@ -439,9 +439,7 @@ export const createArchiveImageBook = <T>({
       if (signal?.aborted) throw new DOMException('Page load aborted', 'AbortError');
       if (!Number.isInteger(index) || index < 0 || index >= entries.length) return null;
       const entry = entries[index];
-      const blob = await loadArchiveImageBlob(entry, loadBlob, signal);
-      if (destroyed || signal?.aborted) throw new DOMException('Page load aborted', 'AbortError');
-      const dimensions = await probeArchiveImageDimensions(blob, entry.mimeType);
+      const { blob, dimensions } = await loadArchiveImage(entry, loadBlob, signal);
       if (destroyed || signal?.aborted) throw new DOMException('Page load aborted', 'AbortError');
       return { blob, width: dimensions?.width ?? null, height: dimensions?.height ?? null };
     },
@@ -450,7 +448,7 @@ export const createArchiveImageBook = <T>({
       if (signal?.aborted) throw new DOMException('Preview aborted', 'AbortError');
       const entry = entries[index];
       if (!entry) return null;
-      const blob = await loadArchiveImageBlob(entry, loadBlob, signal);
+      const { blob } = await loadArchiveImage(entry, loadBlob, signal);
       if (destroyed || signal?.aborted) throw new DOMException('Preview aborted', 'AbortError');
       return blob;
     },
@@ -465,7 +463,8 @@ export const createArchiveImageBook = <T>({
         return source;
       }
       try {
-        return await loadArchiveImageBlob(entry, loadBlob);
+        const { blob } = await loadArchiveImage(entry, loadBlob);
+        return blob;
       } catch (error) {
         if (isAbortError(error)) throw error;
         return null;

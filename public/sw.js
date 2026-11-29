@@ -23,6 +23,8 @@ const OPTIONAL_PRECACHE_URLS = [
   '/icon-192.png',
   '/icon-512.png',
   '/logo.png',
+];
+const PRECACHE_FONT_URLS = [
   '/fonts/PretendardVariable.woff2',
   '/fonts/RIDIBatang.woff2',
   '/fonts/Chosunilbo_myungjo.woff',
@@ -74,6 +76,27 @@ const fetchOfflineAssets = async () => {
   return assets;
 };
 
+const precacheFonts = async (cache) => {
+  const revision = self.PC_READER_FONT_REVISION;
+  const marker = revision && `/__pc-reader-font-revision/${revision}`;
+  const compatibleCache = marker ? await (async () => {
+    for (const name of await caches.keys()) {
+      if (!name.startsWith(CACHE_PREFIX) || name === CACHE_NAME) continue;
+      if (await caches.match(marker, { cacheName: name })) return caches.open(name);
+    }
+  })().catch(() => undefined) : undefined;
+
+  const loaded = await Promise.allSettled(PRECACHE_FONT_URLS.map(async (url) => {
+    const existing = await compatibleCache?.match(url).catch(() => undefined);
+    const font = existing ?? await fetch(url, { cache: 'reload' });
+    if (!font.ok) throw new Error('Offline font download failed');
+    await cache.put(url, font);
+  }));
+  if (marker && loaded.every(({ status }) => status === 'fulfilled')) {
+    await cache.put(marker, new Response('1')).catch(() => undefined);
+  }
+};
+
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
@@ -90,7 +113,10 @@ self.addEventListener('install', (event) => {
       .map((url) => url.replaceAll('&amp;', '&'));
     await cache.addAll([...new Set([...assets, ...offlineAssets, ...REQUIRED_PRECACHE_URLS])]);
     await cache.put('/', shell);
-    await Promise.allSettled(OPTIONAL_PRECACHE_URLS.map((url) => cache.add(url)));
+    await Promise.all([
+      Promise.allSettled(OPTIONAL_PRECACHE_URLS.map((url) => cache.add(url))),
+      precacheFonts(cache),
+    ]);
     await Promise.all(OBSOLETE_PRECACHE_URLS.map((url) => cache.delete(url)));
   })());
 });

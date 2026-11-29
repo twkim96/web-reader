@@ -18,8 +18,10 @@ const {
   getAllOfflineBooksV5,
   getOfflineBookIdsV5,
   loadBookFromLocalV5,
+  loadBookMetadataFromLocalV5,
   loadProgressFromLocalV5,
   readGuestReadingHandoff,
+  refreshBookMetadataToLocalV5,
   removeBookAndAnnotationsV8,
   removeBookFromLocalV5,
   retainReadingPositionsOnDeviceV5,
@@ -726,6 +728,24 @@ test('shelf reads matching covers for the device owner in one transaction', asyn
   assert.equal(transaction.mock.callCount(), 1);
   assert.deepEqual([...covers.keys()], [first.id]);
   assert.equal(await covers.get(first.id).text(), 'first');
+});
+
+test('reopening unchanged content skips metadata writes and stale repairs cannot resurrect a deleted book', async (t) => {
+  const owner = DEVICE_CONTENT_OWNER_KEY;
+  const book = makeBook('repair-book');
+  const content = new Blob(['book']);
+  await saveBookToLocalV5(owner, book, content);
+  const original = await loadBookMetadataFromLocalV5(owner, book.id);
+  const transaction = t.mock.method(IDBDatabase.prototype, 'transaction');
+  await refreshBookMetadataToLocalV5(owner, book, content.size, original);
+  assert.equal(transaction.mock.callCount(), 0);
+  await refreshBookMetadataToLocalV5(owner, { ...book, sourceFormat: 'epub' }, content.size, original);
+  assert.equal((await loadBookMetadataFromLocalV5(owner, book.id)).sourceFormat, 'epub');
+  await refreshBookMetadataToLocalV5(owner, { ...book, name: 'stale' }, content.size, original);
+  assert.equal((await loadBookMetadataFromLocalV5(owner, book.id)).name, book.name);
+  await removeBookFromLocalV5(owner, book.id);
+  await refreshBookMetadataToLocalV5(owner, { ...book, name: 'stale' }, content.size, original);
+  assert.equal(await loadBookMetadataFromLocalV5(owner, book.id), undefined);
 });
 
 test('a deferred import cover requires the saved book and its current fingerprint', async () => {

@@ -3,7 +3,7 @@ import {
   ArchiveImageError,
   createArchiveImageIndex,
   createArchiveImageBook,
-  loadArchiveImageBlob,
+  loadArchiveImage,
   restoreArchiveImageInspection,
   selectArchiveImageEntries,
   type ArchiveImageIndex,
@@ -106,14 +106,14 @@ export const inspectZipImageArchive = async (
       && firstEntry.size <= BOOK_COVER_MAX_SOURCE_BYTES
     ) {
       try {
-        coverSource = await loadArchiveImageBlob(
+        ({ blob: coverSource } = await loadArchiveImage(
           firstEntry,
           (entry, signal) => entry.source.getData(
             new BlobWriter(entry.mimeType),
             { signal },
           ),
           options.signal,
-        );
+        ));
       } catch (error) {
         if (isAbortError(error)) throw error;
         // Cover extraction is best-effort and must not reject a valid archive import.

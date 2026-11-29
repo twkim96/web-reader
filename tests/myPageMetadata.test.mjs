@@ -9,6 +9,7 @@ import { cacheReadBookMetadata, readCachedReadBookMetadata as readCachedMatches 
 import { buildLocalReviewReading, buildPersonalBookReading, getWorkReadingTitles } from '../src/lib/bookDetail.ts';
 import { platformWorkKey } from '../src/lib/readBooks.ts';
 import { listLocalBookReviews, removeBookReview, saveBookReview } from '../src/lib/localBookReview.ts';
+import { fetchCoverSource } from '../src/lib/bookCoverSource.ts';
 
 const hooks = registerHooks({
   resolve(specifier, context, nextResolve) {
@@ -28,6 +29,36 @@ const readCachedReadBookMetadata = async (owner, titles) => (
   new Map([...(await readCachedMatches(owner, titles))].map(([title, match]) => [title, match.metadata]))
 );
 test.after(() => hooks.deregister());
+
+test('overlapping cover proxy readers share one request and cancel independently', async (t) => {
+  const cover = 'https://images.example/shared.png';
+  const pending = [];
+  const fetch = t.mock.method(globalThis, 'fetch', (_url, { signal }) => new Promise((resolve, reject) => {
+    signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+    pending.push({ signal, resolve });
+  }));
+  const response = () => new Response('image', { headers: { 'Content-Type': 'image/png' } });
+  const first = new AbortController();
+  const one = fetchCoverSource(cover, first.signal);
+  const two = fetchCoverSource(cover);
+  assert.equal(fetch.mock.callCount(), 1);
+  const rejected = assert.rejects(one, { name: 'AbortError' });
+  first.abort();
+  await rejected;
+  assert.equal(pending[0].signal.aborted, false);
+  pending[0].resolve(response());
+  assert.equal(await (await two).text(), 'image');
+
+  const last = new AbortController();
+  const cancelled = assert.rejects(fetchCoverSource(cover, last.signal), { name: 'AbortError' });
+  last.abort();
+  await cancelled;
+  assert.equal(pending[1].signal.aborted, true);
+  const retry = fetchCoverSource(cover);
+  assert.equal(fetch.mock.callCount(), 3);
+  pending[2].resolve(response());
+  assert.equal(await (await retry).text(), 'image');
+});
 
 const index = {
   schemaVersion: 1,

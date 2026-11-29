@@ -120,19 +120,39 @@ export const loadBookMetadataFromLocalV5 = async (
     Promise<StoredBookMetadataV5 | undefined>;
 };
 
-export const saveBookMetadataToLocalV5 = async (
+const bookMetadataKeys = [
+  'ownerKey', 'id', 'name', 'mimeType', 'size', 'source', 'sourceFormat',
+  'readerFormat', 'archiveFormat', 'modifiedTime', 'md5Checksum', 'cachedSize',
+] as const satisfies readonly (keyof StoredBookMetadataV5)[];
+
+const sameBookMetadata = (left?: StoredBookMetadataV5, right?: StoredBookMetadataV5) => (
+  left && right ? bookMetadataKeys.every(key => left[key] === right[key]) : left === right
+);
+
+export const refreshBookMetadataToLocalV5 = async (
   ownerKey: OwnerKey,
   book: Book,
-  content: StoredBookContent,
+  cachedSize: number,
+  expected?: StoredBookMetadataV5,
 ) => {
-  const db = await initDB();
-  const size = getContentSize(content);
-  await db.put(V5_METADATA_STORE, {
+  const next = {
     ...book,
     ownerKey,
-    size: book.size ?? size,
-    cachedSize: size,
-  });
+    size: book.size ?? cachedSize,
+    cachedSize,
+  };
+  if (sameBookMetadata(expected, next)) return;
+
+  const db = await initDB();
+  const tx = db.transaction([V5_BOOKS_STORE, V5_METADATA_STORE], 'readwrite');
+  const key = [ownerKey, book.id];
+  const metadata = tx.objectStore(V5_METADATA_STORE);
+  const [current, contentKey] = await Promise.all([
+    metadata.get(key) as Promise<StoredBookMetadataV5 | undefined>,
+    tx.objectStore(V5_BOOKS_STORE).getKey(key),
+  ]);
+  if (contentKey && sameBookMetadata(current, expected)) await metadata.put(next);
+  await tx.done;
 };
 
 export const getOfflineBookIdsV5 = async (ownerKey: OwnerKey) => {

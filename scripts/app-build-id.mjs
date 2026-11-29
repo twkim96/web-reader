@@ -2,6 +2,18 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
+export const computeReaderFontRevision = (root) => {
+  const hash = createHash('sha256');
+  const directory = join(root, 'public', 'fonts');
+  for (const name of readdirSync(directory).filter(name => /\.(?:woff2?|otf|ttf)$/.test(name)).sort()) {
+    hash.update(name);
+    hash.update('\0');
+    hash.update(readFileSync(join(directory, name)));
+    hash.update('\0');
+  }
+  return hash.digest('hex').slice(0, 20);
+};
+
 // Content based so uncommitted fixes and repeated builds of one version are covered.
 export const computeAppBuildId = (root, publicEnv = {}) => {
   const hash = createHash('sha256');

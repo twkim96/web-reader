@@ -20,7 +20,7 @@
 
 ## PWA 설치와 업데이트
 
-Service Worker는 manifest/정적 자원과 일관된 오프라인 HTML shell을 준비합니다. `pc-reader-` + 버전 + build ID로 shell/runtime cache를 구분하고 새 worker가 활성화되면 같은 앱 prefix의 이전 cache를 정리합니다. IndexedDB 도서와 이 Cache Storage는 별도 저장소입니다. 읽기 글꼴은 오프라인에서 선택할 수 있도록 설치 중 준비합니다. 리디 바탕은 WOFF2를 준비하고 OTF 대체 파일은 필요할 때 가져옵니다.
+Service Worker는 manifest/정적 자원과 일관된 오프라인 HTML shell을 준비합니다. `pc-reader-` + 버전 + build ID로 shell/runtime cache를 구분하고 새 worker가 활성화되면 같은 앱 prefix의 이전 cache를 정리합니다. IndexedDB 도서와 이 Cache Storage는 별도 저장소입니다. 읽기 글꼴은 오프라인에서 선택할 수 있도록 설치 중 준비합니다. 글꼴 파일이 그대로인 업데이트에서는 이전 앱 캐시의 사본을 사용하고, 변경됐거나 누락된 글꼴은 다시 요청합니다. 리디 바탕은 WOFF2를 준비하고 OTF 대체 파일은 필요할 때 가져옵니다.
 
 `npm run build`는 루트 페이지의 지연 로드 파일 목록을 `/offline-assets.json`의 정적 응답으로 생성합니다. 운영 worker는 동일한 build ID의 목록과 TXT·EPUB을 여는 Foliate 모듈을 설치 중 캐시합니다. 설치가 끝나면 온라인에서 도서를 미리 열지 않아도 기기에 저장한 TXT·EPUB 본문을 열 수 있습니다. PDF·압축 이미지의 형식별 추가 리소스는 사용 시 캐시합니다.
 

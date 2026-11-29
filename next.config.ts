@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-import { computeAppBuildId } from './scripts/app-build-id.mjs';
+import { computeAppBuildId, computeReaderFontRevision } from './scripts/app-build-id.mjs';
 import { configuredAdminHash } from './src/server/adminAccess';
 
 const isPreview = process.env.VERCEL_ENV === 'preview';
@@ -37,6 +37,7 @@ const nextConfig: NextConfig = {
   generateBuildId: async () => appBuildId,
   env: {
     NEXT_PUBLIC_APP_BUILD_ID: appBuildId,
+    NEXT_PUBLIC_READER_FONT_REVISION: computeReaderFontRevision(process.cwd()),
     NEXT_PUBLIC_ENABLE_FINITE_SYNC_LEASES: finiteSyncLeases,
     NEXT_PUBLIC_WEB_READER_PREVIEW: isPreview ? '1' : '0',
     NEXT_PUBLIC_WEB_READER_PREVIEW_AUTH_HOST: previewAuthHost,

@@ -1293,9 +1293,10 @@ export const recordReadingStatisticsHydrationMetricsV12 = async (
 
 const queuedSessionReads = new Map<OwnerKey, { result: Promise<StoredReadingSessionV11[]>; shared: boolean }>();
 
-const sortLocalReadingSessions = (values: unknown[]) => values.map(assertStoredSession).sort((left, right) => (
+const compareLocalReadingSessions = (left: StoredReadingSessionV11, right: StoredReadingSessionV11) => (
   left.startedAtClient - right.startedAtClient || left.sessionId.localeCompare(right.sessionId)
-));
+);
+const sortLocalReadingSessions = (values: unknown[]) => values.map(assertStoredSession).sort(compareLocalReadingSessions);
 
 function visibleReadingSessions(
   ownerKey: OwnerKey, legacy: StoredReadingSessionV11[], dayValues: unknown[],
@@ -1307,7 +1308,7 @@ function visibleReadingSessions(
     if (day.tailAdmitted === false) continue;
     if (!rows.has(day.sessionId)) rows.set(day.sessionId, { ...day, ownerKey, ...(day.tailAdmitted && { receivedWithPublication: true }) });
   }
-  return sortLocalReadingSessions([...rows.values()]);
+  return [...rows.values()].sort(compareLocalReadingSessions);
 }
 
 export const getLocalReadingSessionsV11 = async (ownerKey: OwnerKey) => {

@@ -7,17 +7,21 @@ test('same-version build updates its imported worker script and prepares the new
   // revalidation. This local fixture has no authentication iframe to intercept.
   await page.unrouteAll();
   const fontPaths = [
+    '/fonts/PretendardVariable.woff2',
     '/fonts/RIDIBatang.woff2',
+    '/fonts/Chosunilbo_myungjo.woff',
     '/fonts/ChosunGu.woff',
     '/fonts/GowunBatang-Regular.woff',
     '/fonts/GowunDodum-Regular.woff',
   ];
   let ridiFallbackRequests = 0;
+  let fontRequests = 0;
   const [worker, policy, fonts] = await Promise.all([
     readFile('public/sw.js', 'utf8'), readFile('public/sw-policy.js', 'utf8'),
     Promise.all(fontPaths.map(async path => [path, await readFile(`public${path}`)] as const)).then(entries => new Map(entries)),
   ]);
   let build = 'first';
+  let fontRevision = 'first-fonts';
   const readerChunk = () => `/_next/static/${build === 'second' ? 'immutable/' : ''}chunks/${build}-reader.js`;
   let unavailable = false;
   const server = createServer((request, response) => {
@@ -26,12 +30,14 @@ test('same-version build updates its imported worker script and prepares the new
     if (request.url === '/fonts/RIDIBatang.otf') ridiFallbackRequests += 1;
     const font = fonts.get(request.url ?? '');
     if (font) {
+      // Chromium tracing fetches response bodies again in no-cors mode. Count the worker requests.
+      if (request.headers['sec-fetch-mode'] === 'cors') fontRequests += 1;
       response.setHeader('Content-Type', request.url?.endsWith('.woff2') ? 'font/woff2' : 'font/woff');
       response.end(font);
     } else if (request.url === '/sw.js' || request.url === '/sw-policy.js' || request.url === '/sw-build.js') {
       response.setHeader('Content-Type', 'application/javascript');
       response.end(request.url === '/sw.js' ? worker : request.url === '/sw-policy.js' ? policy
-        : `self.PC_READER_BUILD_ID = "${build}"; self.PC_READER_HAS_OFFLINE_ASSETS = true;`);
+        : `self.PC_READER_BUILD_ID = "${build}"; self.PC_READER_HAS_OFFLINE_ASSETS = true; self.PC_READER_FONT_REVISION = "${fontRevision}";`);
     } else if (request.url === `/offline-assets.json?build=${build}`) {
       response.setHeader('Content-Type', 'application/json');
       response.end(JSON.stringify({ buildId: build, assets: [readerChunk()] }));
@@ -75,6 +81,7 @@ test('same-version build updates its imported worker script and prepares the new
     });
     await page.reload();
     await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+    expect(fontRequests).toBe(fontPaths.length);
     expect(await catalogGeneration()).toBe('first');
     expect(await privateReviews()).toEqual([{ workId: 'private-fixture' }]);
     expect(await page.evaluate(async () => (await caches.match('/api/mypage?view=reviews')) === undefined)).toBe(true);
@@ -82,6 +89,7 @@ test('same-version build updates its imported worker script and prepares the new
     await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.update());
     await expect.poll(() => page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.waiting?.state))
       .toBe('installed');
+    expect(fontRequests).toBe(fontPaths.length);
     expect(await page.title()).toBe('first');
     await page.reload();
     await expect(page).toHaveTitle('first');
@@ -112,9 +120,17 @@ test('same-version build updates its imported worker script and prepares the new
       await face.load();
       return response.ok && face.status === 'loaded';
     })), fontPaths);
-    expect(loadedFonts).toEqual([true, true, true, true]);
+    expect(loadedFonts).toEqual(fontPaths.map(() => true));
     expect(ridiFallbackRequests).toBe(0);
     expect(await page.evaluate(async () => (await caches.match('/api/mypage?view=reviews')) === undefined)).toBe(true);
+
+    unavailable = false;
+    build = 'third';
+    fontRevision = 'updated-fonts';
+    await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.update());
+    await expect.poll(() => page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.waiting?.state))
+      .toBe('installed');
+    expect(fontRequests).toBe(fontPaths.length * 2);
   } finally {
     unavailable = false;
     await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));

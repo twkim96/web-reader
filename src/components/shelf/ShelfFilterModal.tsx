@@ -12,7 +12,7 @@ import type { PublicBookCatalogLoadState } from '../../hooks/usePublicBookCatalo
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import {
   EMPTY_SHELF_FILTERS,
-  filterAndSortPreparedBooks,
+  matchesShelfFilters,
   type PreparedShelfBook,
   type ShelfFilters,
   type ShelfFormatFilter,
@@ -130,13 +130,10 @@ export const ShelfFilterModal: React.FC<Props> = ({
     right.shelfTitleCount - left.shelfTitleCount
     || left.label.localeCompare(right.label, 'ko-KR')
   ));
-  const resultCount = useMemo(() => filterAndSortPreparedBooks(
-    books,
-    '',
-    draftSort,
-    [],
-    draftFilters,
-  ).length, [books, draftFilters, draftSort]);
+  const resultCount = useMemo(
+    () => books.filter((book) => matchesShelfFilters(book, draftFilters)).length,
+    [books, draftFilters],
+  );
   const catalogReady = catalogState === 'ready' && Boolean(catalog);
   const chip = (active: boolean) => `app-tag-radius app-tag-material app-filter-tag-material app-menu-sheet-section app-menu-sheet-chip border px-2.5 py-1 text-[11px] font-bold transition-colors sm:px-3 sm:py-1.5 sm:text-xs ${
     active

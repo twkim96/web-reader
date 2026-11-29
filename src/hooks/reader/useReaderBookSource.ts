@@ -9,8 +9,8 @@ import {
   loadArchiveInspectionFromLocalV5,
   loadBookFromLocalV5,
   loadBookMetadataFromLocalV5,
+  refreshBookMetadataToLocalV5,
   saveArchiveInspectionToLocalV5,
-  saveBookMetadataToLocalV5,
   saveBookToLocalV5,
 } from '../../lib/localDBV5';
 import { LocalStorageCapacityError } from '../../lib/localDB';
@@ -329,13 +329,16 @@ export const useReaderBookSource = ({
               }
               const preparedFromLocal = await prepareContent(localData as StoredBookContent);
               prepared = preparedFromLocal;
+              const { book: preparedBook, cacheContent } = preparedFromLocal;
+              const cachedSize = cacheContent instanceof Blob ? cacheContent.size : cacheContent.byteLength;
 
               deferredPersistence.push(() => {
                 if (!ownerRuntime.isCurrent(owner)) return;
-                void saveBookMetadataToLocalV5(
+                void refreshBookMetadataToLocalV5(
                   DEVICE_CONTENT_OWNER_KEY,
-                  preparedFromLocal.book,
-                  preparedFromLocal.cacheContent,
+                  preparedBook,
+                  cachedSize,
+                  localMetadata,
                 ).catch((error) => {
                   if (!isAbortError(error)) {
                     console.warn('[Reader] Failed to update local book metadata:', error);
