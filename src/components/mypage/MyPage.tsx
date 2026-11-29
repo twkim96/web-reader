@@ -85,9 +85,10 @@ type DiscoveryList = {
 const discoveryListCache = new WeakMap<readonly DiscoveryBook[], Map<CatalogSort, DiscoveryList>>();
 const SUGGESTION_PAGE_SIZE = 40;
 
-function DiscoverySuggestions({ suggestions, tagMode, onSelect }: {
+function DiscoverySuggestions({ suggestions, tagMode, pending, onSelect }: {
   suggestions: readonly { label: string; titleCount: number }[];
   tagMode: boolean;
+  pending: boolean;
   onSelect: (label: string) => void;
 }) {
   const [visibleCount, setVisibleCount] = useState(SUGGESTION_PAGE_SIZE);
@@ -95,20 +96,20 @@ function DiscoverySuggestions({ suggestions, tagMode, onSelect }: {
   const hasMore = visibleCount < suggestions.length;
   const showMore = () => setVisibleCount((count) => Math.min(count + SUGGESTION_PAGE_SIZE, suggestions.length));
   return (
-    <div role="group" aria-label={tagMode ? '태그 자동완성' : '작가 자동완성'} {...suggestionDrag}
+    <div role="group" aria-label={tagMode ? '태그 자동완성' : '작가 자동완성'} aria-busy={pending} {...suggestionDrag}
       onScroll={(event) => {
         const { scrollWidth, scrollLeft, clientWidth } = event.currentTarget;
         if (hasMore && scrollWidth - scrollLeft <= clientWidth * 2) showMore();
       }}
       className="flex max-w-full gap-1.5 overflow-x-auto overscroll-x-contain pb-1 data-[mouse-dragging=true]:cursor-grabbing data-[mouse-dragging=true]:select-none">
       {suggestions.slice(0, visibleCount).map(({ label, titleCount }) => (
-        <button key={label} type="button" onClick={() => onSelect(label)}
-          className="min-h-8 shrink-0 whitespace-nowrap rounded-md bg-current/5 px-2.5 text-xs font-semibold ring-1 ring-inset ring-current/15 hover:text-accent-500">
+        <button key={label} type="button" disabled={pending} onClick={() => onSelect(label)}
+          className="min-h-8 shrink-0 whitespace-nowrap rounded-md bg-current/5 px-2.5 text-xs font-semibold ring-1 ring-inset ring-current/15 enabled:hover:text-accent-500 disabled:opacity-60">
           {tagMode ? '#' : '@'}{label} <span className="opacity-55">{titleCount.toLocaleString('ko-KR')}권</span>
         </button>
       ))}
       {hasMore && (
-        <button type="button" onClick={showMore} aria-label="자동완성 더 보기"
+        <button type="button" disabled={pending} onClick={showMore} aria-label="자동완성 더 보기"
           className="min-h-8 shrink-0 whitespace-nowrap rounded-md px-2.5 text-xs font-semibold text-accent-500">더 보기</button>
       )}
     </div>
@@ -417,9 +418,12 @@ export function MyPage(props: Props) {
   const tags = discoveryList?.tags ?? [];
   const tagMode = query.trim().startsWith('#');
   const authorMode = query.trim().startsWith('@');
-  const searchInput = useMemo(() => ({ query, exactAuthor }), [query, exactAuthor]);
+  const searchInput = useMemo(() => ({ query, exactAuthor, source, genre, selectedTags }), [query, exactAuthor, source, genre, selectedTags]);
   const deferredSearch = useDeferredValue(searchInput);
   const searchPending = deferredSearch !== searchInput;
+  const canShowSearchResults = deferredSearch.exactAuthor === exactAuthor
+    && deferredSearch.source === source && deferredSearch.genre === genre
+    && deferredSearch.selectedTags === selectedTags;
   const deferredQuery = deferredSearch.query.trim();
   const searchByTag = deferredQuery.startsWith('#');
   const searchByAuthor = deferredQuery.startsWith('@');
@@ -437,11 +441,15 @@ export function MyPage(props: Props) {
     if (!searchByTag) {
       return authorMatches.slice(0, 24).map(({ label, books }) => ({ label, titleCount: books.size }));
     }
-    const available = tagMatches.filter(({ label }) => !selectedTags.includes(label));
+    const available = tagMatches.filter(({ label }) => !deferredSearch.selectedTags.includes(label));
     return tagQuery ? available : available.slice(0, 8);
-  }, [authorMatches, searchByTag, selectedTags, tagMatches, tagQuery]);
+  }, [authorMatches, deferredSearch.selectedTags, searchByTag, tagMatches, tagQuery]);
+  const showSuggestions = canShowSearchResults && tagMode === searchByTag && authorMode === searchByAuthor
+    && suggestions.length > 0;
+  const reserveSuggestionRow = searchPending && (tagMode || (authorMode && !exactAuthor && query.trim().length > 1));
   const discoveryResults = useMemo(() => {
-    if (!discovering || bookId || !catalog) return [];
+    if (!discovering || bookId || !catalog || !canShowSearchResults) return [];
+    const { source, genre, selectedTags } = deferredSearch;
     const { books, searchableTitles } = getDiscoveryList(catalog, discoverySort);
     const normalized = searchByAuthor ? authorQuery : deferredQuery.normalize('NFC').toLocaleLowerCase();
     if (!normalized && !source && !genre && !selectedTags.length) return books;
@@ -465,7 +473,7 @@ export function MyPage(props: Props) {
     ));
     finishDiscoveryTiming('filter', started);
     return filtered;
-  }, [authorMatches, authorQuery, bookId, catalog, deferredQuery, deferredSearch.exactAuthor, discovering, discoverySort, genre, searchByAuthor, searchByTag, selectedTags, source, tagMatches]);
+  }, [authorMatches, authorQuery, bookId, canShowSearchResults, catalog, deferredQuery, deferredSearch, discovering, discoverySort, searchByAuthor, searchByTag, tagMatches]);
   useLayoutEffect(() => {
     if (!discovering || bookId) {
       discoveryStarted.current = undefined;
@@ -762,9 +770,13 @@ export function MyPage(props: Props) {
                   }}
                   placeholder="제목, @작가명 또는 #태그 검색" className="min-h-8 min-w-0 flex-1 basis-36 bg-transparent text-sm outline-none" />
               </div>
-              {!searchPending && suggestions.length > 0 && (
-                <DiscoverySuggestions key={tagMode ? `#${tagQuery}` : query}
-                  suggestions={suggestions} tagMode={tagMode} onSelect={selectSuggestion} />
+              {(showSuggestions || reserveSuggestionRow) && (
+                <div className="min-h-9">
+                  {showSuggestions && (
+                    <DiscoverySuggestions key={searchByTag ? `#${tagQuery}` : deferredSearch.query} suggestions={suggestions}
+                      tagMode={tagMode} pending={searchPending} onSelect={selectSuggestion} />
+                  )}
+                </div>
               )}
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 <select aria-label="도서 플랫폼 필터" value={source} onChange={(event) => { setSource(event.target.value); setVisibleCount(60); }} className={inputClass}><option value="">모든 플랫폼</option><option value="series">네이버 시리즈</option><option value="kakao">카카오페이지</option><option value="novelpia">노벨피아</option></select>
@@ -775,6 +787,7 @@ export function MyPage(props: Props) {
             <section aria-label="도서 목록" aria-busy={discovering && searchPending}>
               {loading ? <div role="status" className="py-10 text-center text-sm opacity-65">{tab === 'discover' ? '도서 정보를 불러오는 중…' : '위시리스트를 불러오는 중…'}</div>
               : tab === 'discover' && catalogError ? <div role="alert" className="py-8 text-center"><p className="text-sm opacity-70">도서 정보를 불러오지 못했습니다.</p><button type="button" onClick={retryCatalog} className="mt-3 min-h-10 px-3 text-sm font-medium text-accent-500">다시 시도</button></div>
+              : discovering && !canShowSearchResults ? <div role="status" className="py-10 text-center text-sm opacity-65">검색 중…</div>
               : results.length === 0 ? <div className="py-8 text-center"><BookOpen size={28} className="mx-auto mb-3 opacity-40" /><p className="text-sm opacity-70">{tab === 'wishlist' ? '담아둔 책이 없습니다.' : discoveryBooks?.length ? '조건에 맞는 책이 없습니다.' : '공개된 도서 정보가 없습니다.'}</p>{Boolean(discoveryBooks?.length) && <button type="button" onClick={() => openTab('discover')} className="mt-3 text-sm text-accent-500">필터 초기화</button>}</div>
               : <div className="mypage-divided-list">
                 {results.slice(0, visibleCount).map((book) => renderBookRow(book))}

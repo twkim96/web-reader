@@ -88,7 +88,7 @@ const precacheFonts = async (cache) => {
 
   const loaded = await Promise.allSettled(PRECACHE_FONT_URLS.map(async (url) => {
     const existing = await compatibleCache?.match(url).catch(() => undefined);
-    const font = existing ?? await fetch(url, { cache: 'reload' });
+    const font = existing?.ok ? existing : await fetch(url, { cache: 'reload' });
     if (!font.ok) throw new Error('Offline font download failed');
     await cache.put(url, font);
   }));

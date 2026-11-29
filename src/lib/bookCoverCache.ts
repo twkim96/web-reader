@@ -71,10 +71,11 @@ export const loadBookCoverFromLocalV14 = async (
   book: Book,
 ) => {
   const db = await initDB();
-  const stored = await db.get(
-    V14_BOOK_COVERS_STORE,
-    [ownerKey, book.id],
-  ) as StoredBookCoverV14 | undefined;
+  const tx = db.transaction(V14_BOOK_COVERS_STORE, 'readonly');
+  const [stored] = await Promise.all([
+    tx.store.get([ownerKey, book.id]) as Promise<StoredBookCoverV14 | undefined>,
+    tx.done,
+  ]);
   return getCurrentCover(stored, getBookFingerprint(book));
 };
 

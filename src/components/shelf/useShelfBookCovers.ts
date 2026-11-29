@@ -68,6 +68,7 @@ export const useShelfBookCovers = (books: readonly Book[]) => {
   const visibleIdsRef = useRef<ReadonlySet<string>>(new Set());
   const coverRevisionsRef = useRef(new Map<string, number>());
   const pendingRevocationsRef = useRef<string[]>([]);
+  const hasFailedReads = useRef(false);
 
   useLayoutEffect(() => {
     visibleIdsRef.current = new Set(books.map((book) => book.id));
@@ -83,8 +84,17 @@ export const useShelfBookCovers = (books: readonly Book[]) => {
       );
       setRevision((current) => current + 1);
     };
+    const retryFailedReads = () => {
+      if (!hasFailedReads.current) return;
+      hasFailedReads.current = false;
+      setRevision((current) => current + 1);
+    };
     window.addEventListener(BOOK_COVER_CACHE_CHANGE_EVENT, handleChange);
-    return () => window.removeEventListener(BOOK_COVER_CACHE_CHANGE_EVENT, handleChange);
+    window.addEventListener('focus', retryFailedReads);
+    return () => {
+      window.removeEventListener(BOOK_COVER_CACHE_CHANGE_EVENT, handleChange);
+      window.removeEventListener('focus', retryFailedReads);
+    };
   }, []);
 
   useEffect(() => {
@@ -105,11 +115,23 @@ export const useShelfBookCovers = (books: readonly Book[]) => {
       if (supportsCachedBookCover(book)) missing.push(book);
       return { bookId: book.id, fingerprint, revision: bookRevision };
     });
-    void loadBookCoversFromLocalV14(DEVICE_CONTENT_OWNER_KEY, missing).catch((error) => {
-      console.warn('[Shelf] Failed to load cached book covers:', error);
-      return new Map<string, Blob>();
+    const failedReads = new Set<string>();
+    void loadBookCoversFromLocalV14(DEVICE_CONTENT_OWNER_KEY, missing).catch(async (error) => {
+      const recovered = new Map<string, Blob>();
+      if (cancelled) return recovered;
+      console.warn('[Shelf] Failed to load cached book covers in one transaction:', error);
+      await Promise.all(missing.map(async (book) => {
+        try {
+          const image = await loadBookCoverFromLocalV14(DEVICE_CONTENT_OWNER_KEY, book);
+          if (image) recovered.set(book.id, image);
+        } catch {
+          failedReads.add(book.id);
+        }
+      }));
+      return recovered;
     }).then((images) => {
       if (cancelled) return;
+      hasFailedReads.current = failedReads.size > 0;
       const nextEntries = new Map<string, {
         fingerprint: string | null;
         revision: number;
@@ -117,6 +139,7 @@ export const useShelfBookCovers = (books: readonly Book[]) => {
       }>();
       const nextUrls = new Map<string, string>();
       for (const result of results) {
+        if (failedReads.has(result.bookId)) continue;
         const image = images.get(result.bookId);
         const url = image ? URL.createObjectURL(image) : result.url;
         nextEntries.set(result.bookId, {

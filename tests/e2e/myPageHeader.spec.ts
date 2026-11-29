@@ -107,8 +107,28 @@ test('discovery completes Korean tag initials by title count in a horizontal row
   await expect.poll(() => suggestions.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
   await expect(search).toHaveValue('#ㄱ');
 
+  await search.evaluate((input) => {
+    const region = input.closest('[aria-label="도서 검색 및 필터"]')!;
+    const list = document.querySelector('[aria-label="도서 목록"]')!;
+    const before = region.querySelector('select')!.getBoundingClientRect().top;
+    const observer = new MutationObserver(() => {
+      if ((input as HTMLInputElement).value !== '#ㄱㅇ') return;
+      if (list.getAttribute('aria-busy') === 'true') {
+        const row = region.querySelector('[aria-label="태그 자동완성"]');
+        const buttons = Array.from(row?.querySelectorAll('button') ?? []);
+        input.setAttribute('data-pending-candidates', buttons.length && buttons.every((button) => button.disabled)
+          ? 'disabled' : 'missing or enabled');
+        input.setAttribute('data-pending-filter-shift', String(Math.abs(region.querySelector('select')!.getBoundingClientRect().top - before)));
+      } else {
+        observer.disconnect();
+      }
+    });
+    observer.observe(region.parentElement!, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-busy', 'disabled'] });
+  });
   await search.fill('#ㄱㅇ');
   await expect(buttons).toHaveText(['#게임 3권', '#기연 2권', '#고유명사 1권']);
+  await expect(search).toHaveAttribute('data-pending-candidates', 'disabled');
+  await expect(search).toHaveAttribute('data-pending-filter-shift', '0');
   await expect(books).toHaveCount(5);
   await buttons.last().click();
   await expect(page.getByRole('button', { name: '#고유명사 제거' })).toBeVisible();
@@ -227,6 +247,20 @@ test('detail author and tag shortcuts restore the prior catalog filters on back'
   await page.getByRole('button', { name: '도서 목록으로 돌아가기' }).click();
   await expect(author).toBeVisible();
 
+  await author.evaluate((button) => {
+    const main = button.closest('main')!;
+    const observer = new MutationObserver(() => {
+      const list = main.querySelector('[aria-label="도서 목록"]');
+      if (!list) return;
+      const search = main.querySelector('input[aria-label="도서 제목, 작가 또는 태그 검색"]');
+      if (list.getAttribute('aria-busy') === 'true') {
+        search?.setAttribute('data-stale-author-results', String(list.textContent?.includes('셋째 작품')));
+      } else {
+        observer.disconnect();
+      }
+    });
+    observer.observe(main, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-busy'] });
+  });
   await author.click();
   const results = page.getByRole('region', { name: '도서 목록', exact: true }).getByRole('link');
   const expectWorks = async (titles: string[]) => {
@@ -234,6 +268,7 @@ test('detail author and tag shortcuts restore the prior catalog filters on back'
     for (const [index, title] of titles.entries()) await expect(results.nth(index)).toHaveAccessibleName(title);
   };
   await expect(search).toHaveValue('@별');
+  await expect(search).toHaveAttribute('data-stale-author-results', 'false');
   await expectWorks(['첫 작품', '둘째 작품']);
   await search.fill('@별빛');
   await expectWorks(['셋째 작품']);

@@ -125,12 +125,31 @@ test('same-version build updates its imported worker script and prepares the new
     expect(await page.evaluate(async () => (await caches.match('/api/mypage?view=reviews')) === undefined)).toBe(true);
 
     unavailable = false;
+    // An unusable entry in an otherwise compatible cache is fetched alone.
+    await page.evaluate(async (path) => {
+      const cacheName = (await caches.keys()).find((name) => name.endsWith('-second'))!;
+      const cache = await caches.open(cacheName);
+      await cache.put(path, new Response('unavailable', { status: 503 }));
+    }, fontPaths[0]);
     build = 'third';
+    await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.update());
+    await expect.poll(() => page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.waiting?.state))
+      .toBe('installed');
+    expect(fontRequests).toBe(fontPaths.length + 1);
+    await page.evaluate(async () => {
+      const registration = await navigator.serviceWorker.getRegistration();
+      await new Promise<void>((resolve) => {
+        navigator.serviceWorker.addEventListener('controllerchange', () => resolve(), { once: true });
+        registration?.waiting?.postMessage({ type: 'SKIP_WAITING' });
+      });
+    });
+
+    build = 'fourth';
     fontRevision = 'updated-fonts';
     await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.update());
     await expect.poll(() => page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.waiting?.state))
       .toBe('installed');
-    expect(fontRequests).toBe(fontPaths.length * 2);
+    expect(fontRequests).toBe(fontPaths.length * 2 + 1);
   } finally {
     unavailable = false;
     await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));

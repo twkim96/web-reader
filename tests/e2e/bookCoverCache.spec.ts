@@ -1,5 +1,6 @@
 import { expect, test, type Page } from './fixtures';
 import JSZip from 'jszip';
+import { test as persistentTest } from './persistentBookFixtures';
 
 const createPdf = () => {
   const stream = 'BT /F1 24 Tf 72 720 Td (Cached Cover) Tj ET';
@@ -229,4 +230,69 @@ test('uses the naturally sorted first CBZ image as the cached shelf cover', asyn
   const card = page.locator(`[data-shelf-book-id="${bookId}"]`);
   await expect(card.locator('[data-shelf-book-cover="true"]')).toBeVisible();
   await expect(card.locator('[data-shelf-book-icon="true"]')).toHaveCount(0);
+});
+
+persistentTest('restores healthy covers after a batch failure and retries a failed book on focus', async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await page.route(/\/__\/auth\/iframe(?:\?|$)/, route => route.fulfill({ contentType: 'text/html', body: '<html></html>' }));
+  await setupGuestShelf(page, 'recover-cover-batch-e2e');
+  const healthyId = 'healthy-cover';
+  const retryId = 'retry-cover';
+  await page.evaluate(async (ids) => {
+    const open = indexedDB.open('web-reader-db');
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      open.onsuccess = () => resolve(open.result);
+      open.onerror = () => reject(open.error);
+    });
+    const image = await (await fetch('/icon-192.png')).blob();
+    const ownerKey = 'guest:device-library|library:local';
+    const tx = db.transaction(['metadata-v5', 'books-v5', 'book-covers-v14'], 'readwrite');
+    for (const id of ids) {
+      tx.objectStore('metadata-v5').put({ ownerKey, id, name: `${id}.epub`, mimeType: 'application/epub+zip', source: 'local' });
+      tx.objectStore('books-v5').put(new ArrayBuffer(1), [ownerKey, id]);
+      tx.objectStore('book-covers-v14').put({ ownerKey, bookId: id, image, fingerprint: null, cachedAt: Date.now() });
+    }
+    await new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error);
+    });
+    db.close();
+  }, [healthyId, retryId]);
+
+  await page.addInitScript((retryId) => {
+    const get = IDBObjectStore.prototype.get;
+    const requests = new WeakMap<IDBTransaction, (IDBValidKey | IDBKeyRange)[]>();
+    let failReads = true;
+    window.addEventListener('cover-fixture:recover', () => { failReads = false; });
+    IDBObjectStore.prototype.get = function (key) {
+      const request = get.call(this, key);
+      if (this.name !== 'book-covers-v14' || !failReads) return request;
+      const tx = this.transaction;
+      let keys = requests.get(tx);
+      if (!keys) {
+        const batch: (IDBValidKey | IDBKeyRange)[] = [];
+        requests.set(tx, batch);
+        keys = batch;
+        // Allow all get() calls in this transaction to queue before selecting the fault.
+        queueMicrotask(() => {
+          if (batch.length > 1 || batch.some((key) => Array.isArray(key) && key[1] === retryId)) tx.abort();
+        });
+      }
+      keys.push(key);
+      return request;
+    };
+  }, retryId);
+  await page.reload();
+  const healthyCover = page.locator(`[data-shelf-book-id="${healthyId}"] [data-shelf-book-cover="true"]`);
+  const retryCover = page.locator(`[data-shelf-book-id="${retryId}"] [data-shelf-book-cover="true"]`);
+  await expect(healthyCover).toBeVisible();
+  await expect(retryCover).toHaveCount(0);
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event('cover-fixture:recover'));
+    window.dispatchEvent(new Event('focus'));
+  });
+  await expect(retryCover).toBeVisible();
+  await expect(healthyCover).toBeVisible();
+  expect(pageErrors).toEqual([]);
 });
