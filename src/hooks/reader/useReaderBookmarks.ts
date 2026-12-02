@@ -5,6 +5,7 @@ import { Bookmark } from '../../types';
 import { getProgressFromRelocateDetail } from '../foliate/progress';
 import type { FoliateViewElement } from '../foliate/types';
 import { getAutoBookmarkName, getLiveBookmarkPosition } from './bookmarkPositionPolicy';
+import { addRecentAutoBookmark } from '../../lib/readerNavigationCommit';
 import type { ManualBookmarkMutation } from '../../lib/bookmarkSyncPolicy';
 
 type FoliateContentRef = MutableRefObject<FoliateViewElement | null>;
@@ -149,9 +150,7 @@ export const useReaderBookmarks = ({
       color: '#64748b',
     };
 
-    const manual = bookmarksRef.current.filter((bookmark) => bookmark.type === 'manual');
-    const auto = bookmarksRef.current.filter((bookmark) => bookmark.type === 'auto').slice(0, 2);
-    return [...manual, autoMark, ...auto];
+    return addRecentAutoBookmark(bookmarksRef.current, autoMark);
   }, [getLivePosition, getPreviewText]);
 
   const commitBookmarks = useCallback((items: Bookmark[]) => setBookmarks(items), [setBookmarks]);

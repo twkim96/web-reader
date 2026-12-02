@@ -186,15 +186,16 @@ test('freezes recovery bookmarks before slider navigation and reuses them on ret
   assert.equal(move.stagedBookmarks[0].cfi, 'start-cfi');
 
   let restaged = 0;
-  const first = reuseOrStageReaderJump(null, 'cfi:target', () => {
+  const first = reuseOrStageReaderJump(null, 'cfi:target', 20, () => {
     restaged += 1;
     return move.stagedBookmarks;
   });
-  const retry = reuseOrStageReaderJump(first, 'cfi:target', () => {
+  const retry = reuseOrStageReaderJump(first, 'cfi:target', 80, () => {
     restaged += 1;
     return [{ id: 'wrong-live-target', type: 'auto', cfi: 'target-cfi' }];
   });
   assert.equal(retry, first);
+  assert.equal(retry.startPercent, 20);
   assert.equal(retry.bookmarks[0].cfi, 'start-cfi');
   assert.equal(restaged, 1);
 });

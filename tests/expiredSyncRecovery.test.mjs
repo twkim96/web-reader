@@ -66,7 +66,9 @@ test('manual recovery replaces only the confirmed target after receiving its ser
   const result = await recoverPausedSyncTargetFromServer('test', owner, selection, { fetchHead: async () => head });
   assert.equal(result.status, 'resynced');
   assert.equal(result.progress.cfi, 'server');
-  assert.deepEqual(result.progress.bookmarks, old.bookmarks);
+  assert.deepEqual(result.progress.bookmarks.filter(({ type }) => type === 'manual'), old.bookmarks);
+  assert.deepEqual(result.progress.bookmarks.filter(({ type }) => type === 'auto')
+    .map(({ cfi, progressPercent }) => ({ cfi, progressPercent })), [{ cfi: 'old', progressPercent: 20 }]);
   assert.deepEqual(await db.get(V5_OUTBOX_STORE, [owner, 'other']), other);
   for (const eventId of [id, 'unleased_old']) {
     assert.equal((await db.get(V5_OUTBOX_STORE, [owner, eventId])).status, 'superseded');
@@ -193,7 +195,9 @@ test('adopts server head atomically without rebinding or resubmitting old events
   assert.equal(result.status, 'resynced');
   assert.equal(result.progress.cfi, 'server');
   assert.equal(result.progress.syncRevision, 4);
-  assert.deepEqual(result.progress.bookmarks, old.bookmarks);
+  assert.deepEqual(result.progress.bookmarks.filter(({ type }) => type === 'manual'), old.bookmarks);
+  assert.deepEqual(result.progress.bookmarks.filter(({ type }) => type === 'auto')
+    .map(({ cfi, progressPercent }) => ({ cfi, progressPercent })), [{ cfi: 'old', progressPercent: 20 }]);
   assert.equal(result.progress.ignoredRemoteRevision, undefined);
   assert.equal((await db.get('remote-heads-v5', [owner, 'progress:book'])).head.acceptedEventId, 'server');
   const saved = await db.get(V5_OUTBOX_STORE, [owner, id]);

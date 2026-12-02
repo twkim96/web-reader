@@ -1,3 +1,4 @@
+import { getRecentAutoBookmarks } from './readerNavigationCommit';
 import { prepareSyncEventWriter } from './writeLeaseTransport';
 import { Book, Bookmark, UserProgress } from '../types';
 import type { IDBPTransaction } from 'idb';
@@ -222,7 +223,10 @@ export const saveProgressToLocalV5 = async (
         : { kind: 'upsert', bookmark: fromManualBookmarkPayload(change.payload) });
     }
     if (mutation.autoBookmarks !== undefined) {
-      bookmarks = [...bookmarks.filter(bookmark => bookmark.type === 'manual'), ...mutation.autoBookmarks];
+      bookmarks = [
+        ...bookmarks.filter(bookmark => bookmark.type === 'manual'),
+        ...(position.cfi ? getRecentAutoBookmarks([...mutation.autoBookmarks, ...bookmarks]) : mutation.autoBookmarks),
+      ];
     }
     canonical = localProgressFields({ ...position, bookmarks });
   }

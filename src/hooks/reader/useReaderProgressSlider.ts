@@ -2,6 +2,7 @@
 
 import { useCallback, useRef, useState } from 'react';
 import { Bookmark } from '../../types';
+import { addRecentAutoBookmark, isRecentPositionMove } from '../../lib/readerNavigationCommit';
 import { toClampedPercent } from './progress';
 
 export type PendingSliderMove = {
@@ -45,13 +46,14 @@ export const useReaderProgressSlider = ({
 
   const beginSliderMove = useCallback(() => {
     if (resolvingRef.current || originRef.current) return;
-    originRef.current = { cfi: currentCfi, percent: totalProgress };
+    const percent = getCurrentPercent();
+    originRef.current = { cfi: currentCfi, percent };
     beginProvisionalNavigation();
     const existingIds = new Set(getBookmarks().map(bookmark => bookmark.id));
-    const staged = stageAutoBookmark(currentCfi, totalProgress);
+    const staged = stageAutoBookmark(currentCfi, percent);
     const newAuto = staged.find(bookmark => !existingIds.has(bookmark.id));
-    originBookmarkRef.current = newAuto ? { ...newAuto, cfi: currentCfi, progressPercent: totalProgress } : undefined;
-  }, [beginProvisionalNavigation, currentCfi, getBookmarks, stageAutoBookmark, totalProgress]);
+    originBookmarkRef.current = newAuto ? { ...newAuto, cfi: currentCfi, progressPercent: percent } : undefined;
+  }, [beginProvisionalNavigation, currentCfi, getBookmarks, getCurrentPercent, stageAutoBookmark]);
 
   const previewSliderMove = useCallback((percent: number) => {
     if (resolvingRef.current) return;
@@ -172,9 +174,8 @@ export const useReaderProgressSlider = ({
       const origin = originRef.current;
       const originBookmark = originBookmarkRef.current;
       const liveBookmarks = getBookmarks();
-      const bookmarks = origin && originBookmark && Math.abs(actualPercent - origin.percent) > 5
-        ? [...liveBookmarks.filter(bookmark => bookmark.type === 'manual'), originBookmark,
-          ...liveBookmarks.filter(bookmark => bookmark.type === 'auto' && bookmark.id !== originBookmark.id).slice(0, 2)]
+      const bookmarks = origin && originBookmark && isRecentPositionMove(origin.percent, actualPercent)
+        ? addRecentAutoBookmark(liveBookmarks, originBookmark)
         : undefined;
       if (!await confirmProvisionalNavigation(bookmarks)) {
         setMoveError('위치를 저장하지 못했습니다. 확인을 다시 눌러 주세요.');

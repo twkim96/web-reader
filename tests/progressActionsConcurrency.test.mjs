@@ -256,6 +256,7 @@ test('guest position and bookmark writes preserve changes owned by another tab a
 
     const stored = await loadProgressFromLocalV5(ownerKey, 'book-1');
     assert.equal(stored.cfi, 'stale-relocate-cfi');
+    assert.deepEqual(stored.bookmarks.filter(({ type }) => type === 'auto').map(({ id }) => id), ['local-auto', 'other-tab-auto']);
     assert.deepEqual(stored.bookmarks.filter(({ type }) => type === 'manual').map(({ id }) => id), ['local-y', 'local-x', 'other-tab']);
     assert.deepEqual(renderedProgress['book-1'], stored);
     assert.deepEqual(await getOutboxEventsV5(ownerKey), []);

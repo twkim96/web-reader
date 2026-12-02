@@ -71,8 +71,6 @@ interface UseRemoteProgressPromptOptions {
   goToFractionStable: (fraction: number) => Promise<boolean>;
   getBookmarks: () => Bookmark[];
   adoptResolvedBookmarks: (bookmarks: Bookmark[]) => Bookmark[];
-  stageAutoBookmark: (prevCfi: string, prevPct: number) => Bookmark[];
-  commitBookmarks: (bookmarks: Bookmark[]) => Bookmark[];
   prepareRemoteJump: () => number;
   prepareRemoteRollback: (preparationId: number) => boolean;
   cancelRemoteJump: (preparationId: number) => void;
@@ -126,8 +124,6 @@ export const useRemoteProgressPrompt = ({
   goToFractionStable,
   getBookmarks,
   adoptResolvedBookmarks,
-  stageAutoBookmark,
-  commitBookmarks,
   prepareRemoteJump,
   prepareRemoteRollback,
   cancelRemoteJump,
@@ -390,7 +386,6 @@ export const useRemoteProgressPrompt = ({
             : target.anchorCfi || target.cfi,
           progressPercent: target.operation === 'reset' ? 0 : target.percent,
           lastRead: target.lastRead,
-          bookmarks: target.bookmarks ?? getBookmarks(),
           syncRevision: target.syncRevision,
           acceptedEventId: target.acceptedEventId,
         }, attempt.signal),
@@ -413,7 +408,6 @@ export const useRemoteProgressPrompt = ({
     cancelRemoteJump,
     finishRemoteJump,
     finishRemoteNavigationAttempt,
-    getBookmarks,
     goToFractionStable,
     isRemoteNavigationAttemptCurrent,
     isRuntimeModeEligible,
@@ -430,16 +424,13 @@ export const useRemoteProgressPrompt = ({
       setSyncRecoveryFeedback('최신 읽기 위치를 확인 중입니다.');
       return false;
     }
-    const bookmarks = stageAutoBookmark(currentAnchorCfi || currentCfi, totalProgress);
     const target: SyncConflict = {
       ...remoteProgress,
       percent: remoteProgress.progressPercent,
-      bookmarks: bookmarks ?? getBookmarks(),
     };
     setSyncRecoveryFeedback(null);
     const result = await adoptAndNavigateRemoteProgress(target);
     if (result.status === 'navigated') {
-      if (bookmarks) commitBookmarks(result.progress.bookmarks ?? bookmarks);
       adoptResolvedBookmarks(result.progress.bookmarks ?? target.bookmarks ?? []);
       consumeSyncRecovery(syncRecovery.identity);
       return true;
@@ -459,9 +450,8 @@ export const useRemoteProgressPrompt = ({
     setSyncRecoveryFeedback(result.status === 'blocked-by-local-work'
       ? '이 기기의 읽기 위치를 저장 중입니다.' : '읽기 위치를 확인한 뒤 다시 이동해 주세요.');
     return false;
-  }, [adoptAndNavigateRemoteProgress, adoptResolvedBookmarks, commitBookmarks, consumeSyncRecovery,
-    currentAnchorCfi, currentCfi, getBookmarks, outboxConflictRevision, remoteProgress,
-    resolvedRemoteProgressCommand, stageAutoBookmark, syncConflict, syncRecovery, totalProgress]);
+  }, [adoptAndNavigateRemoteProgress, adoptResolvedBookmarks, consumeSyncRecovery,
+    outboxConflictRevision, remoteProgress, resolvedRemoteProgressCommand, syncConflict, syncRecovery]);
 
   const handledResolution = useRef<string | null>(null);
 
@@ -717,6 +707,9 @@ export const useRemoteProgressPrompt = ({
           || result.status === 'stale-remote'
           || result.status === 'adopted-navigation-superseded'
         ) {
+          if (result.status === 'navigated' && result.progress.bookmarks) {
+            adoptResolvedBookmarks(result.progress.bookmarks);
+          }
           lastProcessedRemoteIdentity.current = remoteIdentity;
           isInitialSync.current = false;
           setSyncConflictFeedback(null);
@@ -780,6 +773,7 @@ export const useRemoteProgressPrompt = ({
     };
   }, [
     adoptAndNavigateRemoteProgress,
+    adoptResolvedBookmarks,
     consumeSyncRecovery,
     currentAnchorCfi,
     currentCfi,
@@ -822,16 +816,7 @@ export const useRemoteProgressPrompt = ({
       setSyncConflict(latestTarget);
     }
     setResolvingSyncConflict(true);
-    const currentAnchor = currentAnchorCfi || currentCfi;
-    const targetAnchor = latestTarget.anchorCfi || latestTarget.cfi;
-    const stagedBookmarks = currentCfi
-      && targetAnchor !== currentAnchor
-      && !latestTarget.resolutionCommandId
-      ? stageAutoBookmark(currentAnchor, totalProgress)
-      : latestTarget.bookmarks;
-    const target = stagedBookmarks
-      ? { ...latestTarget, bookmarks: stagedBookmarks }
-      : latestTarget;
+    const target = latestTarget;
     let finalizedProgress: ResolvedRemoteProgressCommand['progress'] | null = null;
     const finalize = syncConflict.resolutionCommandId
       ? async (signal?: AbortSignal) => {
@@ -883,7 +868,6 @@ export const useRemoteProgressPrompt = ({
         const committedBookmarks = result.progress.bookmarks
           ?? target.bookmarks
           ?? getBookmarks();
-        if (stagedBookmarks) commitBookmarks(committedBookmarks);
         adoptResolvedBookmarks(committedBookmarks);
         setSyncConflict(null);
       }).finally(() => setResolvingSyncConflict(false));
@@ -898,12 +882,11 @@ export const useRemoteProgressPrompt = ({
       const committedBookmarks = finalizedProgress?.bookmarks
         ?? target.bookmarks
         ?? getBookmarks();
-      if (stagedBookmarks) commitBookmarks(committedBookmarks);
       adoptResolvedBookmarks(committedBookmarks);
       onResolvedRemoteProgressConsumed?.(syncConflict.resolutionCommandId!);
       setSyncConflict(null);
     }).finally(() => setResolvingSyncConflict(false));
-  }, [adoptAndNavigateRemoteProgress, adoptResolvedBookmarks, commitBookmarks, currentAnchorCfi, currentCfi, getBookmarks, jumpToRemoteProgress, onResolvedRemoteProgressConsumed, onResolvedRemoteProgressFinalize, remoteProgress, resetToRemoteProgress, resolvingSyncConflict, stageAutoBookmark, syncConflict, totalProgress]);
+  }, [adoptAndNavigateRemoteProgress, adoptResolvedBookmarks, getBookmarks, jumpToRemoteProgress, onResolvedRemoteProgressConsumed, onResolvedRemoteProgressFinalize, remoteProgress, resetToRemoteProgress, resolvingSyncConflict, syncConflict]);
 
   const currentRemoteAnchor = remoteProgress?.anchorCfi || remoteProgress?.cfi;
   const recoveryAvailable = isLoaded && syncRecovery && remoteProgress?.operation === 'set'

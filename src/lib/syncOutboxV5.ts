@@ -11,6 +11,7 @@ import type {
   UserProgress,
 } from '../types';
 import { initDB } from './localDB';
+import { getRecentAutoBookmarks, rememberProgressBeforeRemoteMove } from './readerNavigationCommit';
 import {
   V5_BOOKS_STORE,
   V5_OUTBOX_STORE,
@@ -530,13 +531,10 @@ export const adoptRemoteProgressLocallyV5 = async (
       await tx.done.catch(() => undefined);
       return { status: 'stale-remote' };
     }
-    const existingBookmarks = existingProgress?.bookmarks ?? [];
-    const bookmarks = progress.bookmarks === undefined
-      ? existingBookmarks
-      : [
-        ...existingBookmarks.filter(({ type }) => type === 'manual'),
-        ...progress.bookmarks.filter(({ type }) => type === 'auto'),
-      ];
+    const bookmarks = rememberProgressBeforeRemoteMove(
+      existingProgress, progress, existingProgress?.bookmarks ?? [],
+      `remote-recovery-${progress.acceptedEventId}`, '동기화 전 위치', now,
+    );
     const storedProgress: UserProgress = {
       bookId: progress.bookId,
       cfi: progress.cfi,
@@ -1551,7 +1549,9 @@ export const mergeProgressMutationBatchV5 = (
   }
   const existingAuto = (existing?.bookmarks ?? []).filter((bookmark) => bookmark.type === 'auto');
   const requestedAuto = input.progress.bookmarks?.filter((bookmark) => bookmark.type === 'auto');
-  const auto = requestedAuto ?? existingAuto;
+  const auto = input.progressEvent?.operation === 'progress.reset'
+    ? requestedAuto ?? existingAuto
+    : getRecentAutoBookmarks([...(requestedAuto ?? []), ...existingAuto]);
   const manual = [...manualById.values()]
     .sort((left, right) => (right.createdAt || 0) - (left.createdAt || 0));
   return {
@@ -2709,29 +2709,15 @@ const buildRemoteProgressResolutionV5 = ({
     && conflict.event.payload
       ? latestLocalPosition ?? conflict.event.payload
       : null;
-  const shouldPreserveLocalPosition = Boolean(
-    preserveLocalProgress
-    && localPosition
-    && conflict.remoteHead.operation === 'set'
-    && conflict.remoteHead.position
-    && (localPosition!.anchorCfi ?? localPosition!.cfi)
-      !== (conflict.remoteHead.position.anchorCfi ?? conflict.remoteHead.position.cfi),
-  );
-  const recoveryBookmarks: Bookmark[] = shouldPreserveLocalPosition
-    ? [
-      ...(existing?.bookmarks ?? []).filter((bookmark) => bookmark.type === 'manual'),
-      {
-        id: `conflict-recovery-${conflict.conflictId}`,
-        type: 'auto',
-        name: '충돌 전 위치',
-        cfi: localPosition!.cfi,
-        progressPercent: localPosition!.progressPercent,
-        createdAt: now,
-        color: '#64748b',
-      },
-      ...(existing?.bookmarks ?? []).filter((bookmark) => bookmark.type === 'auto').slice(0, 2),
-    ]
-    : existing?.bookmarks ?? [];
+  const existingBookmarks = existing?.bookmarks ?? [];
+  const recoveryBookmarks = preserveLocalProgress
+    ? rememberProgressBeforeRemoteMove(
+      localPosition ?? undefined,
+      conflict.remoteHead.position ?? { cfi: '', progressPercent: 0 },
+      existingBookmarks,
+      `conflict-recovery-${conflict.conflictId}`, '충돌 전 위치', now,
+    )
+    : existingBookmarks;
   const progress: UserProgress & { ownerKey: OwnerKey } = conflict.remoteHead.operation === 'reset'
     ? {
       ownerKey,

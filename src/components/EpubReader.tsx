@@ -68,7 +68,7 @@ import type {
 } from '../hooks/useSyncConflictResolution';
 import { buildTranslationAnnotationNote } from '../lib/readerLanguageTools';
 import { getReaderTtsContentIdentity } from '../lib/readerTtsCursor';
-import { reuseOrStageReaderJump, type PendingReaderJump } from '../lib/readerNavigationCommit';
+import { isRecentPositionMove, reuseOrStageReaderJump, type PendingReaderJump } from '../lib/readerNavigationCommit';
 import { useReadingSessionTracker } from '../hooks/reader/useReadingSessionTracker';
 import { useCurrentBookReadingTime } from '../hooks/reader/useCurrentBookReadingTime';
 import { usePublicBookCatalog } from '../hooks/usePublicBookCatalog';
@@ -796,8 +796,6 @@ const EpubReaderInner: React.FC<EpubReaderProps> = ({
     goToFractionStable,
     getBookmarks,
     adoptResolvedBookmarks,
-    stageAutoBookmark,
-    commitBookmarks,
     prepareRemoteJump,
     prepareRemoteRollback,
     cancelRemoteJump,
@@ -812,6 +810,10 @@ const EpubReaderInner: React.FC<EpubReaderProps> = ({
     completeRemoteReset,
     hasLocalProgress: Boolean(initialCfi) || initialPercent !== undefined || initialTime !== undefined,
   });
+  const getCurrentReaderPercent = useCallback(() => {
+    const location = viewRef.current?.lastLocation;
+    return location?.progressPercent ?? (location?.fraction ?? totalProgress / 100) * 100;
+  }, [totalProgress, viewRef]);
   const {
     sliderProgress,
     isSliderPreviewing,
@@ -831,7 +833,7 @@ const EpubReaderInner: React.FC<EpubReaderProps> = ({
     stageAutoBookmark,
     commitBookmarks,
     getBookmarks,
-    getCurrentPercent: () => (viewRef.current?.lastLocation?.progressPercent ?? (viewRef.current?.lastLocation?.fraction ?? totalProgress / 100) * 100),
+    getCurrentPercent: getCurrentReaderPercent,
     goTo: goToStable,
     goToFraction: goToFractionStable,
     beginProvisionalNavigation,
@@ -1568,10 +1570,12 @@ const EpubReaderInner: React.FC<EpubReaderProps> = ({
         return true;
       }
     }
+    const startPercent = getCurrentReaderPercent();
     const staged = reuseOrStageReaderJump(
       pendingManualJumpRef.current,
       key,
-      () => stageAutoBookmark(currentLocationCfi, totalProgress),
+      startPercent,
+      () => stageAutoBookmark(currentLocationCfi, startPercent),
     );
     pendingManualJumpRef.current = staged;
 
@@ -1588,19 +1592,21 @@ const EpubReaderInner: React.FC<EpubReaderProps> = ({
         return false;
       }
     }
+    const recentBookmarks = isRecentPositionMove(staged.startPercent, getCurrentReaderPercent())
+      ? staged.bookmarks : undefined;
     markReadingActivity();
     markUserProgressChange({
       forceNextRelocateSave: true,
       expectedPercent,
-      bookmarks: staged.bookmarks,
+      bookmarks: recentBookmarks,
     });
     const saved = await saveCurrentProgress();
     if (saved) {
-      if (staged.bookmarks) commitBookmarks(staged.bookmarks);
+      if (recentBookmarks) commitBookmarks(recentBookmarks);
       if (pendingManualJumpRef.current?.key === key) pendingManualJumpRef.current = null;
     }
     return saved;
-  }, [isProvisionalNavigationActive, navigateWithinPreview, goToStable, commitBookmarks, currentAnchorCfi, currentCfi, goTo, beginManualNavigation, markReadingActivity, markUserProgressChange, saveCurrentProgress, stageAutoBookmark, totalProgress]);
+  }, [isProvisionalNavigationActive, navigateWithinPreview, goToStable, commitBookmarks, currentAnchorCfi, currentCfi, getCurrentReaderPercent, goTo, beginManualNavigation, markReadingActivity, markUserProgressChange, saveCurrentProgress, stageAutoBookmark]);
 
   const [syncRecoveryBusy, setSyncRecoveryBusy] = React.useState(false);
   const syncRecoveryMoveRef = useRef(false);
@@ -1630,12 +1636,12 @@ const EpubReaderInner: React.FC<EpubReaderProps> = ({
     if (isProvisionalNavigationActive()) return navigateWithinPreview(() => goToFractionStable(fraction));
     const targetPct = fraction * 100;
     const key = `fraction:${targetPct.toFixed(6)}`;
+    const startPercent = getCurrentReaderPercent();
     const staged = reuseOrStageReaderJump(
       pendingManualJumpRef.current,
       key,
-      () => Math.abs(targetPct - totalProgress) > 5
-          ? stageAutoBookmark(currentAnchorCfi || currentCfi, totalProgress)
-          : undefined,
+      startPercent,
+      () => stageAutoBookmark(currentAnchorCfi || currentCfi, startPercent),
     );
     pendingManualJumpRef.current = staged;
 
@@ -1652,19 +1658,21 @@ const EpubReaderInner: React.FC<EpubReaderProps> = ({
         return false;
       }
     }
+    const recentBookmarks = isRecentPositionMove(staged.startPercent, getCurrentReaderPercent())
+      ? staged.bookmarks : undefined;
     markReadingActivity();
     markUserProgressChange({
       forceNextRelocateSave: true,
       expectedPercent: targetPct,
-      bookmarks: staged.bookmarks,
+      bookmarks: recentBookmarks,
     });
     const saved = await saveCurrentProgress();
     if (saved) {
-      if (staged.bookmarks) commitBookmarks(staged.bookmarks);
+      if (recentBookmarks) commitBookmarks(recentBookmarks);
       if (pendingManualJumpRef.current?.key === key) pendingManualJumpRef.current = null;
     }
     return saved;
-  }, [isProvisionalNavigationActive, navigateWithinPreview, goToFractionStable, commitBookmarks, currentAnchorCfi, currentCfi, goToFraction, beginManualNavigation, markReadingActivity, markUserProgressChange, saveCurrentProgress, stageAutoBookmark, totalProgress]);
+  }, [isProvisionalNavigationActive, navigateWithinPreview, goToFractionStable, commitBookmarks, currentAnchorCfi, currentCfi, getCurrentReaderPercent, goToFraction, beginManualNavigation, markReadingActivity, markUserProgressChange, saveCurrentProgress, stageAutoBookmark, totalProgress]);
 
   const handleJump = useCallback(async () => {
     const trimmed = chrome.jumpInput.trim();
@@ -1903,7 +1911,7 @@ const EpubReaderInner: React.FC<EpubReaderProps> = ({
         sliderProgress={sliderProgress}
         isSliderPreviewing={isSliderPreviewing}
         sliderPreviewChapter={sliderTargetChapter}
-        bookmarkCount={bookmarks.length}
+        bookmarkCount={bookmarks.filter((bookmark) => bookmark.type === 'manual').length}
         annotationCount={annotations.length}
         ttsSupported={tts.supported}
         ttsActive={Boolean(tts.state.mode)}

@@ -36,7 +36,7 @@ const {
   storeRemoteHeadsBatchV5,
   storeRemoteProgressHeadV5,
 } = await import('../src/lib/syncOutboxV5.ts');
-const { getAllLocalProgressV5 } = await import('../src/lib/localDBV5.ts');
+const { getAllLocalProgressV5, saveProgressToLocalV5 } = await import('../src/lib/localDBV5.ts');
 const {
   makeFirebaseOwnerKey,
   makeOwnerKey,
@@ -396,6 +396,50 @@ test('adopts a verified remote position locally without creating an outbox event
   const [saved] = await getAllLocalProgressV5(ownerA);
   assert.equal(saved.progressPercent, 70);
   assert.equal(saved.syncRevision, 7);
+});
+
+test('remote adoption keeps saved departure points in a seven-position local history', async () => {
+  const bookId = 'book-1';
+  const manual = { id: 'manual', type: 'manual', name: 'Saved', cfi: position(5).cfi, color: 'red', createdAt: 1 };
+  const cfiAtZero = position(0).cfi;
+  await saveProgressToLocalV5(ownerA, {
+    ...position(0), anchorCfi: cfiAtZero, bookId, lastRead: 1, bookmarks: [manual],
+  });
+
+  const adopt = async (percent, revision) => {
+    const head = {
+      schemaVersion: 2, bookId, revision, acceptedEventId: `remote-${revision}`,
+      operation: 'set', position: position(percent), acceptedDeviceId: 'other',
+      acceptedSessionId: 'other-session', occurredAtClient: revision, updatedAtServer: {},
+      deletedAtServer: null,
+    };
+    await storeRemoteProgressHeadV5(ownerA, head, revision);
+    const result = await adoptRemoteProgressLocallyV5(ownerA, {
+      ...position(percent), anchorCfi: position(percent).cfi, operation: 'set', bookId,
+      lastRead: revision, syncRevision: revision, acceptedEventId: head.acceptedEventId,
+      // A stale viewport list must not erase earlier entries in IndexedDB.
+      bookmarks: [],
+    }, revision);
+    assert.equal(result.status, 'adopted');
+    return result.progress;
+  };
+
+  const first = await adopt(2, 1);
+  assert.equal(first.bookmarks.find(({ type }) => type === 'auto').cfi, cfiAtZero);
+  const shortMove = await adopt(3, 2);
+  assert.deepEqual(shortMove.bookmarks, first.bookmarks);
+  await adopt(2, 3);
+
+  for (const [index, percent] of [10, 20, 30, 40, 50, 60, 70, 80].entries()) {
+    await adopt(percent, index + 4);
+  }
+  const retried = await adopt(80, 11);
+  const [saved] = await getAllLocalProgressV5(ownerA);
+  assert.deepEqual(saved.bookmarks, retried.bookmarks);
+  assert.deepEqual(saved.bookmarks.filter(({ type }) => type === 'manual'), [manual]);
+  assert.deepEqual(saved.bookmarks.filter(({ type }) => type === 'auto').map(({ progressPercent }) => progressPercent),
+    [70, 60, 50, 40, 30, 20, 10]);
+  assert.deepEqual(await getOutboxEventsV5(ownerA), []);
 });
 
 test('aborts remote adoption atomically when user intent cancels the navigation attempt', async () => {

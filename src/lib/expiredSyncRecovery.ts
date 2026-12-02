@@ -1,3 +1,4 @@
+import { rememberProgressBeforeRemoteMove } from './readerNavigationCommit';
 import type { UserProgress } from '../types';
 import { APP_ID } from './appIdentity';
 import { initDB } from './localDB';
@@ -299,16 +300,21 @@ export const recoverExpiredProgressFromServer = async (
   const revision = head?.revision ?? 0;
   const time = head?.updatedAtServer as { toDate?: () => Date } | undefined;
   const position = head?.operation === 'set' ? head.position : null;
+  const now = Date.now();
+  const nextPosition = position ?? { cfi: '', progressPercent: 0 };
+  const existingBookmarks = existing?.bookmarks ?? [];
+  const bookmarks = head
+    ? rememberProgressBeforeRemoteMove(existing, nextPosition, existingBookmarks,
+      `remote-recovery-${head.acceptedEventId}`, '동기화 전 위치', now)
+    : existingBookmarks;
   const progress: UserProgress = {
-    bookId, cfi: position?.cfi ?? '', anchorCfi: position?.anchorCfi ?? position?.cfi ?? '',
-    progressPercent: position?.progressPercent ?? 0,
+    bookId, ...nextPosition, anchorCfi: position?.anchorCfi ?? nextPosition.cfi,
     lastRead: time?.toDate ? time.toDate().getTime() : 0,
-    bookmarks: existing?.bookmarks ?? [], syncRevision: revision,
+    bookmarks, syncRevision: revision,
     ...(head ? { acceptedEventId: head.acceptedEventId } : {}),
     ...(existing?.ignoredRemoteRevision && existing.ignoredRemoteRevision > revision
       ? { ignoredRemoteRevision: existing.ignoredRemoteRevision } : {}),
   };
-  const now = Date.now();
   if (options.isCurrent && !options.isCurrent()) { await tx.done; return { status: 'blocked' }; }
   await Promise.all([
     progressStore.put({ ...progress, ownerKey }),
