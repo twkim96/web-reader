@@ -5308,7 +5308,7 @@ try {
   assert.equal(annotationManager.managerStayedOpenAfterBack, true);
   assert.match(annotationManager.modalFeedback, /메모 저장됨/);
   assert.match(annotationManager.modalFeedback, /실행 취소/);
-  await evaluate(`document.querySelector('button[aria-label="책갈피·주석 닫기"]')?.click()`);
+  await evaluate(`document.querySelector('[data-modal-header="bookmarks"] [data-menu-sheet-close]')?.click()`);
   await waitFor(
     `!document.querySelector('[data-reader-annotation-modal="true"]')`,
     'combined records modal close before reopen',
@@ -5323,7 +5323,7 @@ try {
     `Boolean(document.querySelector('[data-reader-annotation-modal="true"]'))`,
     'annotation manager reopen',
   );
-  await evaluate(`document.querySelector('button[aria-label="책갈피·주석 닫기"]')?.click()`);
+  await evaluate(`document.querySelector('[data-modal-header="bookmarks"] [data-menu-sheet-close]')?.click()`);
   await clickReaderToolbar('Close reader');
   await waitFor(
     `document.querySelector("[data-shelf-library-label]")?.textContent?.trim() === "Guest Library"`,

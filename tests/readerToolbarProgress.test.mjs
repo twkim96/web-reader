@@ -351,15 +351,20 @@ test('cancel waits for an outstanding provisional jump before restoring its orig
   installDom();
   const root = createRoot(document.querySelector('#root'));
   let slider, finishNavigation;
+  let position = 30;
   const events = [];
   function Harness() {
     const state = useReaderProgressSlider({
-      currentCfi: 'original', totalProgress: 30, getCurrentPercent: () => 60, getBookmarks: () => [], stageAutoBookmark: () => [], commitBookmarks: x => x,
+      currentCfi: 'original', totalProgress: 30, getCurrentPercent: () => position, getBookmarks: () => [], stageAutoBookmark: () => [], commitBookmarks: x => x,
       beginProvisionalNavigation: () => events.push('gate'),
       cancelProvisionalNavigation: () => events.push('release'),
       confirmProvisionalNavigation: async () => { events.push('save'); return true; },
       goTo: async cfi => { events.push(cfi); return true; },
-      goToFraction: () => new Promise(resolve => { finishNavigation = () => { events.push('jump'); resolve(true); }; }),
+      goToFraction: () => new Promise(resolve => { finishNavigation = () => {
+        position = 60;
+        events.push('jump');
+        resolve(true);
+      }; }),
       markReadingActivity: () => {},
     });
     React.useLayoutEffect(() => { slider = state; });
