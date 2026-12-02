@@ -22,7 +22,7 @@
 
 Service Worker는 manifest/정적 자원과 일관된 오프라인 HTML shell을 준비합니다. `pc-reader-` + 버전 + build ID로 shell/runtime cache를 구분하고 새 worker가 활성화되면 같은 앱 prefix의 이전 cache를 정리합니다. IndexedDB 도서와 이 Cache Storage는 별도 저장소입니다. 읽기 글꼴은 오프라인에서 선택할 수 있도록 설치 중 준비합니다. 글꼴 파일이 그대로인 업데이트에서는 이전 앱 캐시의 사본을 사용하고, 변경됐거나 누락된 글꼴과 읽을 수 없는 캐시 응답은 다시 요청합니다. 리디 바탕은 WOFF2를 준비하고 OTF 대체 파일은 필요할 때 가져옵니다.
 
-`npm run build`는 루트 페이지의 지연 로드 파일 목록을 `/offline-assets.json`의 정적 응답으로 생성합니다. 운영 worker는 동일한 build ID의 목록과 TXT·EPUB을 여는 Foliate 모듈을 설치 중 캐시합니다. 설치가 끝나면 온라인에서 도서를 미리 열지 않아도 기기에 저장한 TXT·EPUB 본문을 열 수 있습니다. PDF·압축 이미지의 형식별 추가 리소스는 사용 시 캐시합니다.
+[오프라인 자산 라우트](../../src/app/offline-assets.json/route.ts)는 빌드 때 루트 페이지의 지연 로드 JavaScript·CSS 경로와 앱 build ID를 `/offline-assets.json`의 정적 응답으로 생성합니다. 운영 worker는 목록의 build ID가 자신의 ID와 일치하는지 확인합니다. 로컬과 Vercel에서 빌드가 생성한 chunk 경로를 사용하고, HTML이 참조한 자산과 TXT·EPUB용 Foliate 모듈까지 준비한 뒤 오프라인 shell을 저장합니다. 설치를 마치면 본문을 온라인에서 미리 열지 않은 기기 저장 TXT·EPUB도 오프라인에서 열 수 있습니다. PDF·압축 이미지의 형식별 추가 리소스는 사용 시 캐시합니다.
 
 업데이트 안내는 휴대폰처럼 좁은 화면에서 좌우 여백을 남긴 넓은 폭을 사용하고, 적용 버튼은 `저장 후` / `적용` 두 줄로 표시합니다. 넓은 화면에서는 기존 자동 너비와 한 줄 버튼을 유지합니다.
 

@@ -8,7 +8,9 @@
 
 - 운영 `6d62376`의 공개 평가·위시리스트 목록 쿼리를 [Firestore Query Explain](https://firebase.google.com/docs/firestore/reference/rest/v1/projects.databases.documents/runQuery)으로 실행했습니다. 당시 공개 대상 목록은 전부 첫 30권 안에 들어가 추가 페이지가 없었습니다. 후보 전체를 반복 조회하는 비용은 30권을 넘는 공개 목록이 실제로 사용될 때 다시 측정합니다.
 - 운영 게스트를 새 Chromium 컨텍스트의 모바일 화면에서 5회 측정했습니다. 맥에서 CPU를 4배 느리게 모의했고 서비스 워커는 차단했습니다. 버튼 조작부터 요소가 보일 때까지의 중앙값은 마이페이지 첫 진입 308ms·재진입 54ms, 도서목록 첫 표시 660ms·재진입 87ms였습니다. 제목 12,990개의 카탈로그는 세션당 한 번 전송됐으며 압축 본문은 1,108,883바이트였습니다.
-- 같은 모의 조건의 별도 5회에서는 첫 도서 행이 DOM에 생길 때까지 이벤트 기준 중앙값이 593ms였고, 카탈로그 응답이 끝난 뒤 구간은 420ms였습니다. 이 구간에는 파싱·검증·그룹화·목록 준비·DOM 생성이 모두 포함됩니다. 실제 로그인 계정의 설치형 모바일 PWA 측정은 [남은 작업](../TODO.md#마이페이지-로컬-시안)에 유지합니다.
+- 같은 모의 조건의 별도 5회에서는 첫 도서 행이 DOM에 생길 때까지 이벤트 기준 중앙값이 593ms였고, 카탈로그 응답이 끝난 뒤 구간은 420ms였습니다. 이 구간에는 파싱·검증·그룹화·목록 준비·DOM 생성이 모두 포함됩니다. 실제 로그인 계정의 설치형 모바일 PWA 측정은 [남은 작업](../TODO.md#마이페이지-운영과-실기기-확인)에 유지합니다.
+
+- 후속 배포 전 검증에서 로그인한 Edge 프리뷰로 마이페이지와 작품 상세 진입을 확인했다. 격리된 Firebase 환경에서는 동일 계정의 두 브라우저 간 위시리스트·평가 동기화를 확인했다. 당시 [CI](https://github.com/twkim96/web-reader/actions/runs/44834297956)도 통과했다.
 
 ### Firestore 읽기 최적화 — 2026-11-22
 
@@ -100,7 +102,16 @@ Firestore의 기본 데이터베이스에 구형 앱과 호환되는 Rules를 �
 - 사용자 요청으로 KoPub은 제외하고 조선일보 명조·조선 굴림을 포함했다. 명조 공식 TTF의 Chromium OTS `vhea` 오류를 실제 앱에서 확인해 눈누 WOFF 배포본을 변경 없이 사용했다. 굴림은 공식 TTF 원본이다. 파일별 고지는 `public/fonts/`에 보관한다.
 - 관련 Node 35개·SW 9개, Chromium/WebKit 여백·세로쓰기·드래그 10개와 Chromium 실제 리더의 한 줄 폰트 목록·두 글꼴 로딩·설정 저장 1개가 통과했다. 변경 파일 lint, TypeScript를 포함한 production build와 엣지 로컬 설정창 표시를 확인했다. macOS WebKit의 기존 IndexedDB Blob 제약 때문에 실제 앱 글꼴 검사는 Chromium에서 수행했다.
 - 로컬 시안 조정 후 사용자가 커밋·푸시·배포를 요청했다. 실제 휴대폰 수용 확인은 [TODO](../TODO.md#리더-여백공통-헤더-실기기-확인)에 남긴다.
-- 배포 전 검증: 포맷 Node 83개·책장 UI 71개·SW 정책 9개·개발 worker 회귀 3개, 변경 파일 lint와 TypeScript를 포함한 production build가 통과했다. 관련 Chromium/WebKit UI 회귀 15개 통과·기존 Blob 제약 3개 생략, 최종 글꼴·1080px 스크롤 여백·실제 worker 교체/캐시 검사 7개 통과·동일 제약 1개 생략을 확인했다. 독립 검토에서 찾은 자동읽기 부모 문서의 조선 글꼴 누락도 수정하고 실제 로딩을 검증했다. 전체 production 브라우저 회귀는 직전 소스에도 존재하는 선택 메뉴 40px/44px 검사 불일치로 중단됐으며 [기존 CI 항목](../TODO.md#기존-브라우저-ci-실패)에 남긴다.
+- 배포 전 검증: 포맷 Node 83개·책장 UI 71개·SW 정책 9개·개발 worker 회귀 3개, 변경 파일 lint와 TypeScript를 포함한 production build가 통과했다. 관련 Chromium/WebKit UI 회귀 15개 통과·기존 Blob 제약 3개 생략, 최종 글꼴·1080px 스크롤 여백·실제 worker 교체/캐시 검사 7개 통과·동일 제약 1개 생략을 확인했다. 독립 검토에서 찾은 자동읽기 부모 문서의 조선 글꼴 누락도 수정하고 실제 로딩을 검증했다. 전체 production 브라우저 회귀는 직전 소스에도 존재하는 선택 메뉴 40px/44px 검사 불일치로 중단됐다. [후속 CI 결과](#기존-브라우저-ci-실패)
+
+### 기존 브라우저 CI 실패
+
+- 후속 회귀에서 초기 ResizeObserver 배치가 끝난 뒤 장 경계 탭을 검사하고, 스크롤 설정을 바꾸기 전에 리더 툴바를 열도록 수정했다. WebKit의 임시 IndexedDB 프로필에서 Blob을 저장하지 못하는 경우 일회용 영속 프로필을 사용했다. [기준 브라우저 CI](https://github.com/twkim96/web-reader/actions/runs/44769773837)
+- 2026-11-28 `6bbc2b6`의 전체 `browser-regression`과 Chromium/WebKit Playwright를 포함한 [CI](https://github.com/twkim96/web-reader/actions/runs/46119694917)가 통과했다. 설치형 앱 수용 확인은 [리더 입력·형식·cold-open](../TODO.md#실제-리더-입력형식cold-open)과 [도서 정보 이미지](../TODO.md#도서-정보-이미지-내보내기-실기기-확인)에 남아 있다.
+
+## 관리자 일간 독서 기록 — 2026-11-29
+
+- 운영 `c2674b6`에서 파일럿 계정을 펼쳐 최근 3일 구간과 도서별 일간 기록 합계가 표시되는 것을 확인했다. 로그인하지 않은 관리자 API 요청은 401을 반환했다. 조회 범위와 확인 방법은 [운영 가이드](../operations/deployment-and-recovery.md#관리자-계정-현황)에 있다. [배포 커밋](https://github.com/twkim96/web-reader/commit/c2674b628762c05cac47a49ffd547380791211d0)
 
 ## 도서 정보 이미지 저장·복사 수정 — 2026-11-12
 

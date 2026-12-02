@@ -66,7 +66,7 @@ Drive 계정 식별·목록·폴더·registry 조회의 요청 기한에는 응�
 | 진행률·수동 책갈피·receipt | [progressV2Schema.ts](../../src/lib/progressV2Schema.ts)의 `getFirebaseSyncHistoryPath`, `readingHistoryV2`와 하위 컬렉션 |
 | 주석·aggregate·삭제 marker | [annotationSyncSchema.ts](../../src/lib/annotationSyncSchema.ts)의 `getFirebaseAnnotationSyncPath`, `annotationSyncV1` |
 | 팔레트 | 같은 schema의 `getFirebaseAnnotationPalettePath`, `annotationSettingsV1/palette` |
-| 통계 세션 | [readingStatisticsSync.ts](../../src/lib/readingStatisticsSync.ts)의 `getFirebaseReadingStatisticsPath`, `readingStatsV1` |
+| 통계 세션 | [readingStatisticsSync.ts](../../src/lib/readingStatisticsSync.ts)의 기존 세션별 `readingStatsV1` 및 [readingStatisticsDaySync.ts](../../src/lib/readingStatisticsDaySync.ts)의 기기·독서일별 `readingStatsDaysV2`. 쓰기 모드와 이전 버전 호환은 [전환 절차](../operations/deployment-and-recovery.md#통계-원본-일-문서-전환)를 따릅니다. |
 
 [firestore.rules](../../firestore.rules), [firestore.indexes.json](../../firestore.indexes.json), [firebase.json](../../firebase.json)이 소유권·schema·index·배포 대상의 기준입니다. 과거 v1/이전 library 경로의 정리 여부는 별도 운영 확인이 필요합니다. 실패는 retry 가능한 전송, schema/권한 실패, revision 충돌을 구분하며 receipt/tombstone 보존 계약을 유지합니다.
 
