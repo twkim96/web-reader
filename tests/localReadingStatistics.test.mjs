@@ -230,6 +230,36 @@ test('a published report waits for both tails and drops only stale synced day ro
   assert.deepEqual((await getLocalReadingReportSnapshot(account, true)).sessions.map(({ sessionId }) => sessionId), [open.sessionId]);
 });
 
+test('received open-period day rows stay visible while the published seam is still unverified', async (t) => {
+  const previous = process.env.NEXT_PUBLIC_READING_STATS_DAY_MODE;
+  process.env.NEXT_PUBLIC_READING_STATS_DAY_MODE = 'write';
+  t.after(() => {
+    if (previous === undefined) delete process.env.NEXT_PUBLIC_READING_STATS_DAY_MODE;
+    else process.env.NEXT_PUBLIC_READING_STATS_DAY_MODE = previous;
+  });
+  const account = makeOwnerKey(makeFirebaseOwnerKey('device-day-unverified'), 'library:local');
+  const now = Date.parse('2026-11-26T00:00:00Z');
+  const lease = await acquireReadingStatisticsSyncLeaseV13(account, 'day-unverified', now);
+  const identify = (suffix, time) => identifyReadingDaySession(publishedRead(
+    `00000000-0000-4000-8000-00000000001${suffix}`, time,
+  ));
+  const late = await identify(1, '2026-11-22T22:00:00Z');
+  const open = await identify(2, '2026-11-25T16:00:00Z');
+  assert.equal(await installReadingStatisticsBootstrap(account, publishedFixture(), lease, now), true);
+  const { published } = await getReadingStatisticsHydrationPlanV12(account, now, true);
+  const day = await prepareReadingDayReceive(account, published.sourceThrough, published, lease, now);
+  const after = { seconds: published.sourceThrough.seconds + 1, nanoseconds: 0 };
+  // The legacy tail and finalization have not run, so the seam is unverified.
+  await hydrateReadingDayReceivePage(account, day, {
+    entries: [late, open].map((session) => ({ session, firstReceivedAt: after })),
+    nextCursor: { updated: after, id: 'newest-part' }, done: true, quarantinedParts: [],
+  }, lease, now);
+  const report = await getLocalReadingReportSnapshot(account, true);
+  assert.equal(report.tailComplete, false);
+  // The open-period read is shown; the row that would move a closed day is not.
+  assert.deepEqual(report.sessions.map(({ sessionId }) => sessionId), ['already-uploaded', open.sessionId]);
+});
+
 test('mixed tails use first receipt order across source pages and refuse to certify a lost receipt', async () => {
   const account = makeOwnerKey(makeFirebaseOwnerKey('mixed-receipt-order'), 'library:local');
   const now = Date.parse('2026-11-26T00:00:00Z');

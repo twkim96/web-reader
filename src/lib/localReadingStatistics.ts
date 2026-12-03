@@ -10,7 +10,6 @@ import {
 } from './localDBSchema';
 import { isGuestOwner, type OwnerKey } from './ownerIdentity';
 import { trackLocalCommit } from './localCommitTracker';
-import { canMergeLocalReadingWithPublication } from './readingRollupCalendar';
 import {
   compareReadingSessionIds,
   createReadingRoundCompletionSession,
@@ -1299,13 +1298,13 @@ const compareLocalReadingSessions = (left: StoredReadingSessionV11, right: Store
 const sortLocalReadingSessions = (values: unknown[]) => values.map(assertStoredSession).sort(compareLocalReadingSessions);
 
 function visibleReadingSessions(
-  ownerKey: OwnerKey, legacy: StoredReadingSessionV11[], dayValues: unknown[],
+  ownerKey: OwnerKey, legacy: StoredReadingSessionV11[], dayValues: unknown[], skipRejectedTail = true,
 ) {
   if (!dayValues.length) return legacy;
   const rows = new Map(legacy.map((row) => [row.sessionId, row]));
   for (const value of dayValues) {
     const day = assertStoredSession(value) as PublishedStoredSession;
-    if (day.tailAdmitted === false) continue;
+    if (skipRejectedTail && day.tailAdmitted === false) continue;
     if (!rows.has(day.sessionId)) rows.set(day.sessionId, { ...day, ownerKey, ...(day.tailAdmitted && { receivedWithPublication: true }) });
   }
   return [...rows.values()].sort(compareLocalReadingSessions);
@@ -1367,8 +1366,10 @@ export async function getLocalReadingReportSnapshot(ownerKey: OwnerKey, verifyHi
   const selectedLegacy = published && requiresDaySource && baselineRows
     ? [...baselineRows, ...legacy.filter(({ syncState }) => syncState === 'pending')]
     : legacy;
-  const sessions = visibleReadingSessions(ownerKey, selectedLegacy, dayComplete || !published
-    ? dayValues : dayValues.filter((row) => readStoredSession(row)?.syncState === 'pending'));
+  // Statistics are approximate. Uploaded and received day rows stay visible while
+  // the seam check is pending; only a finished check may reject a received row.
+  const tailChecked = Boolean(day?.ready && sameDayPublication(day.publication, published));
+  const sessions = visibleReadingSessions(ownerKey, selectedLegacy, dayValues, tailChecked);
   if (recentRow || (archiveKey && !meta?.published)) {
     return { sessions, rawHistoryComplete: false, published: undefined, tailComplete: false, recentOnly: true };
   }
@@ -1395,8 +1396,9 @@ export async function getLocalReadingSessionsForFileTotals(
   ownerKey: OwnerKey, archive?: { firstDay: string; lastDay: string } | null,
 ) {
   if (!archive) return getLocalReadingSessionsV11(ownerKey);
-  const report = await getLocalReadingReportSnapshot(ownerKey, true);
-  return canMergeLocalReadingWithPublication(report, archive) ? report.sessions : [];
+  // Callers add only days outside the archive, so an unverified seam costs at
+  // most a small boundary error instead of hiding the open period.
+  return (await getLocalReadingReportSnapshot(ownerKey, true)).sessions;
 }
 
 export const getPendingReadingSessionsV11 = async (

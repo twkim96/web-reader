@@ -15,7 +15,7 @@ import {
   isLocalDateWithinBounds,
   MIN_READING_STATISTICS_BLOCK_MS,
 } from '../../lib/readingStatistics';
-import { canMergeLocalReadingWithPublication, mergePublishedCalendarDays, publishedCalendarCovers } from '../../lib/readingRollupCalendar';
+import { mergePublishedCalendarDays, publishedCalendarCovers } from '../../lib/readingRollupCalendar';
 import { readingRollupWeekForDay, type ReadingRollupActivity } from '../../lib/readingStatisticsRollup';
 
 type Props = {
@@ -53,7 +53,9 @@ export function ReadingDashboard({ ownerKey, active = true, onRefresh, onOpenSta
 
   const { data: published } = useMyPageReadingCalendar(ownerKey, active && canUseRollup);
   const calendar = published?.calendar ?? null;
-  const sessions = calendar && !canMergeLocalReadingWithPublication(currentData, calendar) ? null : currentData?.sessions;
+  // Statistics are approximate: published days come from the calendar and the
+  // open period uses this device's records even before the seam is verified.
+  const sessions = currentData?.sessions;
   const statistics = useMemo(() => {
     if (!calendar && (!currentData || currentData.error)) return null;
     const details = new Map<string, ReadingRollupActivity[]>();

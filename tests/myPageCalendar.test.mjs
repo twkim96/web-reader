@@ -372,8 +372,9 @@ test('a seeded statistics report uses its saved archive offline and gates JSON o
 
     process.env[key] = '1';
     await act(async () => root.render(modal()));
-    for (let i = 0; i < 25 && modeTotal() !== '3분'; i++) await act(async () => settle());
-    assert.equal(modeTotal(), '3분', 'offline recovery shows the verified closed total without mixing in raw carry');
+    for (let i = 0; i < 25 && modeTotal() !== '5분'; i++) await act(async () => settle());
+    // Statistics are approximate: the open-period read after the cutoff stays visible during recovery.
+    assert.equal(modeTotal(), '5분', 'offline recovery adds open-period local reading to the closed total');
     assert.match(window.document.body.textContent, /이후 기록은 확인 중입니다/);
     assert.equal(exportButton().disabled, true);
     assert.equal(requests.mock.callCount(), 0);

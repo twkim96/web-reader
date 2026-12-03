@@ -151,9 +151,9 @@ export const LibraryReadingStatisticsModal: React.FC<Props> = ({
   const calendar = calendarQuery.data?.calendar ?? null;
   const waitingForHistory = calendar ? !canMergeLocalReadingWithPublication(local, calendar)
     : !local?.recentOnly && (canReadRollup || Boolean(local?.published)) && !local?.rawHistoryComplete;
-  // Until the first local receive is complete, archived slices stand on their
-  // own. A partial raw snapshot may omit the sample used at the archive seam.
-  const sessions = calendar && waitingForHistory ? null : local?.sessions;
+  // Statistics are approximate: show this device's open-period records even
+  // before the seam is verified. Only the full JSON export waits for it.
+  const sessions = local?.sessions;
   const loading = !local && !calendar;
   const localReport = useMemo(() => prepareLocalReadingReport(sessions ?? []), [sessions]);
   const calendarDays = useMemo(() => mergePublishedCalendarDays(localReport.days, calendar), [localReport, calendar]);
@@ -336,7 +336,7 @@ export const LibraryReadingStatisticsModal: React.FC<Props> = ({
           {local?.recentOnly && <p role="status" className="mb-3 text-xs opacity-70">{calendar
             ? '확정된 독서 기록을 표시하고 있습니다. 이후 기록은 확인 중입니다.'
             : '확인된 독서 기록만 표시합니다. 전체 기록을 받으면 JSON을 저장할 수 있습니다.'}</p>}
-          {!local?.recentOnly && waitingForHistory && calendar && <p role="status" className="mb-3 text-xs opacity-70">동기화를 마치면 최근 기록을 합산하고 JSON으로 저장할 수 있습니다.</p>}
+          {!local?.recentOnly && waitingForHistory && calendar && <p role="status" className="mb-3 text-xs opacity-70">최근 기록은 받은 기록까지 대략 합산합니다. 동기화를 마치면 JSON으로 저장할 수 있습니다.</p>}
           {feedback && <p role="status" className="mb-3 text-center text-xs font-bold opacity-70">{feedback}</p>}
           {(syncHealth !== 'healthy' || quarantinedDocumentCount > 0) && (
             <div role="status" className="mb-3 rounded-2xl border border-amber-500/35 bg-amber-500/10 px-3 py-2.5 text-xs leading-5 text-amber-700 dark:text-amber-300">

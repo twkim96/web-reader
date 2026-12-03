@@ -16,7 +16,6 @@ import { ownerRuntime } from '../../lib/ownerRuntime';
 import { loadReadBookMetadata } from '../../lib/readBookMetadata';
 import { readCachedReadBookMetadata } from '../../lib/readBookMetadataCache';
 import { getPlatformWorkKeys, platformWorkKey, type ReadBook } from '../../lib/readBooks';
-import { canMergeLocalReadingWithPublication } from '../../lib/readingRollupCalendar';
 import { formatReadingDuration } from '../../lib/readingStatistics';
 import { BookCover } from './BookCover';
 import { BookReviewEditor } from './BookReviewEditor';
@@ -196,7 +195,7 @@ export function BookDetail({ bookId, discovery, readBook, ownerKey, sharedDrive,
   const deletionIndex = useMemo(() => indexReviewWorks(reviews.data?.deletions ?? []), [reviews.data]);
   const readingInput = useMemo(() => ({
     ownerKey, books, progress, bookmarkProgress, archived,
-    sessions: archived && !canMergeLocalReadingWithPublication(history, archived) ? [] : history?.sessions ?? [],
+    sessions: history?.sessions ?? [],
   }), [ownerKey, books, progress, bookmarkProgress, history, archived]);
   const historyTitles = useMemo(() => JSON.stringify(getWorkReadingTitles(readingInput).sort()), [readingInput]);
 
