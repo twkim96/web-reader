@@ -94,9 +94,21 @@ export function ReadingDashboard({ ownerKey, active = true, onRefresh, onOpenSta
   const wantsDetails = Boolean(selectedWeek) && selectedTotalMs > 0;
   const week = useMyPageReadingWeek(ownerKey, selectedWeek, active && wantsDetails);
   const missingWeek = wantsDetails && week.data?.week === null;
-  const selectedSessions = selectedWeek
-    ? week.data?.week?.activities.filter(({ localDate }) => localDate === selectedDay) ?? []
-    : statistics?.details.get(selectedDay) ?? [];
+  const selectedSessions = useMemo(() => {
+    const rows = selectedWeek
+      ? week.data?.week?.activities.filter(({ localDate }) => localDate === selectedDay) ?? []
+      : statistics?.details.get(selectedDay) ?? [];
+    const cumulativeRows: (ReadingRollupActivity & { dailyProgressPercent: number | null })[] = [];
+    let dailyProgressPercent: number | null = null;
+    for (let index = rows.length - 1; index >= 0; index--) {
+      const row = rows[index];
+      if (row.progressSpanPercent !== null) {
+        dailyProgressPercent = (dailyProgressPercent ?? 0) + row.progressSpanPercent;
+      }
+      cumulativeRows.push({ ...row, dailyProgressPercent });
+    }
+    return cumulativeRows.reverse();
+  }, [selectedDay, selectedWeek, statistics, week.data]);
   const detailFailed = wantsDetails && (Boolean(week.error) || missingWeek);
   const detailLoading = wantsDetails && !detailFailed && week.data === undefined;
   const changeMonth = (offset: number) => {
@@ -179,15 +191,17 @@ export function ReadingDashboard({ ownerKey, active = true, onRefresh, onOpenSta
             <div key={selectedDay} role="region" aria-label="독서 기록 목록" tabIndex={0}
               className="-ml-1 mt-4 max-h-60 overflow-y-auto pr-2 pl-1 [scrollbar-gutter:stable]">
               <ul className="mypage-divided-list">
-                {selectedSessions.slice(0, rowLimit).map(({ bookId, bookTitle, mode, timezoneOffsetMinutes, durationMs, startAt, progressSpanPercent }, index) => (
+                {selectedSessions.slice(0, rowLimit).map(({ bookId, bookTitle, mode, timezoneOffsetMinutes, durationMs, startAt, progressSpanPercent, dailyProgressPercent }, index) => (
                   <li key={`${bookId}:${startAt}:${index}`} className="flex items-center justify-between gap-4 py-1">
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium">{displayBookTitle(bookTitle)}</p>
                       <p className="mt-1 text-xs opacity-55">{readingTimeFormat.format(startAt - timezoneOffsetMinutes * 60_000)} · {mode === 'tts' ? '듣기' : '읽기'}</p>
                     </div>
                     <span className="shrink-0 text-xs opacity-70">
-                      {progressSpanPercent !== null && `${progressSpanPercent.toFixed(2)}%p | `}
-                      {Math.floor(durationMs / 60_000)}분
+                      {progressSpanPercent === null ? '—' : `${progressSpanPercent.toFixed(2)}%p`}
+                      {' | 누적 '}
+                      {dailyProgressPercent === null ? '—' : `${dailyProgressPercent.toFixed(2)}%p`}
+                      {' | '}{formatReadingDuration(durationMs)}
                     </span>
                   </li>
                 ))}

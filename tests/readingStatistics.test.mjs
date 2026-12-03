@@ -753,7 +753,7 @@ test('uses chronological progress snapshots instead of min and max percentages',
   assert.equal(summary.books[0].endProgressPercent, 30);
 });
 
-test('statistics and JSON require two active minutes per reading block', () => {
+test('statistics and JSON include one-minute blocks after deduplication and ignore shorter blocks', () => {
   const sessions = [
     session({ sessionId: 'idle', bookId: 'idle', startedAtClient: 1_000, endedAtClient: 91_000 }),
     session({ sessionId: 'just-short', bookId: 'short', startedAtClient: 91_000, endedAtClient: 210_999 }),
@@ -769,10 +769,12 @@ test('statistics and JSON require two active minutes per reading block', () => {
   const displayed = buildReadingStatistics(sessions, {}, ({ session, durationMs }) => {
     countedMsBySession.set(session.sessionId, durationMs);
   }, { minimumMs: MIN_READING_STATISTICS_BLOCK_MS });
-  assert.equal(displayed.totalMs, 120_000);
-  assert.deepEqual([...countedMsBySession], [['screen-one', 60_000], ['screen-two', 60_000]]);
-  assert.deepEqual(buildReadingBookRounds(sessions, {}, new Set(), countedMsBySession)
-    .map(({ bookId, totalMs }) => [bookId, totalMs]), [['book-1', 120_000]]);
+  assert.equal(displayed.totalMs, 329_999);
+  assert.deepEqual([...countedMsBySession], [
+    ['idle', 90_000], ['just-short', 119_999], ['screen-one', 60_000], ['screen-two', 60_000],
+  ]);
+  assert.equal(buildReadingBookRounds(sessions, {}, new Set(), countedMsBySession)
+    .reduce((total, round) => total + round.totalMs, 0), displayed.totalMs);
   assert.equal(buildReadingStatistics(sessions).totalMs, 359_999);
 
   const local = prepareLocalReadingReport(sessions);
@@ -782,8 +784,10 @@ test('statistics and JSON require two active minutes per reading block', () => {
   assert.equal(parsed.sessions, undefined);
   assert.equal(parsed.summary.completedBookCount, undefined);
   assert.equal(parsed.summary.totalMs, displayed.totalMs);
-  assert.deepEqual(parsed.summary.books.map(({ bookId, totalMs }) => [bookId, totalMs]), [['book-1', 120_000]]);
-  assert.equal(parsed.summary.screenMs, 120_000);
+  assert.deepEqual(parsed.summary.books.map(({ bookId, totalMs }) => [bookId, totalMs]), [
+    ['book-1', 120_000], ['short', 119_999], ['idle', 90_000],
+  ]);
+  assert.equal(parsed.summary.screenMs, 329_999);
   assert.equal(parsed.summary.ttsMs, 0);
 });
 
@@ -826,7 +830,7 @@ test('a newly received clock sample can move a closed session into the next repo
   assert.equal(hasPublishedBoundaryClockRisk([closed], range), false);
   assert.equal(hasPublishedBoundaryClockRisk([closed, { ...clock, deviceId: 'other' }], range), false);
   assert.equal(hasPublishedBoundaryClockRisk([closed, clock], range), true);
-  assert.equal(corrected.days[0].totalMs, 240_000);
+  assert.equal(corrected.days[0].totalMs, 300_000);
 });
 
 test('a checkpoint that crosses corrected midnight does not assign its full progress to either day', () => {

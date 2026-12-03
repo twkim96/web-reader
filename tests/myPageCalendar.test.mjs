@@ -76,7 +76,7 @@ test('corrected slices split at midnight and include the end date', () => {
   assert.deepEqual([...endDay.details.get('2026-11-21')], [['corrected', 30_000]]);
 });
 
-test('day rows group nearby reading slices and exclude breaks in the recorded timezone', async () => {
+test('day rows include short reading and accumulate progress in time order within each date', async () => {
   const previousTimezone = process.env.TZ;
   process.env.TZ = 'America/New_York';
   const { window } = parseHTML('<html><body><div id="root"></div></body></html>');
@@ -121,10 +121,10 @@ test('day rows group nearby reading slices and exclude breaks in the recorded ti
       near('listen', 1_021_000, { mode: 'tts' }), near('resume-screen', 1_081_000),
       near('other-book', 1_141_000, { bookId: 'other', bookTitle: '다른 책' }),
       near('after-other', 1_201_000),
-      near('merged-short-a', 1_800_000),
-      near('merged-short-b', 1_920_000),
-      near('hidden-short-a', 2_400_000, { bookId: 'short-a', bookTitle: '짧은 기록 A', endedAtClient: eightAM + 2_430_000, durationMs: 30_000 }),
-      near('hidden-short-b', 2_430_000, { bookId: 'short-b', bookTitle: '짧은 기록 B', endedAtClient: eightAM + 2_460_000, durationMs: 30_000 }),
+      near('merged-short-a', 1_800_000, { endedAtClient: eightAM + 1_830_000, durationMs: 30_000 }),
+      near('merged-short-b', 1_920_000, { endedAtClient: eightAM + 1_950_000, durationMs: 30_000 }),
+      near('short-a', 2_400_000, { bookId: 'short-a', bookTitle: '짧은 기록 A', endedAtClient: eightAM + 2_430_000, durationMs: 30_000 }),
+      near('short-b', 2_430_000, { bookId: 'short-b', bookTitle: '짧은 기록 B', endedAtClient: eightAM + 2_460_000, durationMs: 30_000 }),
     ]) await saveLocalReadingSessionV11(owner, record);
     let refreshes = 0;
     await act(async () => { root.render(React.createElement(ReadingDashboard, {
@@ -135,15 +135,21 @@ test('day rows group nearby reading slices and exclude breaks in the recorded ti
     await act(async () => window.document.querySelector('button[aria-label="이전 달"]').dispatchEvent(new window.Event('click', { bubbles: true })));
     const day = [...window.document.querySelectorAll('button')].find(button => button.getAttribute('aria-label')?.startsWith(`${month.getMonth() + 1}월 15일,`));
     await act(async () => day.dispatchEvent(new window.Event('click', { bubbles: true })));
-    const rows = [...window.document.querySelectorAll('section[aria-label="선택한 날짜의 독서 기록"] li')].map(row => row.textContent);
-    assert.equal(rows.length, 3);
-    assert.match(rows[0], /같은 책.*오전 8:30.*읽기1\.00%p \| 2분$/);
-    assert.match(rows[1], /같은 책.*오전 8:10.*읽기1\.00%p \| 2분$/);
-    assert.match(rows[2], /같은 책.*오전 8:00.*읽기2\.80%p \| 3분$/);
-    assert.match(day.getAttribute('aria-label'), /7분$/);
-    assert.match(window.document.querySelector('section[aria-label="선택한 날짜의 독서 기록"]').textContent, /15일7분/);
+    const readRows = () => [...window.document.querySelectorAll('section[aria-label="선택한 날짜의 독서 기록"] li')].map(row => row.textContent);
+    const rows = readRows();
+    assert.equal(rows.length, 8);
+    assert.ok(rows.every(text => !text.includes('짧은 기록')));
+    assert.match(rows[0], /같은 책.*오전 8:30.*읽기1\.00%p \| 누적 8\.80%p \| 1분$/);
+    assert.match(rows.find(text => text.includes('오전 8:10')), /1\.00%p \| 누적 3\.80%p \| 2분$/);
+    assert.match(rows.find(text => text.includes('오전 8:00')), /2\.80%p \| 누적 2\.80%p \| 3분$/);
+    assert.match(day.getAttribute('aria-label'), /11분$/);
+    assert.match(window.document.querySelector('section[aria-label="선택한 날짜의 독서 기록"]').textContent, /15일11분/);
     const totals = [...window.document.querySelectorAll('[aria-label="독서 시간 요약"] dd')].map(node => node.textContent);
-    assert.deepEqual(totals, ['0분', '0분', '7분']);
+    assert.deepEqual(totals, ['0분', '0분', '13분']);
+    const previousDay = [...window.document.querySelectorAll('button')].find(button => button.getAttribute('aria-label')?.startsWith(`${month.getMonth() + 1}월 14일,`));
+    await act(async () => previousDay.dispatchEvent(new window.Event('click', { bubbles: true })));
+    assert.equal(readRows().length, 2);
+    assert.ok(readRows().every(text => text.includes('— | 누적 — | 1분')));
     assert.equal(refreshes, 1, 'browsing calendar dates does not request another sync');
   } finally {
     await act(async () => root.unmount());
@@ -263,7 +269,7 @@ test('published days replace local days including zero and load detail only on s
     assert.deepEqual(requests, ['rollup-calendar']);
     await select(16);
     for (let i = 0; i < 20 && !window.document.querySelector('section[aria-label="선택한 날짜의 독서 기록"] li'); i++) await act(async () => settle());
-    assert.match(window.document.querySelector('section[aria-label="선택한 날짜의 독서 기록"] li').textContent, /집계 도서.*1\.50%p \| 3분/);
+    assert.match(window.document.querySelector('section[aria-label="선택한 날짜의 독서 기록"] li').textContent, /집계 도서.*1\.50%p \| 누적 1\.50%p \| 3분/);
     await select(17);
     await select(16);
     assert.deepEqual(requests, ['rollup-calendar', 'rollup-week']);

@@ -185,7 +185,8 @@ test('admin accounts authorizes only the pilot and reads published weeks and rec
   }
   for (const row of [
     session(1, 0, 0, 3), session(2, 0, 1, 3), session(3, -2, 10, 3, 'second-book'),
-    session(4, -3, 0, 5, 'too-old'), session(5, 1, 0, 5, 'too-new'), session(6, -1, 0, 0.5, 'too-short'),
+    session(4, -3, 0, 5, 'too-old'), session(5, 1, 0, 5, 'too-new'), session(6, -1, 0, 0.5, 'short-book'),
+    session(7, -1, 2, 0.5, 'short-book'), session(9, -1, 10, 0.5, 'too-short'),
   ]) {
     await appendReadingDaySession(db, pilot.localId, await parseReadingDaySession(await identifyReadingDaySession(row)));
   }
@@ -194,10 +195,11 @@ test('admin accounts authorizes only the pilot and reads published weeks and rec
   const recentResponse = await request(pilot.idToken, pilot.localId);
   assert.equal(recentResponse.status, 200);
   assert.deepEqual((await recentResponse.json()).recentReading, {
-    firstDay: dateKey(-2), lastDay: dateKey(0), documentCount: 3, totalMs: 420_000,
+    firstDay: dateKey(-2), lastDay: dateKey(0), documentCount: 3, totalMs: 480_000,
     books: [
       { bookId: 'first-book', bookTitle: 'first-book', totalMs: 240_000 },
       { bookId: 'second-book', bookTitle: 'second-book', totalMs: 180_000 },
+      { bookId: 'short-book', bookTitle: 'short-book', totalMs: 60_000 },
     ],
   });
   const legacyResponse = await request(pilot.idToken, reader.localId);

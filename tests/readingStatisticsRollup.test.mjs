@@ -49,7 +49,7 @@ function session(sessionId, start, minutes, fields = {}) {
   });
 }
 
-test('uses account-wide overlap and applies the gap and two-minute rules to weekly blocks', () => {
+test('includes one-minute weekly blocks and still deduplicates overlap', () => {
   const records = Object.freeze([
     session('screen', '2026-11-23T09:00:00Z', 3, { endProgressPercent: 20 }),
     session('tts', '2026-11-23T09:00:00Z', 2, { bookId: 'audio-book', mode: 'tts' }),
@@ -57,8 +57,13 @@ test('uses account-wide overlap and applies the gap and two-minute rules to week
     session('screen-isolated', '2026-11-23T09:14:01Z', 1, { startProgressPercent: 40, endProgressPercent: 41 }),
   ]);
   const result = computeWeeklyReadingRollup(records, monday);
-  assert.deepEqual(result.days, [{ localDate: monday, totalMs: 4 * minute, screenMs: 2 * minute, ttsMs: 2 * minute }]);
+  assert.deepEqual(result.days, [{ localDate: monday, totalMs: 5 * minute, screenMs: 3 * minute, ttsMs: 2 * minute }]);
   assert.deepEqual(result.activities, [
+    {
+      localDate: monday, startAt: Date.parse('2026-11-23T09:14:01Z'), durationMs: minute,
+      bookId: 'screen-book', bookTitle: 'Example', mode: 'screen',
+      timezoneOffsetMinutes: 0, progressSpanPercent: 1,
+    },
     {
       localDate: monday, startAt: Date.parse('2026-11-23T09:02:00Z'), durationMs: 2 * minute,
       bookId: 'screen-book', bookTitle: 'Example', mode: 'screen',
@@ -72,7 +77,7 @@ test('uses account-wide overlap and applies the gap and two-minute rules to week
   ]);
   assert.deepEqual(result.files.find(({ fileId }) => fileId === 'screen-book'), {
     fileId: 'screen-book', titles: ['Example'], lastReadAt: Date.parse('2026-11-23T09:15:01Z'),
-    filteredMs: 2 * minute,
+    filteredMs: 3 * minute,
     unfilteredMs: 3 * minute,
     progressIntervals: [[0, 25], [40, 41]],
     absoluteMaxProgressPercent: 41,
@@ -134,10 +139,11 @@ test('preserves progress from overlap losers and stationary reads while excludin
     }),
   ];
   const result = computeWeeklyReadingRollup(records, monday);
-  assert.equal(result.activities.length, 1);
-  assert.equal(result.activities[0].mode, 'tts');
+  assert.deepEqual(result.activities.map(({ bookId, mode, durationMs }) => [bookId, mode, durationMs]), [
+    ['screen-book', 'screen', minute], ['screen-book', 'screen', minute], ['audio-book', 'tts', 3 * minute],
+  ]);
   assert.deepEqual(result.files.find(({ fileId }) => fileId === 'screen-book'), {
-    fileId: 'screen-book', titles: ['Example'], lastReadAt: Date.parse('2026-11-23T11:01:00Z'), filteredMs: 0, unfilteredMs: 2 * minute,
+    fileId: 'screen-book', titles: ['Example'], lastReadAt: Date.parse('2026-11-23T11:01:00Z'), filteredMs: 2 * minute, unfilteredMs: 2 * minute,
     progressIntervals: [[10, 25]], absoluteMaxProgressPercent: 65,
   });
 });
