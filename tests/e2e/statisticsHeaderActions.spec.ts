@@ -30,8 +30,10 @@ test('statistics header has icon actions and exports and shares only JSON', asyn
       syncState: 'synced', retryCount: 0, nextAttemptAt: 0, lastErrorCode: null,
     };
     store.put(session);
-    store.put({ ...session, sessionId: 'short-session', bookId: 'short-book',
+    store.put({ ...session, sessionId: 'one-minute-session', bookId: 'one-minute-book',
       startedAtClient: now - 660_000, endedAtClient: now - 600_000, durationMs: 60_000 });
+    store.put({ ...session, sessionId: 'under-one-minute-session', bookId: 'under-one-minute-book',
+      startedAtClient: now - 930_000, endedAtClient: now - 900_000, durationMs: 30_000 });
     await new Promise<void>((resolve, reject) => { tx.oncomplete = () => resolve(); tx.onerror = () => reject(tx.error); });
     db.close();
     Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true });
@@ -44,8 +46,8 @@ test('statistics header has icon actions and exports and shares only JSON', asyn
   const header = modal.locator('[data-menu-sheet-header]');
   await expect(header.locator('.app-menu-sheet-header-actions button')).toHaveCount(4);
   await expect(header.locator('[data-reading-statistics-export="json"]')).toBeEnabled();
-  await expect(modal.locator('[data-reading-statistics-mode-total="screen"]')).toHaveText('2분');
-  await expect(modal.locator('[data-reading-statistics-book="true"]')).toHaveCount(1);
+  await expect(modal.locator('[data-reading-statistics-mode-total="screen"]')).toHaveText('3분');
+  await expect(modal.locator('[data-reading-statistics-book="true"]')).toHaveCount(2);
   await expect(modal.locator('[data-reading-statistics-export="markdown"]')).toHaveCount(0);
   await expect(header).toHaveText('독서 통계');
   await expect(header).toHaveCSS('border-bottom-width', '0px');
@@ -62,11 +64,11 @@ test('statistics header has icon actions and exports and shares only JSON', asyn
   const payload = JSON.parse(await readFile((await download.path())!, 'utf8'));
   expect(payload.schemaVersion).toBe(2);
   expect(payload.sessions).toBeUndefined();
-  expect(payload.summary.books.map((book: { bookId: string }) => book.bookId)).toEqual(['header-book']);
-  expect(payload.summary.totalMs).toBe(120_000);
+  expect(payload.summary.books.map((book: { bookId: string }) => book.bookId)).toEqual(['header-book', 'one-minute-book']);
+  expect(payload.summary.totalMs).toBe(180_000);
   await header.getByRole('button', { name: '독서 통계 공유', exact: true }).click();
   await expect.poll(() => page.evaluate(() => Reflect.get(window, '__sharedStatistics')?.name)).toMatch(/\.json$/);
-  expect(await page.evaluate(() => JSON.parse(Reflect.get(window, '__sharedStatistics').text).summary.totalMs)).toBe(120_000);
+  expect(await page.evaluate(() => JSON.parse(Reflect.get(window, '__sharedStatistics').text).summary.totalMs)).toBe(180_000);
   await page.evaluate(() => Object.defineProperty(navigator, 'share', { configurable: true, value: undefined }));
   const fallback = page.waitForEvent('download');
   await header.getByRole('button', { name: '독서 통계 공유', exact: true }).click();
