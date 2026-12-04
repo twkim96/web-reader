@@ -38,7 +38,7 @@ const BUILT_IN_THEME_OPTIONS = [
 export const ThemeModal: React.FC<ThemeModalProps> = ({
   settings, onUpdateSettings, onClose, theme
 }) => {
-  const previewGrid = 'grid grid-cols-[repeat(auto-fill,minmax(3.25rem,1fr))] gap-2';
+  const previewGrid = 'grid grid-cols-[repeat(4,minmax(0,4.625rem))] gap-2 sm:grid-cols-[repeat(auto-fill,4.625rem)]';
   const modalFrameClass = 'flex max-h-[82dvh] flex-col overflow-hidden';
   const customThemes = useMemo(() => settings.customThemes || [], [settings.customThemes]);
   const [mode, setMode] = useState<'list' | 'create' | 'edit-select' | 'edit'>('list');
@@ -141,7 +141,7 @@ export const ThemeModal: React.FC<ThemeModalProps> = ({
         ${settings.theme === key ? 'outline outline-2 outline-offset-2 outline-current' : ''}
       `}
     >
-      <span className="font-serif text-xl font-medium leading-none">Aa</span>
+      <span className="font-serif text-[1.65rem] font-medium leading-none">Aa</span>
       <span className="mt-1.5 max-w-full truncate px-1 text-[9px] font-medium sm:text-[10px]">{label}</span>
       {settings.theme === key && (
         <div className="absolute right-1.5 top-1.5 text-current">
@@ -362,7 +362,7 @@ export const ThemeModal: React.FC<ThemeModalProps> = ({
                     ...getTexturePreviewStyle(customTheme.texture || 'none', customTheme.textColor),
                   }}
                 >
-                  <span className="font-serif text-xl font-medium leading-none">Aa</span>
+                  <span className="font-serif text-[1.65rem] font-medium leading-none">Aa</span>
                   <span className="mt-1.5 max-w-full truncate px-1 text-[9px] font-medium sm:text-[10px]">{customTheme.title}</span>
                   {settings.theme === customTheme.id && (
                     <Check className="absolute right-1.5 top-1.5 text-current" size={13} strokeWidth={3} />
@@ -391,9 +391,9 @@ export const ThemeModal: React.FC<ThemeModalProps> = ({
                   onClick={() => onUpdateSettings({ shelfDockStyle: value })}
                   className="app-menu-style-preview relative flex aspect-square min-w-0 flex-col items-center justify-center gap-1 overflow-hidden rounded-[14px] border p-1.5 text-center transition-all active:scale-95"
                 >
-                  <span data-menu-style-texture-preview="true" className="relative z-[1] flex h-6 w-[90%] items-end justify-center gap-1 overflow-hidden rounded-lg border border-current/10 bg-current/5 p-1">
+                  <span data-menu-style-texture-preview="true" className="relative z-[1] flex h-7.5 w-[90%] items-end justify-center gap-1 overflow-hidden rounded-lg border border-current/10 bg-current/5 p-1">
                     <span className="h-2.5 w-1 rounded-full bg-current opacity-30" />
-                    <span className="h-3 w-1 rounded-full bg-current opacity-55" />
+                    <span className="h-3.5 w-1 rounded-full bg-current opacity-55" />
                     <span className="h-3 w-1 rounded-full bg-current opacity-40" />
                   </span>
                   <span className="relative z-[1] block max-w-full truncate px-1 text-[9px] font-medium sm:text-[10px]">{label}</span>
