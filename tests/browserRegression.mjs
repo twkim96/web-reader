@@ -1079,9 +1079,7 @@ try {
     const card = document.querySelector('[data-shelf-book-card="true"]');
     const rect = modal?.getBoundingClientRect();
     const infoCover = modal?.querySelector('[data-book-info-cover-frame="true"]')?.getBoundingClientRect();
-    const infoTagRow = modal?.querySelector('[data-book-info-tag-row="true"]')?.getBoundingClientRect();
-    const infoTagRadii = [...(modal?.querySelectorAll('[data-book-info-tag-row="true"] > span') ?? [])]
-      .map((tag) => getComputedStyle(tag).borderRadius);
+    const progress = modal?.querySelector('[data-book-info-title-meta-column] strong')?.getBoundingClientRect();
     const generatedCover = modal?.querySelector('[data-generated-book-cover="true"]')?.getBoundingClientRect();
     const generatedTitle = modal?.querySelector('[data-generated-book-cover-title="true"]')?.getBoundingClientRect();
     const cardStyle = card ? getComputedStyle(card) : null;
@@ -1110,8 +1108,7 @@ try {
       headerDivider: modal?.querySelector('[data-modal-header="book-info"]')
         ? getComputedStyle(modal.querySelector('[data-modal-header="book-info"]')).borderBottomWidth
         : '0px',
-      tagRowBottomDelta: infoCover && infoTagRow ? Math.abs(infoCover.bottom - infoTagRow.bottom) : null,
-      infoTagRadii,
+      progressBesideCover: Boolean(infoCover && progress && progress.left >= infoCover.right),
       generatedTitleTopRatio: generatedCover && generatedTitle
         ? (generatedTitle.top - generatedCover.top) / generatedCover.height
         : null,
@@ -1120,12 +1117,12 @@ try {
   assert.match(bookInfoUi.title, /Book/);
   assert.match(bookInfoUi.text, /파일 형식/);
   assert.match(bookInfoUi.text, /파일 크기/);
-  assert.match(bookInfoUi.text, /읽은 시간/);
+  assert.match(bookInfoUi.text, /읽기 진행률/);
   assert.equal(bookInfoUi.headerClose, true, JSON.stringify(bookInfoUi));
   assert.equal(bookInfoUi.headerDivider, '0px', JSON.stringify(bookInfoUi));
   assert.equal(
     await evaluate(`document.querySelector('[data-book-info-value="reading-time"]')?.textContent?.trim()`),
-    '',
+    undefined,
   );
   assert.match(bookInfoUi.text, /최근 독서/);
   assert.ok(bookInfoUi.width <= Math.min(bookInfoUi.viewportWidth * 0.9, 576), JSON.stringify(bookInfoUi));
@@ -1141,9 +1138,7 @@ try {
   assert.equal(bookInfoUi.captureRootContainsActions, true);
   assert.equal(bookInfoUi.hasCopyImageButton, true);
   assert.equal(bookInfoUi.hasCaptureButton, true);
-  assert.ok(bookInfoUi.tagRowBottomDelta !== null && bookInfoUi.tagRowBottomDelta <= 1, JSON.stringify(bookInfoUi));
-  assert.ok(bookInfoUi.infoTagRadii.length > 0, JSON.stringify(bookInfoUi));
-  assert.ok(bookInfoUi.infoTagRadii.every((radius) => radius === '7px'), JSON.stringify(bookInfoUi));
+  assert.equal(bookInfoUi.progressBesideCover, true, JSON.stringify(bookInfoUi));
   assert.ok(
     bookInfoUi.generatedTitleTopRatio !== null
       && Math.abs(bookInfoUi.generatedTitleTopRatio - 0.15) <= 0.02,
@@ -5151,7 +5146,7 @@ try {
     return { width };
   })()`);
   assert.equal(typeof compactRecordsModal.width, 'number', JSON.stringify(compactRecordsModal));
-  assert.ok(compactRecordsModal.width <= 340, JSON.stringify(compactRecordsModal));
+  assert.ok(compactRecordsModal.width <= 576, JSON.stringify(compactRecordsModal));
   await waitFor(
     `Boolean(document.querySelector('[data-reader-annotation-modal="true"]'))`,
     'annotation manager after reader reopen',
@@ -5289,7 +5284,7 @@ try {
   assert.equal(typeof annotationManager.modalWidth, 'number', JSON.stringify(annotationManager));
   assert.equal(typeof annotationManager.searchHeight, 'number', JSON.stringify(annotationManager));
   assert.equal(typeof annotationManager.collapsedGroupHeight, 'number', JSON.stringify(annotationManager));
-  assert.ok(annotationManager.modalWidth <= 340, JSON.stringify(annotationManager));
+  assert.ok(annotationManager.modalWidth <= 576, JSON.stringify(annotationManager));
   assert.ok(annotationManager.searchHeight <= 40, JSON.stringify(annotationManager));
   assert.ok(annotationManager.collapsedGroupHeight <= 40, JSON.stringify(annotationManager));
   assert.equal(annotationManager.initiallyCollapsed, true, JSON.stringify(annotationManager));

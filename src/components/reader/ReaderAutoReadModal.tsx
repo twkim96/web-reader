@@ -133,7 +133,7 @@ export function ReaderAutoReadModal({ content: initialContent, theme, fontFamily
   const buttonClass = `app-menu-sheet-action flex min-h-11 items-center justify-center rounded-xl border ${theme.border} transition-opacity hover:opacity-75 disabled:opacity-30`;
   const progressPercent = content.words.length > 1 ? index / (content.words.length - 1) * 100 : 100;
   return (
-    <ReaderModalFrame theme={theme} onClose={close} placement="center" maxWidth="max-w-md" ariaLabel="자동읽기" className="app-menu-material max-h-[calc(100dvh-2rem)] overflow-y-auto font-sans">
+    <ReaderModalFrame theme={theme} onClose={close} placement="center" size="compact" ariaLabel="자동읽기" className="max-h-[calc(100dvh-2rem)] overflow-y-auto font-sans">
       <div data-reader-auto-read="true" data-auto-read-index={index} data-auto-read-section={content.sectionIndex} data-auto-read-playing={playing}>
         <MenuSheetHeader
           title="자동읽기"

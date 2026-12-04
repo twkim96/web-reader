@@ -44,7 +44,7 @@ export const AnnotationNoteDialog: React.FC<AnnotationNoteDialogProps> = ({
       theme={theme}
       onClose={onClose}
       placement="center"
-      maxWidth="max-w-lg"
+      size="content"
       zIndex="z-[140]"
       className="max-h-[min(88vh,44rem)] font-sans"
     >
@@ -65,7 +65,7 @@ export const AnnotationNoteDialog: React.FC<AnnotationNoteDialogProps> = ({
             placeholder="이 하이라이트에 메모를 남겨보세요."
             className={`min-h-48 w-full resize-y rounded-2xl border ${theme.border} bg-black/5 px-4 py-3 text-base leading-relaxed outline-none focus:border-accent-500 dark:bg-white/5`}
           />
-          <div className="mt-1 text-right text-[10px] font-bold tabular-nums opacity-40">
+          <div className="mt-1 text-right text-xs font-bold tabular-nums app-menu-secondary">
             {draft.length}/{ANNOTATION_NOTE_MAX_LENGTH}
           </div>
         </div>

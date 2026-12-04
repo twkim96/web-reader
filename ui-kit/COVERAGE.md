@@ -134,6 +134,6 @@
 
 | 실제 selector | 원본 | 용도 |
 | --- | --- | --- |
-| `.wr-frosted-surface`, glass의 `.wr-dialog`, `.wr-search`, `.wr-menu` | `src/app/globals.css` | 모달 전용 9px blur / 중성 tint / 테두리 opacity 0.65 |
+| `.wr-frosted-surface`, glass의 `.wr-dialog`, `.wr-search`, `.wr-menu` | `src/app/globals.css` | 모달 전용 10px blur / 중성 tint / 테두리 opacity 0.65 |
 | `.wr-search-result`, `.wr-search-cover`, `.wr-search-title`, `.wr-search-meta` | `src/components/ShelfSearchModal.tsx` | 작은 표지와 두 줄 제목, 하단 오른쪽 메타 정보 |
 | `.wr-toast` | `src/components/reader/SyncRecoveryNotice.tsx` | 우하단 비차단 액션 안내. 타이머와 복구 후보 보관은 대상 앱의 책임 |

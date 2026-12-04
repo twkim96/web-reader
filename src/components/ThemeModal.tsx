@@ -162,7 +162,7 @@ export const ThemeModal: React.FC<ThemeModalProps> = ({
         placement="center"
         theme={theme}
         onClose={() => setMode('list')}
-        maxWidth="max-w-sm"
+        size="content"
         className={modalFrameClass}
       >
         {renderModalHeader(mode === 'create' ? '커스텀 테마 추가' : '커스텀 테마 편집', () => setMode('list'))}
@@ -170,7 +170,7 @@ export const ThemeModal: React.FC<ThemeModalProps> = ({
         <div data-theme-modal-scroll-body="true" className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-6">
           <div className="space-y-4">
             <label className="block">
-              <span className="text-[10px] font-bold opacity-40 uppercase tracking-widest">테마 이름</span>
+              <span className="text-xs font-bold app-menu-secondary uppercase tracking-widest">테마 이름</span>
               <input
                 value={form.title}
                 onChange={(e) => setForm((prev) => ({ ...prev, title: e.target.value }))}
@@ -185,7 +185,7 @@ export const ThemeModal: React.FC<ThemeModalProps> = ({
               ['글자색', 'textColor'],
             ].map(([label, key]) => (
               <label key={key} className="block min-w-0">
-                <span className="text-[10px] font-bold opacity-40 uppercase tracking-widest">{label}</span>
+                <span className="text-xs font-bold app-menu-secondary uppercase tracking-widest">{label}</span>
                 <div className="mt-1.5 flex items-center gap-2">
                   <input
                     type="color"
@@ -206,7 +206,7 @@ export const ThemeModal: React.FC<ThemeModalProps> = ({
           </div>
 
           <div data-custom-theme-accent-picker="true">
-            <p className="mb-2 text-[10px] font-bold uppercase tracking-widest opacity-40">포인트 색상</p>
+            <p className="mb-2 text-xs font-bold uppercase tracking-widest app-menu-secondary">포인트 색상</p>
             <div className="flex flex-wrap gap-3">
               {ACCENT_COLORS.map((color) => {
                 const selected = form.accentColor === color;
@@ -226,7 +226,7 @@ export const ThemeModal: React.FC<ThemeModalProps> = ({
           </div>
 
           <div>
-            <p className="text-[10px] font-bold opacity-40 uppercase tracking-widest mb-1.5">질감</p>
+            <p className="text-xs font-bold app-menu-secondary uppercase tracking-widest mb-1.5">질감</p>
             <div className="grid grid-cols-3 gap-2">
               {TEXTURE_OPTIONS.map(([value, label]) => (
                 <button
@@ -249,7 +249,7 @@ export const ThemeModal: React.FC<ThemeModalProps> = ({
             }}
           >
             <p className="text-sm font-bold">미리보기 문장입니다.</p>
-            <p className="mt-1.5 text-xs opacity-65">배경색, 글자색, 질감 설정을 확인하세요.</p>
+            <p className="mt-1.5 text-xs app-menu-secondary">배경색, 글자색, 질감 설정을 확인하세요.</p>
             <span
               className="mt-3 block h-1.5 w-20 rounded-full"
               style={{ backgroundColor: ACCENT_PALETTE[form.accentColor]?.[500] || ACCENT_PALETTE.rose[500] }}
@@ -265,7 +265,7 @@ export const ThemeModal: React.FC<ThemeModalProps> = ({
               <button onClick={() => setMode('list')} className={`h-11 flex-1 rounded-xl ${theme.secondary || ''} text-sm font-bold opacity-70 hover:opacity-100`}>
                 취소
               </button>
-              <button onClick={saveCustomTheme} className="h-11 flex-1 rounded-xl bg-accent-600 text-sm font-bold text-white shadow-lg shadow-accent-500/20">
+              <button onClick={saveCustomTheme} className="h-11 flex-1 rounded-xl bg-accent-600 text-sm font-bold text-white">
                 확인
               </button>
             </div>
@@ -284,7 +284,7 @@ export const ThemeModal: React.FC<ThemeModalProps> = ({
         placement="center"
         theme={theme}
         onClose={() => setMode('list')}
-        maxWidth="max-w-sm"
+        size="content"
         className={modalFrameClass}
       >
         {renderModalHeader('편집할 테마 선택', () => setMode('list'))}
@@ -292,7 +292,7 @@ export const ThemeModal: React.FC<ThemeModalProps> = ({
         <div data-theme-modal-scroll-body="true" className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-6">
           <div className="space-y-2">
             {customThemes.length === 0 ? (
-              <div className={`rounded-2xl ${theme.secondary || ''} p-8 text-center text-xs font-bold opacity-50`}>
+              <div className={`rounded-2xl ${theme.secondary || ''} p-8 text-center text-xs font-bold app-menu-secondary`}>
                 아직 커스텀 테마가 없습니다.
               </div>
             ) : (
@@ -324,7 +324,7 @@ export const ThemeModal: React.FC<ThemeModalProps> = ({
       placement="center"
       theme={theme}
       onClose={onClose}
-      maxWidth="max-w-sm"
+      size="content"
       className={modalFrameClass}
     >
       {renderModalHeader('테마 설정', onClose, (
@@ -336,7 +336,7 @@ export const ThemeModal: React.FC<ThemeModalProps> = ({
 
       <div data-theme-modal-scroll-body="true" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:p-6">
         <section className="mb-6">
-          <p className="mb-3 text-[10px] font-bold uppercase tracking-widest opacity-40">읽기 테마</p>
+          <p className="mb-3 text-xs font-bold uppercase tracking-widest app-menu-secondary">읽기 테마</p>
           <div data-theme-list-scroll="true" className="grid grid-cols-4 gap-2">
             {BUILT_IN_THEME_OPTIONS.map(([key, label]) => renderThemeCard(key, THEMES[key], label))}
           </div>
@@ -344,7 +344,7 @@ export const ThemeModal: React.FC<ThemeModalProps> = ({
 
         {customThemes.length > 0 && (
           <section className="mb-6">
-            <p className="mb-3 text-[10px] font-bold uppercase tracking-widest opacity-40">커스텀 테마</p>
+            <p className="mb-3 text-xs font-bold uppercase tracking-widest app-menu-secondary">커스텀 테마</p>
             <div data-custom-theme-list-scroll="true" className="grid max-h-[9.75rem] grid-cols-4 gap-2 overflow-y-auto overscroll-y-auto p-1">
               {customThemes.map((customTheme) => (
                 <button
@@ -373,7 +373,7 @@ export const ThemeModal: React.FC<ThemeModalProps> = ({
         )}
 
         <div className="mb-6">
-          <p className="mb-3 text-[10px] font-bold uppercase tracking-widest opacity-40">메뉴 스타일</p>
+          <p className="mb-3 text-xs font-bold uppercase tracking-widest app-menu-secondary">메뉴 스타일</p>
           <div className="grid grid-cols-4 gap-2">
             {([
               ['standard', '표준'],

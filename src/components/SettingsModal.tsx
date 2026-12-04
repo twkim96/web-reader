@@ -57,8 +57,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [showAdvancedSizing, setShowAdvancedSizing] = useState(false);
   const [showAnnotationPalette, setShowAnnotationPalette] = useState(false);
   const [showLanguageTools, setShowLanguageTools] = useState(false);
-  const labelStyle = "text-[10px] font-black uppercase tracking-[0.16em] block text-left mb-1 opacity-55";
-  const optionBtnStyle = `app-menu-sheet-action app-menu-sheet-choice h-9 px-4 rounded-xl text-[9px] font-bold transition-all active:scale-95`;
+  const labelStyle = "text-xs font-semibold block text-left mb-1 app-menu-secondary";
+  const optionBtnStyle = `app-menu-sheet-action app-menu-sheet-choice h-9 px-3 rounded-lg text-xs font-bold transition-all active:scale-95`;
   const stepperBtnStyle = `app-menu-sheet-action w-7 h-7 flex items-center justify-center rounded-md font-bold transition-transform active:scale-95 text-xs shadow-sm leading-none`;
   const stepperGroupStyle = "flex items-center gap-1.5 mr-1.5";
   const valueStyle = "font-black text-lg tabular-nums leading-none w-10 text-left";
@@ -175,8 +175,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       placement="center"
       theme={theme}
       onClose={onClose}
-      maxWidth="max-w-[21.25rem]"
-      className="font-sans h-[34rem] max-h-[85vh] p-0 flex flex-col"
+      size="content"
+      className="font-sans h-[34rem] sm:h-[42rem] max-h-[85dvh] p-0 flex flex-col"
     >
       <MenuSheetHeader kind="settings" title="리더 설정" onClose={onClose} borderClass={theme.border} secondaryClass={theme.secondary} />
 
@@ -193,7 +193,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   key={opt.value}
                   aria-pressed={selectedNavMode === opt.value}
                   onClick={() => onUpdateSettings({ navMode: opt.value })}
-                  className={`${optionBtnStyle} uppercase ${selectedNavMode === opt.value ? 'bg-accent-600 text-white shadow-lg' : ''}`}
+                  className={`${optionBtnStyle} uppercase ${selectedNavMode === opt.value ? 'bg-accent-600 text-white' : ''}`}
                 >
                   {opt.label}
                 </button>
@@ -213,7 +213,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     key={f}
                     aria-pressed={settings.fontFamily === f}
                     onClick={() => onUpdateSettings({ fontFamily: f })}
-                    className={`${optionBtnStyle} shrink-0 whitespace-nowrap ${settings.fontFamily === f ? 'bg-accent-600 text-white shadow-lg' : ''}`}
+                    className={`${optionBtnStyle} shrink-0 whitespace-nowrap ${settings.fontFamily === f ? 'bg-accent-600 text-white' : ''}`}
                   >
                     {label}
                   </button>
@@ -244,7 +244,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               {showAdvancedSizing && (
-                <div className="space-y-4">
+                <div className="grid gap-4 sm:grid-cols-2 sm:gap-x-8">
                   {renderStepperRow({
                     label: '단락 간격',
                     value: paragraphSpacing.toFixed(1),
@@ -312,7 +312,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               data-reader-settings-summarize-titles="true"
               className="flex items-center justify-between gap-4 rounded-xl py-1 text-left"
             >
-              <span className="text-[11px] font-bold leading-snug">제목 요약으로 보기</span>
+              <span className="text-sm font-medium leading-snug">제목 요약으로 보기</span>
               <input
                 type="checkbox"
                 checked={settings.summarizeBookTitles !== false}
@@ -326,7 +326,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 className="flex items-center justify-between gap-4 rounded-xl py-1 text-left"
               >
                 <span className="min-w-0">
-                  <span className="block text-[11px] font-bold leading-snug">
+                  <span className="block text-sm font-medium leading-snug">
                     자동 2페이지 보기
                   </span>
                 </span>
@@ -346,7 +346,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               data-reader-settings-auto-open="true"
               className="flex items-center justify-between gap-4 rounded-xl py-1 text-left"
             >
-              <span className="text-[11px] font-bold leading-snug">
+              <span className="text-sm font-medium leading-snug">
                 마지막으로 읽던 책 자동 열기
               </span>
               <input
@@ -359,7 +359,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
 
           {!isFixedLayout && (
-            <div className={`app-menu-sheet-section overflow-hidden rounded-2xl border ${theme.border}`}>
+            <div className={`overflow-hidden border-t ${theme.border}`}>
               <button
                 type="button"
                 aria-expanded={showLanguageTools}
@@ -369,7 +369,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <Languages size={17} className="shrink-0 opacity-55" />
                 <span className="min-w-0 flex-1">
                   <span className="block text-[11px] font-black">번역·사전 설정</span>
-                  <span className="block text-[9px] font-bold opacity-45">
+                  <span className="block text-xs font-bold app-menu-secondary">
                     내장 번역과 외부 검색 경로를 정합니다
                   </span>
                 </span>
@@ -452,7 +452,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     </select>
                   </label>
 
-                  <p className="text-[9px] font-bold leading-relaxed opacity-45">
+                  <p className="text-xs font-bold leading-relaxed app-menu-secondary">
                     내장 Translator API는 지원되는 데스크톱 브라우저에서만 표시됩니다. 외부 경로는 실행할 때 선택 원문을 새 탭으로 전달합니다.
                   </p>
                 </div>
@@ -461,7 +461,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           )}
 
           {!isFixedLayout && (
-            <div className={`app-menu-sheet-section overflow-hidden rounded-2xl border ${theme.border}`}>
+            <div className={`overflow-hidden border-t ${theme.border}`}>
               <button
                 type="button"
                 aria-expanded={showAnnotationPalette}
@@ -470,7 +470,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               >
                 <span className="min-w-0 flex-1">
                   <span className="block text-[11px] font-black">형광펜 의미 설정</span>
-                  <span className="block text-[9px] font-bold opacity-45">표시명과 색상별 용도를 정합니다</span>
+                  <span className="block text-xs font-bold app-menu-secondary">표시명과 색상별 용도를 정합니다</span>
                 </span>
                 <ChevronDown size={16} className={`transition-transform ${showAnnotationPalette ? 'rotate-180' : ''}`} />
               </button>

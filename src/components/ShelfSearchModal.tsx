@@ -110,10 +110,10 @@ export const ShelfSearchModal: React.FC<ShelfSearchModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[110] flex items-start justify-center bg-black/40 p-4 pt-[15vh] backdrop-blur-sm" onClick={onClose}>
+    <div className="app-dialog-backdrop fixed inset-0 z-[110] flex items-start justify-center bg-black/40 p-4 pt-[15vh] backdrop-blur-sm" onClick={onClose}>
       <div
         data-shelf-search-modal="true"
-        className={`app-panel-radius app-search-modal-radius app-search-surface app-radius-exempt flex max-h-[72dvh] w-full max-w-2xl flex-col overflow-hidden border ${theme.border} ${theme.bg} ${theme.text} shadow-2xl`}
+        className={`app-panel-radius app-search-modal-radius app-search-surface app-radius-exempt flex max-h-[72dvh] w-full app-dialog-search flex-col overflow-hidden border ${theme.border} ${theme.bg} ${theme.text} shadow-2xl`}
         onClick={(event) => event.stopPropagation()}
       >
         <form
@@ -163,7 +163,7 @@ export const ShelfSearchModal: React.FC<ShelfSearchModalProps> = ({
                     >
                       #{tag.label}
                       {tag.shelfTitleCount > 0 && (
-                        <> <span className="opacity-55">{tag.shelfTitleCount.toLocaleString('ko-KR')}권</span></>
+                        <> <span className="app-menu-secondary">{tag.shelfTitleCount.toLocaleString('ko-KR')}권</span></>
                       )}
                     </button>
                   ))}
@@ -221,7 +221,7 @@ export const ShelfSearchModal: React.FC<ShelfSearchModalProps> = ({
                           )}
                           {(lastDate || percent !== undefined) && (
                             <div className="ml-auto flex shrink-0 items-center gap-1.5 whitespace-nowrap sm:gap-2">
-                              {lastDate && <span className="text-[10px] font-bold opacity-40">{lastDate}</span>}
+                              {lastDate && <span className="text-xs font-bold app-menu-secondary">{lastDate}</span>}
                               {percent !== undefined && percent > 0 && (
                                 <span className="rounded-md bg-accent-500/10 px-1.5 py-0.5 text-[10px] font-medium text-accent-500">{percent.toFixed(1)}%</span>
                               )}
@@ -234,7 +234,7 @@ export const ShelfSearchModal: React.FC<ShelfSearchModalProps> = ({
                 })}
               </div>
             ) : (
-              <div className="py-12 text-center text-sm font-bold opacity-50">검색 결과가 없습니다.</div>
+              <div className="py-12 text-center text-sm font-bold app-menu-secondary">검색 결과가 없습니다.</div>
             )}
 
             {!tagMode && filteredBooks.length > 0 && (

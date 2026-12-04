@@ -208,7 +208,7 @@ export const SyncConflictResolutionDialog = ({
     return null;
   })();
   return (
-  <div className="fixed inset-0 z-[130] flex items-center justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm sm:p-6">
+  <div className="app-dialog-backdrop fixed inset-0 z-[130] flex items-center justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm sm:p-6">
     <div
       ref={dialogRef}
       role="dialog"
@@ -217,36 +217,36 @@ export const SyncConflictResolutionDialog = ({
       aria-describedby="sync-conflict-description"
       aria-busy={resolving}
       tabIndex={-1}
-      className={`app-panel-radius max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto border p-5 shadow-2xl sm:p-6 ${theme.bg} ${theme.text} ${theme.border}`}
+      className={`app-panel-radius app-menu-material max-h-[calc(100dvh-2rem)] w-full app-dialog-content overflow-y-auto border p-5 shadow-2xl sm:p-6 ${theme.bg} ${theme.text} ${theme.border}`}
     >
       <div className="-mx-5 -mt-5 sm:-mx-6 sm:-mt-6">
         <MenuSheetHeader kind="sync-conflict" title={isProgress ? '어디서 이어 읽을까요?' : '동기화 충돌'} titleId="sync-conflict-title"
           onClose={onDefer} closeDisabled={resolving}
           closeLabel="동기화 충돌 나중에 처리" borderClass={theme.border} secondaryClass={theme.secondary} />
       </div>
-      <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-xl border border-current/10 px-3 py-2 text-xs">
-        <dt className="font-bold opacity-55">대상</dt>
+      <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 border-b border-current/10 py-2 text-xs">
+        <dt className="font-bold app-menu-secondary">대상</dt>
         <dd className="font-bold">{targetLabel}</dd>
-        <dt className="font-bold opacity-55">감지</dt>
+        <dt className="font-bold app-menu-secondary">감지</dt>
         <dd>{formatConflictTime(conflict.createdAt)}</dd>
         {formatConflictTime(remoteChangedAt) && (
           <>
-            <dt className="font-bold opacity-55">{isProgress ? '상대 위치 저장 시각' : '원격 기기 기록'}</dt>
+            <dt className="font-bold app-menu-secondary">{isProgress ? '상대 위치 저장 시각' : '원격 기기 기록'}</dt>
             <dd>{formatConflictTime(remoteChangedAt)}</dd>
           </>
         )}
         {remoteServerTime && (
           <>
-            <dt className="font-bold opacity-55">서버 반영</dt>
+            <dt className="font-bold app-menu-secondary">서버 반영</dt>
             <dd>{remoteServerTime}</dd>
           </>
         )}
       </dl>
       {comparison && (
-        <dl className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 rounded-xl border border-current/10 px-3 py-2 text-xs leading-5">
+        <dl className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 border-b border-current/10 py-2 text-xs leading-5">
           <dt className="font-black text-accent-500">{isProgress ? '이 기기' : '현재 기기'}</dt>
           <dd className="min-w-0 break-words">{comparison.local}</dd>
-          <dt className="font-black opacity-60">{isProgress ? remoteProgressLabel : '원격 상태'}</dt>
+          <dt className="font-black app-menu-secondary">{isProgress ? remoteProgressLabel : '원격 상태'}</dt>
           <dd className="min-w-0 break-words">{comparison.remote}</dd>
         </dl>
       )}
@@ -274,7 +274,7 @@ export const SyncConflictResolutionDialog = ({
               ? ' 삭제 전 변경을 버리거나, 현재 동기화 세대에 명시적으로 다시 저장할 수 있습니다.'
           : ' 어느 값을 유지할지 선택할 때까지 이 항목의 원격 전송만 멈춥니다.')}
       </p>
-      {!isProgress && <p className="mt-2 text-xs leading-5 opacity-60">
+      {!isProgress && <p className="mt-2 text-xs leading-5 app-menu-secondary">
         한쪽을 선택하면 이 대상의 반대쪽 변경은 덮어쓰거나 삭제될 수 있습니다. 나중에 결정하면 현재 상태를 그대로 두고 이 대상의 전송만 보류합니다.
       </p>}
       {error && (

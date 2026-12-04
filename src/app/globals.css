@@ -262,7 +262,15 @@ html[data-viewer-menu-style] :is(.app-search-surface, .app-menu-sheet, .app-menu
 /* Frosted dialog material: keep the floating menu bars on their lighter glass. */
 html[data-viewer-menu-style='glass'] :is(.app-search-surface, .app-menu-sheet, .app-menu-material) {
   --app-menu-surface: color-mix(in srgb, color-mix(in srgb, var(--viewer-theme-bg) 65%, var(--viewer-theme-text)) 40%, transparent);
-  --app-menu-filter: blur(9px) saturate(100%) contrast(90%);
+  --app-menu-filter: blur(10px) saturate(100%) contrast(90%);
+  --app-menu-control-shadow: none;
+  --app-menu-control-surface: color-mix(in srgb, var(--viewer-theme-text) 7%, transparent);
+  background-image: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--viewer-theme-bg) 52%, transparent),
+    color-mix(in srgb, var(--viewer-theme-bg) 72%, transparent)
+  );
+  background-size: 100% 100%;
 }
 
 html[data-viewer-menu-style='glass'] :is(.app-search-surface, .app-menu-sheet, .app-menu-material)::before {
@@ -327,6 +335,7 @@ body:has(
 }
 
 /* Toolbar-owned dialogs share one Apple-like themed surface. */
+html[data-viewer-menu-style='glass'] .app-dialog-backdrop,
 .app-menu-sheet-backdrop {
   background-color: rgba(0, 0, 0, 0.20) !important;
   -webkit-backdrop-filter: none !important;
@@ -347,6 +356,14 @@ body:has(
 .app-menu-sheet-footer {
   background-color: transparent !important;
 }
+
+.app-menu-secondary {
+  color: color-mix(in srgb, var(--viewer-theme-text) 82%, var(--viewer-theme-bg));
+}
+
+.app-dialog-compact { max-width: 24rem; }
+.app-dialog-content { max-width: 36rem; }
+.app-dialog-search { max-width: 42rem; }
 
 .app-font-options {
   scrollbar-width: none;
@@ -551,6 +568,13 @@ html[data-viewer-menu-style='glass'] .app-menu-sheet-section {
   border-color: var(--app-menu-control-border) !important;
   background-color: var(--app-menu-control-surface) !important;
   box-shadow: var(--app-menu-control-shadow);
+}
+
+/* Information groups share the sheet; selectable rows keep their own fill. */
+html[data-viewer-menu-style='glass'] .app-menu-sheet-section:where(div, section, article, p) {
+  border-color: transparent !important;
+  background-color: transparent !important;
+  box-shadow: none;
 }
 
 /* Confirmation surfaces keep destructive/informational meaning while using

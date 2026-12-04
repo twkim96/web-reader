@@ -122,7 +122,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
         aria-describedby={subMessage ? descriptionId : undefined}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className={`app-panel-radius app-menu-sheet w-full max-w-xs ${theme.bg} ${theme.text} p-4 shadow-2xl border ${theme.border} animate-in zoom-in-95 duration-200 space-y-3`}
+        className={`app-panel-radius app-menu-sheet w-full app-dialog-compact ${theme.bg} ${theme.text} p-4 shadow-2xl border ${theme.border} animate-in zoom-in-95 duration-200 space-y-3`}
       >
         <div
           data-confirm-dialog-section="true"

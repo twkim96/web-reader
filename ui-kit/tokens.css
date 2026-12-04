@@ -318,6 +318,14 @@
 }
 .wr-kit[data-material="glass"] :is(.wr-dialog, .wr-search, .wr-menu, .wr-toast, .wr-frosted-surface) {
   --app-menu-surface: color-mix(in srgb, color-mix(in srgb, var(--viewer-theme-bg) 65%, var(--viewer-theme-text)) 40%, transparent);
-  --app-menu-filter: blur(9px) saturate(100%) contrast(90%);
+  --app-menu-filter: blur(10px) saturate(100%) contrast(90%);
+  --app-menu-control-shadow: none;
+  --app-menu-control-surface: color-mix(in srgb, var(--viewer-theme-text) 7%, transparent);
+  background-image: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--viewer-theme-bg) 52%, transparent),
+    color-mix(in srgb, var(--viewer-theme-bg) 72%, transparent)
+  );
+  background-size: 100% 100%;
   --wr-surface-ring-opacity: 0.65;
 }

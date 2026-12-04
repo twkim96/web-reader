@@ -170,7 +170,7 @@ export const AnnotationPanel: React.FC<AnnotationPanelProps> = ({
               />
               메모 있음
             </label>
-            <span className="ml-auto text-[10px] font-bold opacity-45">{visible.length}개</span>
+            <span className="ml-auto text-xs font-bold app-menu-secondary">{visible.length}개</span>
           </div>
         </div>
 
@@ -250,9 +250,9 @@ export const AnnotationPanel: React.FC<AnnotationPanelProps> = ({
                     <span className="size-3.5 shrink-0 rounded-full" style={{ backgroundColor: color.color }} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-xs font-black">{paletteItem.label}</span>
-                      {paletteItem.meaning && <span className="block truncate text-[9px] font-bold opacity-45">{paletteItem.meaning}</span>}
+                      {paletteItem.meaning && <span className="block truncate text-xs font-bold app-menu-secondary">{paletteItem.meaning}</span>}
                     </span>
-                    <span className="shrink-0 text-[10px] font-black tabular-nums opacity-55">
+                    <span className="shrink-0 text-xs font-black tabular-nums app-menu-secondary">
                       {query || noteOnly ? `${items.length}/` : ''}{total}/{ANNOTATION_COLOR_LIMIT}
                     </span>
                     <ChevronDown size={15} className={`shrink-0 transition-transform ${isCollapsed ? '-rotate-90' : ''}`} />
@@ -261,7 +261,7 @@ export const AnnotationPanel: React.FC<AnnotationPanelProps> = ({
                   {!isCollapsed && (
                     <div className={`border-t ${theme.border}`}>
                       {items.length === 0 ? (
-                        <p className="px-3 py-2 text-center text-[10px] font-bold opacity-30">해당 항목이 없습니다.</p>
+                        <p className="px-3 py-2 text-center text-xs font-bold app-menu-secondary">해당 항목이 없습니다.</p>
                       ) : items.map((annotation) => (
                         <article key={annotation.id} data-reader-annotation-item={annotation.id} className={`flex gap-1 border-b ${theme.border} px-1.5 py-1 last:border-b-0`}>
                           <label className="flex size-10 shrink-0 items-center justify-center" title="항목 선택">
@@ -281,8 +281,8 @@ export const AnnotationPanel: React.FC<AnnotationPanelProps> = ({
                             className="min-w-0 flex-1 rounded-lg px-0.5 py-1 text-left active:scale-[0.99] disabled:cursor-not-allowed"
                           >
                             <p className="line-clamp-2 font-serif text-xs leading-snug">“{annotation.quote}”</p>
-                            {annotation.note && <p className="mt-0.5 line-clamp-2 whitespace-pre-wrap text-[11px] leading-snug opacity-65">{annotation.note}</p>}
-                            <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[9px] font-bold opacity-40">
+                            {annotation.note && <p className="mt-0.5 line-clamp-2 whitespace-pre-wrap text-[11px] leading-snug app-menu-secondary">{annotation.note}</p>}
+                            <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs font-bold app-menu-secondary">
                               {annotation.chapter && <span className="max-w-32 truncate">{annotation.chapter}</span>}
                               {annotation.progressPercent !== null && <span>{annotation.progressPercent.toFixed(1)}%</span>}
                               <span>{formatDate(annotation.updatedAtClient)}</span>

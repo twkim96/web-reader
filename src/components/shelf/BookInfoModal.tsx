@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { toCanvas } from 'html-to-image';
-import { BookOpen, CalendarClock, Clipboard, Clock3, Database, ExternalLink, FileType2, ImageDown, RefreshCw, Trash2 } from 'lucide-react';
+import { BookOpen, Clipboard, ExternalLink, ImageDown, RefreshCw, Trash2 } from 'lucide-react';
 import type { Book, UserProgress } from '../../types';
 import type { OwnerKey } from '../../lib/ownerIdentity';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
@@ -180,6 +180,7 @@ export const BookInfoModal: React.FC<Props> = ({
     ? '기기 로컬'
     : 'Google Drive';
   const progressPercent = Math.min(100, Math.max(0, progress?.progressPercent ?? 0));
+  const readingTime = formatBookReadingTime(readingTimeMs);
   const visibleCatalogTags = getVisibleBookInfoCatalogTags(catalog);
   const hasRawCatalogTags = visibleCatalogTags.length > 0;
   const canRequestMetadata = canRequestPublicBookMetadata(
@@ -387,7 +388,7 @@ export const BookInfoModal: React.FC<Props> = ({
         data-menu-sheet="true"
         data-book-info-id={book.id}
         onClick={(event) => event.stopPropagation()}
-        className={`app-panel-radius app-menu-sheet flex max-h-[78dvh] w-[min(90vw,36rem)] min-w-0 select-text flex-col overflow-hidden border ${theme.border} ${theme.bg} ${theme.text} shadow-2xl outline-none focus:outline-none sm:max-h-[82dvh]`}
+        className={`app-panel-radius app-menu-sheet flex max-h-[78dvh] w-[90vw] app-dialog-content min-w-0 select-text flex-col overflow-hidden border ${theme.border} ${theme.bg} ${theme.text} shadow-2xl outline-none focus:outline-none sm:max-h-[82dvh]`}
       >
         <div
           ref={captureRef}
@@ -448,8 +449,8 @@ export const BookInfoModal: React.FC<Props> = ({
           </div>
             )} />
 
-          <div data-book-info-scroll-body="true" className="min-h-0 overflow-y-auto overscroll-contain px-3 py-3 sm:px-4 sm:py-4">
-            <div data-book-info-title-layout="true" className="flex min-w-0 items-start gap-3">
+          <div data-book-info-scroll-body="true" className="min-h-0 overflow-y-auto overscroll-contain px-4 pb-5 pt-3 sm:px-6 sm:pb-6">
+            <div data-book-info-title-layout="true" className="flex min-w-0 items-start gap-4">
               <div
                 data-book-info-cover-frame="true"
                 className="relative h-28 w-[4.5rem] shrink-0 overflow-hidden sm:h-32 sm:w-[5.25rem]"
@@ -480,72 +481,55 @@ export const BookInfoModal: React.FC<Props> = ({
                 <h3 className="break-words text-lg font-black leading-snug sm:text-xl">
                   {getDisplayBookTitle(book.name)}
                 </h3>
-                <p className="mt-1 break-all text-[10px] leading-4 opacity-45">{book.name}</p>
+                <p className="app-menu-secondary mt-1 break-all text-xs leading-relaxed">{book.name}</p>
 
-                <div data-book-info-tag-row="true" className="mt-auto flex flex-wrap gap-1.5 pt-3">
-                  <span className={`app-tag-radius app-tag-material app-menu-sheet-section border ${theme.border} px-2 py-1 text-[10px] font-bold [--app-tag-color:var(--accent-500)]`}>
-                    {getBookFormatLabel(book)}
-                  </span>
-                  <span className={`app-tag-radius app-tag-material app-menu-sheet-section border ${theme.border} px-2 py-1 text-[10px] font-bold ${isDownloaded ? '[--app-tag-color:var(--color-emerald-500)]' : ''}`}>
-                    {isDownloaded ? '기기 저장됨' : '클라우드 전용'}
-                  </span>
-                  {metadata?.platforms.map((platform) => (
-                    <span
-                      key={platform.platform}
-                      data-book-info-platform-badge={platform.platform}
-                      className={`app-tag-radius app-tag-material app-menu-sheet-section border ${theme.border} px-2 py-1 text-[10px] font-bold [--app-tag-color:var(--accent-500)]`}
-                    >
-                      {platform.label}
-                    </span>
-                  ))}
+                <div className="mt-auto pt-3">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-2 text-xs">
+                    <span className="app-menu-secondary">읽기 진행률</span>
+                    <strong className="text-base font-bold tabular-nums">{progressPercent.toFixed(1)}%</strong>
+                  </div>
+                  <div aria-hidden="true" className="mt-1 h-1 overflow-hidden rounded-full bg-current/15">
+                    <div className="h-full rounded-full bg-accent-500" style={{ width: `${progressPercent}%` }} />
+                  </div>
+                  {readingTime && (
+                    <p className="mt-2 flex flex-wrap gap-x-2 text-xs">
+                      <span className="app-menu-secondary">읽은 시간</span>
+                      <span data-book-info-value="reading-time" className="font-semibold">{readingTime}</span>
+                    </p>
+                  )}
                 </div>
               </div>
             </div>
 
-            <dl className="mt-4 grid grid-cols-2 gap-1.5">
-              {[
-                { icon: FileType2, label: '파일 형식', value: getBookFormatLabel(book) },
-                { icon: Database, label: '파일 크기', value: formatBookSize(book.size) },
-                { icon: Clock3, label: '읽은 시간', value: formatBookReadingTime(readingTimeMs) },
-                { icon: CalendarClock, label: '최근 독서', value: formatLastRead(progress?.lastRead) },
-              ].map(({ icon: Icon, label, value }) => (
-                <div key={label} className={`app-menu-sheet-section min-w-0 rounded-xl border ${theme.border} px-2.5 py-2 sm:rounded-2xl`}>
-                  <dt className="flex items-center gap-1 text-[10px] font-bold opacity-45"><Icon size={12} />{label}</dt>
-                  <dd
-                    data-book-info-value={label === '읽은 시간' ? 'reading-time' : undefined}
-                    className="mt-1 min-h-4 truncate text-xs font-bold sm:text-sm"
-                  >
-                    {value}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-
-            <div className={`app-menu-sheet-section mt-3 rounded-xl border ${theme.border} px-3 py-2.5 sm:rounded-2xl`}>
-              <div className="flex items-center justify-between gap-3 text-xs font-bold">
-                <span className="opacity-55">읽기 진행률</span>
-                <strong className="text-accent-500">{progressPercent.toFixed(1)}%</strong>
-              </div>
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-black/15 dark:bg-black/30">
-                <div className="h-full rounded-full bg-accent-500" style={{ width: `${progressPercent}%` }} />
-              </div>
+            <div className="mt-5 space-y-1 text-xs leading-relaxed">
+              <p className="flex flex-wrap items-baseline gap-x-2 font-medium">
+                <span><span className="sr-only">파일 형식 </span>{getBookFormatLabel(book)}</span>
+                <span aria-hidden="true">·</span>
+                <span><span className="sr-only">파일 크기 </span>{formatBookSize(book.size)}</span>
+                <span aria-hidden="true">·</span>
+                <span>{isDownloaded ? '기기 저장됨' : '클라우드 전용'}</span>
+              </p>
+              <p className="flex flex-wrap gap-x-2">
+                <span className="app-menu-secondary">최근 독서</span>
+                <span>{formatLastRead(progress?.lastRead)}</span>
+              </p>
             </div>
 
             <section
               data-book-metadata-summary="true"
-              className={`app-menu-sheet-section mt-3 rounded-xl border ${theme.border} px-3 py-2.5 sm:rounded-2xl`}
+              className={`mt-4 border-t ${theme.border} pt-4`}
               aria-labelledby="book-platform-metadata-title"
             >
               <div className="flex items-center justify-between gap-2">
-                <h4 id="book-platform-metadata-title" className="text-xs font-black sm:text-sm">작품 정보</h4>
+                <h4 id="book-platform-metadata-title" className="text-sm font-bold sm:text-base">작품 정보</h4>
                 {metadata && (
-                  <span className="text-[9px] opacity-40">
+                  <span className="app-menu-secondary text-xs">
                     {new Date(metadata.publishedAt).toLocaleDateString('ko-KR')} 갱신
                   </span>
                 )}
               </div>
               {metadataState === 'loading' ? (
-                <p role="status" className="py-3 text-center text-[10px] opacity-40">플랫폼 정보를 확인하는 중…</p>
+                <p role="status" className="app-menu-secondary py-2 text-xs">플랫폼 정보를 확인하는 중…</p>
               ) : metadataState === 'ready' && metadata ? (
                 <div data-book-platform-metadata="true" className="mt-2 grid gap-1.5">
                   {metadata.platforms.map((platform) => (
@@ -554,39 +538,42 @@ export const BookInfoModal: React.FC<Props> = ({
                       href={platform.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="group flex min-w-0 items-center gap-2 rounded-lg bg-black/5 px-2.5 py-2 hover:bg-accent-500/10 dark:bg-white/5"
+                      className="flex min-w-0 items-center gap-3 rounded-lg bg-current/5 px-3 py-2.5 hover:bg-current/10"
                     >
                       <span className="min-w-0 flex-1">
-                        <strong data-book-info-platform-metrics={platform.platform} className="block truncate text-xs font-black text-accent-500 sm:text-sm">
-                          {platformMetrics(platform) || platform.label}
+                        <strong className="block break-words text-sm font-bold">
+                          {platform.label}
                         </strong>
-                        <small data-book-info-platform-title={platform.platform} className="mt-0.5 block truncate text-[10px] font-bold opacity-50 sm:text-[11px]">
+                        <small data-book-info-platform-title={platform.platform} className="app-menu-secondary mt-0.5 block break-words text-xs">
                           {platform.title}
                         </small>
+                        <span data-book-info-platform-metrics={platform.platform} className="mt-1 block text-xs font-semibold empty:hidden">
+                          {platformMetrics(platform)}
+                        </span>
                       </span>
-                      <ExternalLink size={13} className="shrink-0 opacity-35 group-hover:text-accent-500 group-hover:opacity-100" />
+                      <ExternalLink size={16} className="shrink-0" />
                     </a>
                   ))}
                 </div>
               ) : (
-                <p className="py-3 text-center text-[10px] opacity-40">
+                <p className="app-menu-secondary py-2 text-xs">
                   {metadataState === 'error' ? '플랫폼 정보를 불러오지 못했습니다.' : '연결된 플랫폼 정보가 없습니다.'}
                 </p>
               )}
 
               <div
                 data-book-catalog-tags="true"
-                className={`mt-3 border-t ${theme.border} pt-2.5`}
+                className="mt-3"
                 aria-label="장르 및 태그"
               >
                 {catalogState === 'loading' && !catalog ? (
-                  <p role="status" className="py-2 text-[10px] opacity-40">장르·태그를 불러오는 중…</p>
+                  <p role="status" className="app-menu-secondary py-2 text-xs">장르·태그를 불러오는 중…</p>
                 ) : (
                   <>
                     {catalog && (catalog.genreLabel || visibleCatalogTags.length > 0) && (
-                    <div className="flex flex-wrap gap-1.5">
+                    <div className="app-menu-secondary flex flex-wrap gap-x-2.5 gap-y-1 text-xs leading-relaxed">
                       {catalog.genreLabel && (
-                        <span className={`app-tag-radius app-tag-material app-menu-sheet-section border ${theme.border} px-2 py-1 text-[10px] font-black [--app-tag-color:var(--accent-500)]`}>
+                        <span className="font-semibold">
                           {catalog.genreLabel}
                         </span>
                       )}
@@ -594,7 +581,7 @@ export const BookInfoModal: React.FC<Props> = ({
                         <span
                           key={tag.id}
                           data-book-catalog-tag="true"
-                          className={`app-tag-radius app-tag-material app-menu-sheet-section border ${theme.border} px-2 py-1 text-[10px] font-bold`}
+                          className="break-all"
                         >
                           #{tag.label}
                         </span>
@@ -603,7 +590,7 @@ export const BookInfoModal: React.FC<Props> = ({
                     )}
                     {!hasRawCatalogTags && (
                     <div className="flex items-center justify-between gap-3">
-                      <p role="status" className="text-[10px] opacity-45">
+                      <p role="status" className="app-menu-secondary text-xs">
                         {requestState === 'requesting' && '플랫폼에서 메타데이터를 확인하는 중…'}
                         {requestState === 'ready' && '메타데이터를 반영했습니다.'}
                         {requestState === 'not-found' && '공개 검색에서 찾지 못함 · 성인 인증 작품일 수 있음'}
@@ -621,7 +608,7 @@ export const BookInfoModal: React.FC<Props> = ({
                           data-book-metadata-request="true"
                           disabled={requestState === 'requesting'}
                           onClick={() => void requestMetadata()}
-                          className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-xl bg-accent-500/12 px-3 text-[10px] font-black text-accent-500 disabled:opacity-45"
+                          className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-xl bg-accent-500/12 px-3 text-xs font-semibold disabled:opacity-45"
                         >
                           <RefreshCw size={12} className={requestState === 'requesting' ? 'animate-spin' : ''} />
                           {requestState === 'requesting' ? '확인 중' : '메타데이터 요청'}
@@ -638,7 +625,7 @@ export const BookInfoModal: React.FC<Props> = ({
 
         {captureFeedback && (
           <footer data-book-info-feedback="true" className={`app-menu-sheet-footer shrink-0 border-t ${theme.border} px-3 py-2 sm:px-4`}>
-            <p data-book-info-capture-status="true" role="status" className="mb-1.5 text-center text-[10px] font-bold text-accent-500">
+            <p data-book-info-capture-status="true" role="status" className="mb-1.5 text-center text-xs font-semibold">
               {captureFeedback}
             </p>
           </footer>
@@ -661,7 +648,7 @@ export const BookInfoModal: React.FC<Props> = ({
             data-book-info-delete-confirmation="true"
             data-menu-sheet="true"
             onClick={(event) => event.stopPropagation()}
-            className={`app-panel-radius app-menu-sheet w-full max-w-sm border ${theme.border} ${theme.bg} ${theme.text} p-4 shadow-2xl outline-none`}
+            className={`app-panel-radius app-menu-sheet w-full app-dialog-compact border ${theme.border} ${theme.bg} ${theme.text} p-4 shadow-2xl outline-none`}
           >
             <div className={`app-menu-sheet-section rounded-2xl border ${theme.border} p-4`}>
               <h3 id="book-info-delete-title" className="text-base font-black">이 도서를 삭제하시겠습니까?</h3>

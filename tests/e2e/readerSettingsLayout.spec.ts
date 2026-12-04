@@ -151,7 +151,8 @@ test('Korean spacing controls apply and persist seven levels without texturing d
   await page.reload();
   await expect(page.locator('[data-app-view="shelf"]')).not.toHaveCSS('background-image', 'none');
   await page.locator('[data-shelf-filter-control]:visible').first().click();
-  await expect(page.locator('[data-menu-sheet="true"]')).toHaveCSS('background-image', 'none');
+  const gridTexture = await page.locator('[data-app-view="shelf"]').evaluate(el => getComputedStyle(el).backgroundImage);
+  await expect(page.locator('[data-menu-sheet="true"]')).not.toHaveCSS('background-image', gridTexture);
   await page.getByRole('button', { name: '책장 정렬·필터 닫기', exact: true }).click();
   await page.getByRole('button', { name: '샘플 도서를 추가', exact: true }).click();
   await page.locator('[data-shelf-book-id]').first().click();
@@ -164,7 +165,7 @@ test('Korean spacing controls apply and persist seven levels without texturing d
   };
   await openSettings();
   const dialog = page.getByRole('dialog', { name: '리더 설정', exact: true });
-  await expect(dialog).toHaveCSS('background-image', 'none');
+  await expect(dialog).not.toHaveCSS('background-image', gridTexture);
   await expect(page.locator('[data-reader-shell]')).not.toHaveCSS('background-image', 'none');
   await expect(page.locator('[data-reader-settings-navigation] button')).toHaveText(['스크롤', '상/하', '좌/우', '4방향']);
   for (const label of ['열람방식', '글꼴', '글자 크기', '단락 간격', '줄간격', '상/하 탭 영역', '좌/우 탭 영역']) {

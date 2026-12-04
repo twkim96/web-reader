@@ -31,7 +31,7 @@ export const JumpDialog: React.FC<JumpDialogProps> = ({
     menuSheet
     theme={theme}
     onClose={onClose}
-    maxWidth="max-w-md"
+    size="compact"
     className="flex flex-col"
     zIndex="z-[120]"
   >
@@ -44,7 +44,7 @@ export const JumpDialog: React.FC<JumpDialogProps> = ({
       secondaryClass={theme.secondary}
     />
     <div data-reader-jump-dialog="true" className="app-menu-sheet-content px-4 py-5 sm:px-5">
-      <p className="mb-5 text-xs opacity-50">퍼센트 (예: 42.5) 또는 CFI 값을 입력하세요</p>
+      <p className="mb-5 text-xs app-menu-secondary">퍼센트 (예: 42.5) 또는 CFI 값을 입력하세요</p>
       <div className="flex gap-3">
         <input
           autoFocus

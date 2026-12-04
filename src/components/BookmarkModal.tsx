@@ -80,7 +80,7 @@ export const BookmarkModal: React.FC<BookmarkModalProps> = ({
       menuSheet
       theme={theme}
       onClose={onClose}
-      maxWidth="max-w-[21.25rem]"
+      size="content"
       placement="center"
       className="flex h-[34rem] max-h-[85vh] flex-col"
     >
@@ -126,7 +126,7 @@ export const BookmarkModal: React.FC<BookmarkModalProps> = ({
         <div data-reader-bookmark-panel="true" className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
           <section className="space-y-2">
             <div className="flex items-end justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider opacity-50">나만의 책갈피 ({manualBookmarks.length}) · 이 기기 추가 한도 {LOCAL_MANUAL_BOOKMARK_ADD_LIMIT}</span>
+              <span className="text-xs font-bold uppercase tracking-wider app-menu-secondary">나만의 책갈피 ({manualBookmarks.length}) · 이 기기 추가 한도 {LOCAL_MANUAL_BOOKMARK_ADD_LIMIT}</span>
             </div>
 
             <button
@@ -153,7 +153,7 @@ export const BookmarkModal: React.FC<BookmarkModalProps> = ({
                     <div className="min-w-0 flex-1">
                       <p className="line-clamp-2 font-serif text-xs leading-snug opacity-90">&ldquo;{bookmark.name}&rdquo;</p>
                       <p className="mt-1 flex items-center gap-1.5 font-sans text-[9px]">
-                        <span className="opacity-40">{new Date(bookmark.createdAt).toLocaleString()}</span>
+                        <span className="app-menu-secondary">{new Date(bookmark.createdAt).toLocaleString()}</span>
                         <span className="size-1 rounded-full bg-current opacity-20" />
                         <span className="rounded bg-accent-500/10 px-1.5 py-0.5 text-[10px] font-bold text-accent-500">
                           {bookmark.progressPercent !== undefined ? `${bookmark.progressPercent.toFixed(1)}%` : 'CFI'}
@@ -175,7 +175,7 @@ export const BookmarkModal: React.FC<BookmarkModalProps> = ({
                 </div>
               ))}
               {manualBookmarks.length === 0 && (
-                <p className="py-2 text-center text-[11px] opacity-30">저장된 책갈피가 없습니다.</p>
+                <p className="py-2 text-center text-[11px] app-menu-secondary">저장된 책갈피가 없습니다.</p>
               )}
             </div>
           </section>
@@ -199,7 +199,7 @@ export const BookmarkModal: React.FC<BookmarkModalProps> = ({
               <div className="min-w-0 flex-1">
                 <p className="line-clamp-2 font-serif text-xs leading-snug opacity-90">&ldquo;{bookmark.name}&rdquo;</p>
                 <p className="mt-1 flex items-center gap-1.5 font-sans text-[9px]">
-                  <span className="opacity-40">{new Date(bookmark.createdAt).toLocaleString()}</span>
+                  <span className="app-menu-secondary">{new Date(bookmark.createdAt).toLocaleString()}</span>
                   <span className="size-1 rounded-full bg-current opacity-20" />
                   <span className="rounded bg-accent-500/10 px-1.5 py-0.5 text-[10px] font-bold text-accent-500">
                     {bookmark.progressPercent !== undefined ? `${bookmark.progressPercent.toFixed(1)}%` : 'CFI'}
@@ -208,7 +208,7 @@ export const BookmarkModal: React.FC<BookmarkModalProps> = ({
               </div>
             </button>
           )) : (
-            <p className={`app-menu-sheet-section rounded-xl border ${theme.border} py-2.5 text-center text-[11px] opacity-30`}>최근 이동 기록이 없습니다.</p>
+            <p className={`app-menu-sheet-section rounded-xl border ${theme.border} py-2.5 text-center text-[11px] app-menu-secondary`}>최근 이동 기록이 없습니다.</p>
           )}
         </div>
       )}

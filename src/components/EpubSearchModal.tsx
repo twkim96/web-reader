@@ -72,10 +72,10 @@ export const EpubSearchModal: React.FC<EpubSearchModalProps> = ({ theme, onClose
 
 
   return (
-    <div className="fixed inset-0 z-[110] flex items-start justify-center bg-black/40 p-4 pt-[15vh] backdrop-blur-sm" onClick={close}>
+    <div className="app-dialog-backdrop fixed inset-0 z-[110] flex items-start justify-center bg-black/40 p-4 pt-[15vh] backdrop-blur-sm" onClick={close}>
       <div
         data-epub-search-modal="true"
-        className={`app-panel-radius app-search-modal-radius app-search-surface app-radius-exempt flex max-h-[72dvh] w-full max-w-2xl flex-col overflow-hidden border ${theme.border} ${theme.bg} ${theme.text} shadow-2xl`}
+        className={`app-panel-radius app-search-modal-radius app-search-surface app-radius-exempt flex max-h-[72dvh] w-full app-dialog-search flex-col overflow-hidden border ${theme.border} ${theme.bg} ${theme.text} shadow-2xl`}
         onClick={e => e.stopPropagation()}
       >
         <div
@@ -122,14 +122,14 @@ export const EpubSearchModal: React.FC<EpubSearchModalProps> = ({ theme, onClose
                <div className="py-2">
                  <div className="px-6 py-2 flex items-center justify-between">
                    <div className="text-[10px] font-black uppercase tracking-widest text-accent-500">Search Results</div>
-                   <div className="text-[10px] font-black uppercase tracking-widest opacity-40">
+                   <div className="text-xs font-black uppercase tracking-widest app-menu-secondary">
                      {results.reduce((acc, r) => acc + r.subitems.length, 0)} found
                    </div>
                  </div>
                  {results.map((section, si) => (
                    <div key={si}>
                      {section.label && (
-                       <div className="px-6 py-2 bg-black/5 dark:bg-white/5 text-[10px] font-bold opacity-40 uppercase tracking-tighter sticky top-0 z-10 backdrop-blur-md border-y border-black/5 dark:border-white/5">
+                       <div className="px-6 py-2 bg-black/5 dark:bg-white/5 text-xs font-bold app-menu-secondary uppercase tracking-tighter sticky top-0 z-10 backdrop-blur-md border-y border-black/5 dark:border-white/5">
                          {section.label}
                        </div>
                      )}
@@ -151,9 +151,9 @@ export const EpubSearchModal: React.FC<EpubSearchModalProps> = ({ theme, onClose
                               res.excerpt
                             ) : (
                               <>
-                                <span className="opacity-60">{res.excerpt.pre}</span>
+                                <span className="app-menu-secondary">{res.excerpt.pre}</span>
                                 <span className="font-bold text-accent-600 dark:text-accent-400 bg-accent-500/10 px-0.5 rounded mx-0.5">{res.excerpt.match}</span>
-                                <span className="opacity-60">{res.excerpt.post}</span>
+                                <span className="app-menu-secondary">{res.excerpt.post}</span>
                               </>
                             )}
                          </p>
@@ -163,12 +163,12 @@ export const EpubSearchModal: React.FC<EpubSearchModalProps> = ({ theme, onClose
                  ))}
                </div>
              ) : !isSearching && (
-                <div className="py-16 text-center opacity-50 font-bold text-sm">
+                <div className="py-16 text-center app-menu-secondary font-bold text-sm">
                   검색 결과가 없습니다.
                 </div>
              )}
              {isSearching && results.length === 0 && (
-                <div className="py-16 text-center opacity-50 font-bold text-sm flex flex-col items-center gap-4">
+                <div className="py-16 text-center app-menu-secondary font-bold text-sm flex flex-col items-center gap-4">
                   <Loader2 className="animate-spin text-accent-500" size={32} />
                   검색 중... ({(progress * 100).toFixed(0)}%)
                 </div>

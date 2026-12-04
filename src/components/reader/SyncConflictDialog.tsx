@@ -72,7 +72,7 @@ export const SyncConflictDialog: React.FC<SyncConflictDialogProps> = ({
   }, [onDismiss, resolving]);
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+    <div className="app-dialog-backdrop fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
       <div
         ref={dialogRef}
         role="dialog"
@@ -80,7 +80,7 @@ export const SyncConflictDialog: React.FC<SyncConflictDialogProps> = ({
         aria-labelledby="remote-progress-dialog-title"
         aria-describedby="remote-progress-dialog-description"
         tabIndex={-1}
-        className={`app-panel-radius ${theme.bg} p-6 shadow-2xl border border-white/10 w-full max-w-sm`}
+        className={`app-panel-radius app-menu-material ${theme.bg} p-6 shadow-2xl border border-white/10 w-full app-dialog-compact`}
       >
         <div className="flex items-center gap-3 text-accent-500 mb-2">
           <RefreshCw size={22} />
@@ -106,7 +106,7 @@ export const SyncConflictDialog: React.FC<SyncConflictDialogProps> = ({
             type="button"
             disabled={resolving}
             onClick={onAccept}
-            className="flex-1 py-3 px-4 rounded-xl text-sm font-bold bg-accent-500 text-white hover:bg-accent-600 transition-colors shadow-lg shadow-accent-500/30 disabled:opacity-40"
+            className="flex-1 py-3 px-4 rounded-xl text-sm font-bold bg-accent-500 text-white hover:bg-accent-600 transition-colors disabled:opacity-40"
           >
             {syncConflict.operation === 'reset' ? '읽기 기록 초기화' : '이동하기'}
           </button>

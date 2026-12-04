@@ -107,7 +107,7 @@ export const ImportBookModal: React.FC<ImportBookModalProps> = ({
       <div
         data-menu-sheet="true"
         onClick={(event) => event.stopPropagation()}
-        className={`app-panel-radius app-menu-sheet max-h-full w-full max-w-sm overflow-y-auto ${theme.bg} ${theme.text} p-6 shadow-2xl border ${theme.border} animate-in zoom-in-95 duration-200 space-y-5`}
+        className={`app-panel-radius app-menu-sheet max-h-full w-full app-dialog-compact overflow-y-auto ${theme.bg} ${theme.text} p-6 shadow-2xl border ${theme.border} animate-in zoom-in-95 duration-200 space-y-5`}
       >
         <div className="-mx-6 -mt-6">
           <MenuSheetHeader kind="import-book" title="도서 추가" onClose={onClose} borderClass={theme.border} secondaryClass={theme.secondary} />
@@ -128,7 +128,7 @@ export const ImportBookModal: React.FC<ImportBookModalProps> = ({
             onClick={() => setShowSizeLimits((visible) => !visible)}
             className={`rounded-2xl p-3 transition-all active:scale-95 ${
               showSizeLimits
-                ? 'bg-accent-500 text-white shadow-lg shadow-accent-500/20'
+                ? 'bg-accent-500 text-white'
                 : 'bg-accent-500/10 text-accent-400 hover:bg-accent-500/20'
             }`}
             title="파일 형식별 용량 제한"
@@ -163,9 +163,9 @@ export const ImportBookModal: React.FC<ImportBookModalProps> = ({
           {showSizeLimits && (
             <div
               id="book-file-size-limits"
-              className={`w-full rounded-2xl border ${theme.border} bg-white/5 px-4 py-3 text-left animate-in fade-in zoom-in-95 duration-150`}
+              className={`w-full border-y ${theme.border} py-3 text-left animate-in fade-in zoom-in-95 duration-150`}
             >
-              <p className="mb-2 text-[11px] font-black uppercase tracking-[0.12em] opacity-60">
+              <p className="mb-2 text-[11px] font-black uppercase tracking-[0.12em] app-menu-secondary">
                 파일별 최대 용량
               </p>
               <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs font-bold">
@@ -180,7 +180,7 @@ export const ImportBookModal: React.FC<ImportBookModalProps> = ({
                 <span>CBZ · 7Z</span>
                 <span className="text-right">{BOOK_FILE_LIMITS_MB.cbz}MB</span>
               </div>
-              <p className="mt-2 text-[10px] font-bold leading-relaxed opacity-55">
+              <p className="mt-2 text-xs font-bold leading-relaxed app-menu-secondary">
                 일반 도서는 한 번에 최대 {maxFiles}개·총 500MB, 압축 도서는 한 번에 1개만 추가할 수 있습니다.
               </p>
             </div>
@@ -211,14 +211,14 @@ export const ImportBookModal: React.FC<ImportBookModalProps> = ({
           </div>
           <div className="space-y-1">
             <p className="text-sm font-black">파일 선택 또는 여기로 드래그</p>
-            <p className="text-[11px] font-bold opacity-60">
+            <p className="text-[11px] font-bold app-menu-secondary">
               .txt, .epub, .pdf, .zip, .cbz, .7z / 일반 최대 {maxFiles}개 · 압축 1개
             </p>
           </div>
         </button>
 
         <div className={`border-t ${theme.border} pt-4`}>
-          <div className="mb-3 flex items-center justify-between text-[11px] font-black uppercase tracking-[0.12em] opacity-60">
+          <div className="mb-3 flex items-center justify-between text-[11px] font-black uppercase tracking-[0.12em] app-menu-secondary">
             <span>선택한 도서</span>
             <span>{selectedFiles.length}/{maxFiles}</span>
           </div>
@@ -227,12 +227,12 @@ export const ImportBookModal: React.FC<ImportBookModalProps> = ({
               {selectedFiles.map((file, index) => (
                 <div
                   key={`${file.name}-${file.size}-${file.lastModified}-${index}`}
-                  className="flex h-14 items-center gap-3 rounded-2xl bg-white/5 px-3"
+                  className="flex h-14 items-center gap-3 border-b border-current/10"
                 >
                   <FileText size={16} className="shrink-0 text-accent-400" />
                   <div className="min-w-0 flex-1 text-left">
                     <p className="truncate text-xs font-black">{file.name}</p>
-                    <p className="text-[10px] font-bold opacity-50">{formatFileSize(file.size)}</p>
+                    <p className="text-xs font-bold app-menu-secondary">{formatFileSize(file.size)}</p>
                   </div>
                   <button
                     type="button"
@@ -246,7 +246,7 @@ export const ImportBookModal: React.FC<ImportBookModalProps> = ({
               ))}
             </div>
           ) : (
-            <div className="rounded-2xl bg-white/5 px-4 py-5 text-center text-xs font-bold opacity-55">
+            <div className="px-4 py-5 text-center text-xs font-bold app-menu-secondary">
               아직 선택한 도서가 없습니다.
             </div>
           )}
@@ -261,7 +261,7 @@ export const ImportBookModal: React.FC<ImportBookModalProps> = ({
           </button>
           <button
             onClick={handleConfirm}
-            className="flex flex-1 items-center justify-center gap-2 py-3 font-bold rounded-2xl text-sm transition-all active:scale-95 text-white shadow-lg bg-accent-600 hover:bg-accent-500 shadow-accent-500/20 disabled:cursor-not-allowed disabled:opacity-45"
+            className="flex flex-1 items-center justify-center gap-2 py-3 font-bold rounded-2xl text-sm transition-all active:scale-95 text-white bg-accent-600 hover:bg-accent-500 disabled:cursor-not-allowed disabled:opacity-45"
             disabled={selectedFiles.length === 0}
           >
             <span>추가</span>

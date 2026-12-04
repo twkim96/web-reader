@@ -11,7 +11,7 @@ interface ReaderModalFrameProps {
   theme: ReaderModalTheme;
   onClose: () => void;
   children: React.ReactNode;
-  maxWidth?: string;
+  size?: 'compact' | 'content';
   className?: string;
   zIndex?: string;
   noBlur?: boolean;
@@ -25,7 +25,7 @@ export const ReaderModalFrame: React.FC<ReaderModalFrameProps> = ({
   theme,
   onClose,
   children,
-  maxWidth = 'max-w-sm',
+  size = 'compact',
   className = '',
   zIndex = 'z-[110]',
   noBlur = false,
@@ -106,7 +106,7 @@ export const ReaderModalFrame: React.FC<ReaderModalFrameProps> = ({
       data-reader-modal-backdrop="true"
       data-menu-sheet-backdrop={menuSheet ? 'true' : undefined}
       data-reader-modal-placement={resolvedPlacement}
-      className={`fixed inset-0 ${zIndex} flex ${placementClass} ${menuSheet ? 'app-menu-sheet-backdrop' : ''} ${noBlur ? 'bg-black/20' : 'bg-black/60 backdrop-blur-sm'} animate-in fade-in duration-200`}
+      className={`fixed inset-0 ${zIndex} flex ${placementClass} ${menuSheet ? 'app-menu-sheet-backdrop' : 'app-dialog-backdrop'} ${noBlur ? 'bg-black/20' : 'bg-black/60 backdrop-blur-sm'} animate-in fade-in duration-200`}
       onClick={handleBackdropClick}
     >
       <div
@@ -118,7 +118,7 @@ export const ReaderModalFrame: React.FC<ReaderModalFrameProps> = ({
         data-menu-sheet={menuSheet ? 'true' : undefined}
         tabIndex={-1}
         onClick={(event) => event.stopPropagation()}
-        className={`app-panel-radius w-full ${maxWidth} ${menuSheet ? 'app-menu-sheet' : ''} ${theme.bg} ${theme.text || ''} shadow-2xl border ${theme.border} overflow-hidden animate-in zoom-in-95 duration-200 ${className}`}
+        className={`app-panel-radius w-full ${size === 'compact' ? 'app-dialog-compact' : 'app-dialog-content'} ${menuSheet ? 'app-menu-sheet' : 'app-menu-material'} ${theme.bg} ${theme.text || ''} shadow-2xl border ${theme.border} overflow-hidden animate-in zoom-in-95 duration-200 ${className}`}
       >
         {children}
       </div>

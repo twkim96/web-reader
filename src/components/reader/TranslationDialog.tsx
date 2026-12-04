@@ -103,7 +103,7 @@ export const TranslationDialog = ({
       theme={theme}
       onClose={onClose}
       placement="center"
-      maxWidth="max-w-xl"
+      size="content"
       zIndex="z-[145]"
       className="max-h-[min(90dvh,46rem)] font-sans"
     >
@@ -122,24 +122,24 @@ export const TranslationDialog = ({
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
           <section>
-            <h3 className="mb-1 text-[10px] font-black uppercase tracking-wider opacity-45">원문</h3>
-            <blockquote className={`max-h-36 overflow-y-auto rounded-2xl border ${theme.border} bg-black/5 px-4 py-3 font-serif text-sm leading-relaxed dark:bg-white/5`}>
+            <h3 className="mb-1 text-xs font-black uppercase tracking-wider app-menu-secondary">원문</h3>
+            <blockquote className="max-h-36 overflow-y-auto py-2 font-serif text-sm leading-relaxed">
               {state.selection.text}
             </blockquote>
           </section>
 
           <section>
-            <h3 className="mb-1 text-[10px] font-black uppercase tracking-wider opacity-45">번역</h3>
-            <div className={`min-h-32 rounded-2xl border ${theme.border} bg-black/5 px-4 py-3 text-sm leading-relaxed dark:bg-white/5`}>
+            <h3 className="mb-1 text-xs font-black uppercase tracking-wider app-menu-secondary">번역</h3>
+            <div className="min-h-32 py-2 text-sm leading-relaxed">
               {state.status === 'downloading' ? (
-                <div role="status" className="space-y-2 py-3 text-center font-bold opacity-65">
+                <div role="status" className="space-y-2 py-3 text-center font-bold app-menu-secondary">
                   <p>번역 언어 모델을 준비하는 중... {progress > 0 ? `${progress}%` : ''}</p>
                   <div className="mx-auto h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-current/10">
                     <div className="h-full bg-accent-500 transition-[width]" style={{ width: `${progress}%` }} />
                   </div>
                 </div>
               ) : state.status === 'loading' ? (
-                <p role="status" className="py-3 text-center font-bold opacity-55">번역하는 중...</p>
+                <p role="status" className="py-3 text-center font-bold app-menu-secondary">번역하는 중...</p>
               ) : state.status === 'error' ? (
                 <p role="alert" className="py-2 font-bold text-amber-500">{state.error}</p>
               ) : (

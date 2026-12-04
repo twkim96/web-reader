@@ -94,7 +94,7 @@ export const ReaderTtsControls = ({
           <Volume2 size={21} />
         </div>
         <div className="min-w-0 flex-1">
-          <div className="flex items-center justify-between gap-2 text-[10px] font-black uppercase tracking-wider opacity-55">
+          <div className="flex items-center justify-between gap-2 text-xs font-black uppercase tracking-wider app-menu-secondary">
             <span>{statusLabel}</span>
             <span>{state.index + 1}/{state.total}</span>
           </div>
@@ -170,7 +170,7 @@ export const ReaderTtsControls = ({
       )}
 
       <details className="mt-2">
-        <summary className="min-h-11 cursor-pointer select-none px-2 py-3 text-xs font-bold opacity-60">
+        <summary className="min-h-11 cursor-pointer select-none px-2 py-3 text-xs font-bold app-menu-secondary">
           음성·언어·속도
         </summary>
         <div className="grid gap-3 px-1 pb-1 sm:grid-cols-2">
@@ -259,7 +259,7 @@ export const ReaderTtsControls = ({
             </div>
           </div>
           {voices.length === 0 && (
-            <p role="status" className="text-[11px] font-bold opacity-55 sm:col-span-2">
+            <p role="status" className="text-[11px] font-bold app-menu-secondary sm:col-span-2">
               기기 음성 목록을 불러오는 중입니다. 준비되면 자동으로 갱신됩니다.
             </p>
           )}

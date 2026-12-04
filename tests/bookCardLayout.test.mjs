@@ -127,12 +127,11 @@ test('uses one 14px outer radius for grid cards and every modal surface', async 
 });
 
 test('uses one 7px radius for shelf metadata tags and chips', async () => {
-  const [globals, bookCardSource, searchSource, filterSource, bookInfoSource] = await Promise.all([
+  const [globals, bookCardSource, searchSource, filterSource] = await Promise.all([
     readFile(new URL('../src/app/globals.css', import.meta.url), 'utf8'),
     readFile(new URL('../src/components/shelf/BookCard.tsx', import.meta.url), 'utf8'),
     readFile(new URL('../src/components/ShelfSearchModal.tsx', import.meta.url), 'utf8'),
     readFile(new URL('../src/components/shelf/ShelfFilterModal.tsx', import.meta.url), 'utf8'),
-    readFile(new URL('../src/components/shelf/BookInfoModal.tsx', import.meta.url), 'utf8'),
   ]);
 
   assert.match(globals, /\.app-tag-radius\s*\{\s*border-radius:\s*var\(--app-radius-md\);/);
@@ -143,8 +142,6 @@ test('uses one 7px radius for shelf metadata tags and chips', async () => {
   assert.match(globals, /\.app-filter-tag-material\s*\{[\s\S]*?var\(--viewer-theme-text\) 7%, transparent/);
   assert.match(searchSource, /data-shelf-tag-search-result=\{tag\.id\}[\s\S]*?className=\{`app-tag-radius app-tag-material app-filter-tag-material/);
   assert.match(filterSource, /const chip = \(active: boolean\) => `app-tag-radius app-tag-material app-filter-tag-material/);
-  assert.match(bookInfoSource, /data-book-info-tag-row="true"[\s\S]*?app-tag-radius app-tag-material/);
-  assert.match(bookInfoSource, /data-book-catalog-tag="true"[\s\S]*?className=\{`app-tag-radius app-tag-material/);
 });
 
 test('uses a Spotlight-like 20px radius for both search modals', async () => {

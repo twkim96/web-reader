@@ -295,7 +295,7 @@ export const LibraryReadingStatisticsModal: React.FC<Props> = ({
         onClick={(event) => event.stopPropagation()}
         className={embedded
           ? 'flex min-w-0 flex-col'
-          : `app-panel-radius app-menu-sheet flex max-h-[78dvh] w-[min(90vw,36rem)] min-w-0 flex-col overflow-hidden border ${theme.border} ${theme.bg} ${theme.text} shadow-2xl sm:max-h-[82dvh]`}
+          : `app-panel-radius app-menu-sheet flex max-h-[78dvh] w-[90vw] app-dialog-content min-w-0 flex-col overflow-hidden border ${theme.border} ${theme.bg} ${theme.text} shadow-2xl sm:max-h-[82dvh]`}
       >
         <Header
           title="독서 통계"
@@ -357,13 +357,13 @@ export const LibraryReadingStatisticsModal: React.FC<Props> = ({
             </div>
           )}
           {loading ? (
-            <p role="status" className="py-16 text-center text-sm opacity-50">통계를 불러오는 중...</p>
+            <p role="status" className="py-16 text-center text-sm app-menu-secondary">통계를 불러오는 중...</p>
           ) : (
             <>
               <div className={embedded ? 'grid grid-cols-3 gap-3 sm:gap-6' : 'grid grid-cols-3 gap-1.5'}>
                 {(['today', 'week', 'month'] as const).map((value) => (
                   <div key={value} data-reading-statistics-headline={value} className={`min-w-0 ${embedded ? '' : `${sectionClass} rounded-xl px-2 py-1.5 sm:rounded-2xl sm:px-2.5 sm:py-2`}`}>
-                    <div className={embedded ? 'text-xs opacity-60' : 'text-[10px] font-bold opacity-50'}>{rangeLabels.find((item) => item.value === value)?.label}</div>
+                    <div className={embedded ? 'text-xs app-menu-secondary' : 'text-xs font-bold app-menu-secondary'}>{rangeLabels.find((item) => item.value === value)?.label}</div>
                     <div className={embedded ? 'mt-1.5 text-base font-semibold tabular-nums sm:text-xl' : 'mt-0.5 truncate text-xs font-black sm:text-base'}>{formatReadingDuration(headlineTotals[value])}</div>
                   </div>
                 ))}
@@ -386,11 +386,11 @@ export const LibraryReadingStatisticsModal: React.FC<Props> = ({
 
               <div className={embedded ? 'mt-5 grid grid-cols-2 gap-3 sm:gap-6' : 'mt-2.5 grid grid-cols-2 gap-1.5'}>
                 <div className={embedded ? '' : `${sectionClass} rounded-xl px-2.5 py-2 sm:rounded-2xl`}>
-                  <div className="flex items-center gap-1.5 text-[11px] font-bold opacity-60"><Monitor size={14} /> 화면 독서</div>
+                  <div className="flex items-center gap-1.5 text-[11px] font-bold app-menu-secondary"><Monitor size={14} /> 화면 독서</div>
                   <div data-reading-statistics-mode-total="screen" className="mt-0.5 text-sm font-black">{formatReadingDuration(summary.screenMs)}</div>
                 </div>
                 <div className={embedded ? '' : `${sectionClass} rounded-xl px-2.5 py-2 sm:rounded-2xl`}>
-                  <div className="flex items-center gap-1.5 text-[11px] font-bold opacity-60"><Headphones size={14} /> TTS 듣기</div>
+                  <div className="flex items-center gap-1.5 text-[11px] font-bold app-menu-secondary"><Headphones size={14} /> TTS 듣기</div>
                   <div data-reading-statistics-mode-total="tts" className="mt-0.5 text-sm font-black">{formatReadingDuration(summary.ttsMs)}</div>
                 </div>
               </div>
@@ -398,11 +398,11 @@ export const LibraryReadingStatisticsModal: React.FC<Props> = ({
               <h3 className={embedded ? 'mt-8 text-base font-semibold' : 'mt-3 text-xs font-black sm:text-sm'}>도서별 기록</h3>
               <div className={`mt-2 grid min-w-0 ${embedded ? 'mypage-divided-list' : 'gap-1.5'}`}>
                 {booksPending || booksUnavailable ? (
-                  <p role="status" className="py-4 text-sm opacity-60">
+                  <p role="status" className="py-4 text-sm app-menu-secondary">
                     {booksPending ? '도서별 기록을 불러오는 중…' : '도서별 집계를 불러오지 못했습니다.'}
                   </p>
                 ) : books.length === 0 ? (
-                  <div className={`text-sm opacity-60 ${embedded ? 'py-4' : `${sectionClass} rounded-2xl py-12 text-center`}`}>아직 기록된 독서 시간이 없습니다.</div>
+                  <div className={`text-sm app-menu-secondary ${embedded ? 'py-4' : `${sectionClass} rounded-2xl py-12 text-center`}`}>아직 기록된 독서 시간이 없습니다.</div>
                 ) : books.map((book) => (
                   <article
                     key={book.bookId}
@@ -414,7 +414,7 @@ export const LibraryReadingStatisticsModal: React.FC<Props> = ({
                       <h4 className="truncate text-xs font-bold sm:text-sm">{displayBookTitle(book.bookTitle)}</h4>
                       <strong data-reading-statistics-book-duration="true" className="shrink-0 text-xs text-accent-500 sm:text-sm">{formatReadingDuration(book.screenMs + book.ttsMs)}</strong>
                     </div>
-                    <div className="mt-1 flex min-w-0 gap-2 text-[10px] opacity-55">
+                    <div className="mt-1 flex min-w-0 gap-2 text-xs app-menu-secondary">
                       <span>화면 {formatReadingDuration(book.screenMs)}</span>
                       <span>TTS {formatReadingDuration(book.ttsMs)}</span>
                     </div>

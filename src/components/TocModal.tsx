@@ -27,13 +27,13 @@ export const TocModal: React.FC<TocModalProps> = ({ toc, theme, onClose, onJump,
   const allChapters = flattenToc(toc);
 
   return (
-    <ReaderModalFrame ariaLabel="목차" menuSheet theme={theme} onClose={onClose} maxWidth="max-w-md" className="flex flex-col max-h-[min(30rem,72vh)] sm:max-h-[32rem]">
+    <ReaderModalFrame ariaLabel="목차" menuSheet theme={theme} onClose={onClose} size="content" className="flex flex-col max-h-[min(30rem,72vh)] sm:max-h-[32rem]">
         <MenuSheetHeader kind="toc" title="목차" onClose={onClose} borderClass={theme.border} secondaryClass={theme.secondary} />
 
         {/* List */}
         <div className="flex-1 overflow-y-auto p-3 space-y-1 custom-scrollbar">
           {allChapters.length === 0 ? (
-            <div className="py-20 text-center opacity-30 text-xs font-bold uppercase tracking-widest">
+            <div className="py-20 text-center app-menu-secondary text-xs font-bold uppercase tracking-widest">
               No Chapters Found
             </div>
           ) : (

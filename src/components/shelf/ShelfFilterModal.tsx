@@ -156,13 +156,13 @@ export const ShelfFilterModal: React.FC<Props> = ({
         data-shelf-filter-modal="true"
         data-menu-sheet="true"
         onClick={(event) => event.stopPropagation()}
-        className={`app-panel-radius app-menu-sheet flex max-h-[82dvh] w-full max-w-xl flex-col overflow-hidden border ${theme.border} ${theme.bg} ${theme.text} shadow-2xl outline-none`}
+        className={`app-panel-radius app-menu-sheet flex max-h-[82dvh] w-full app-dialog-content flex-col overflow-hidden border ${theme.border} ${theme.bg} ${theme.text} shadow-2xl outline-none`}
       >
         <MenuSheetHeader kind="shelf-filter" title="책장 정렬·필터" titleId="shelf-filter-title" onClose={onClose} borderClass={theme.border} secondaryClass={theme.secondary} />
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-3 py-3 sm:space-y-5 sm:px-4 sm:py-4">
           <section aria-labelledby="shelf-filter-sort-title">
-            <h3 id="shelf-filter-sort-title" className="text-xs font-black opacity-55">정렬</h3>
+            <h3 id="shelf-filter-sort-title" className="text-xs font-black app-menu-secondary">정렬</h3>
             <div className="mt-2 grid grid-cols-3 gap-1.5">
               {sortOptions.map(({ id, label, icon: Icon }) => (
                 <button
@@ -182,7 +182,7 @@ export const ShelfFilterModal: React.FC<Props> = ({
           </section>
 
           <section aria-labelledby="shelf-filter-format-title">
-            <h3 id="shelf-filter-format-title" className="text-xs font-black opacity-55">도서 형식</h3>
+            <h3 id="shelf-filter-format-title" className="text-xs font-black app-menu-secondary">도서 형식</h3>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {formatOptions.map(({ id, label }) => (
                 <button
@@ -203,7 +203,7 @@ export const ShelfFilterModal: React.FC<Props> = ({
           </section>
 
           <section aria-labelledby="shelf-filter-source-title">
-            <h3 id="shelf-filter-source-title" className="text-xs font-black opacity-55">도서 출처</h3>
+            <h3 id="shelf-filter-source-title" className="text-xs font-black app-menu-secondary">도서 출처</h3>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {sourceOptions.map(({ id, label }) => (
                 <button
@@ -224,7 +224,7 @@ export const ShelfFilterModal: React.FC<Props> = ({
           </section>
 
           <section aria-labelledby="shelf-filter-genre-title">
-            <h3 id="shelf-filter-genre-title" className="text-xs font-black opacity-55">장르</h3>
+            <h3 id="shelf-filter-genre-title" className="text-xs font-black app-menu-secondary">장르</h3>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {genres.map(([id, label]) => (
                 <button
@@ -245,8 +245,8 @@ export const ShelfFilterModal: React.FC<Props> = ({
 
           <section aria-labelledby="shelf-filter-tag-title">
             <div className="flex items-center justify-between gap-3">
-              <h3 id="shelf-filter-tag-title" className="text-xs font-black opacity-55">인기 태그</h3>
-              <span className="text-[10px] opacity-40">현재 책장 작품이 많은 순</span>
+              <h3 id="shelf-filter-tag-title" className="text-xs font-black app-menu-secondary">인기 태그</h3>
+              <span className="text-xs app-menu-secondary">현재 책장 작품이 많은 순</span>
             </div>
             {selectedTags.length > 0 && (
               <div data-shelf-selected-tags="true" className="mt-2 rounded-xl bg-accent-500/8 p-2">
@@ -265,7 +265,7 @@ export const ShelfFilterModal: React.FC<Props> = ({
                     >
                       #{tag.label}
                       {tag.shelfTitleCount > 0 && (
-                        <> <span className="opacity-55">{tag.shelfTitleCount.toLocaleString('ko-KR')}</span></>
+                        <> <span className="app-menu-secondary">{tag.shelfTitleCount.toLocaleString('ko-KR')}</span></>
                       )}
                     </button>
                   ))}
@@ -287,7 +287,7 @@ export const ShelfFilterModal: React.FC<Props> = ({
                 >
                   #{tag.label}
                   {tag.shelfTitleCount > 0 && (
-                    <> <span className="opacity-55">{tag.shelfTitleCount.toLocaleString('ko-KR')}</span></>
+                    <> <span className="app-menu-secondary">{tag.shelfTitleCount.toLocaleString('ko-KR')}</span></>
                   )}
                 </button>
               ))}
@@ -310,12 +310,12 @@ export const ShelfFilterModal: React.FC<Props> = ({
           {catalogState !== 'ready' && (
             <div className={`app-menu-sheet-section rounded-xl border ${theme.border} p-3 text-xs`} role="status">
               {catalogState === 'loading' ? (
-                <span className="flex items-center gap-2 opacity-60">
+                <span className="flex items-center gap-2 app-menu-secondary">
                   <LoaderCircle size={15} className="animate-spin" /> 카탈로그를 불러오는 중…
                 </span>
               ) : (
                 <div className="flex items-center justify-between gap-3">
-                  <span className="opacity-60">메타데이터 필터를 불러오지 못했습니다.</span>
+                  <span className="app-menu-secondary">메타데이터 필터를 불러오지 못했습니다.</span>
                   <button type="button" onClick={onRetryCatalog} className="font-bold text-accent-500">재시도</button>
                 </div>
               )}
