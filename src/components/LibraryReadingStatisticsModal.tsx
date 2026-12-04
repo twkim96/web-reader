@@ -295,7 +295,7 @@ export const LibraryReadingStatisticsModal: React.FC<Props> = ({
         onClick={(event) => event.stopPropagation()}
         className={embedded
           ? 'flex min-w-0 flex-col'
-          : `app-panel-radius app-menu-sheet flex max-h-[78dvh] w-[90vw] app-dialog-content min-w-0 flex-col overflow-hidden border ${theme.border} ${theme.bg} ${theme.text} shadow-2xl sm:max-h-[82dvh]`}
+          : `app-panel-radius app-menu-sheet flex h-[36rem] max-h-[78dvh] w-[90vw] app-dialog-content min-w-0 flex-col overflow-hidden border ${theme.border} ${theme.bg} ${theme.text} shadow-2xl sm:max-h-[82dvh]`}
       >
         <Header
           title="독서 통계"
