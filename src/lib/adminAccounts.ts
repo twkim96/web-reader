@@ -2,8 +2,8 @@ export type AdminAccount = {
   uid: string;
   label: string;
   email: string | null;
-  lastSignIn: number;
-  lastRefresh: number | null;
+  lastSignIn: number | null;
+  lastRefresh: number;
 };
 
 export type AdminAccountsOverview = {

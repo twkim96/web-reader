@@ -25,20 +25,19 @@ async function readOverview(now: number): Promise<AdminAccountsOverview> {
     const page = await getAdminAuth().listUsers(1000, pageToken);
     for (const user of page.users) {
       if (user.disabled || user.providerData.length === 0) continue;
-      const lastSignIn = Date.parse(user.metadata.lastSignInTime);
-      if (!Number.isFinite(lastSignIn) || lastSignIn > now) continue;
-      if (lastSignIn >= today) activity.today++;
-      if (lastSignIn >= weekStart) activity.week++;
-      if (lastSignIn < monthStart) continue;
+      const lastRefresh = Date.parse(user.metadata.lastRefreshTime ?? '');
+      if (!Number.isFinite(lastRefresh) || lastRefresh > now || lastRefresh < monthStart) continue;
+      if (lastRefresh >= today) activity.today++;
+      if (lastRefresh >= weekStart) activity.week++;
       activity.month++;
-      const refresh = Date.parse(user.metadata.lastRefreshTime ?? '');
-      const lastRefresh = Number.isFinite(refresh) && refresh <= now ? refresh : null;
+      const signIn = Date.parse(user.metadata.lastSignInTime);
       accounts.push({ uid: user.uid, label: user.displayName || user.email || user.uid,
-        email: user.displayName ? user.email ?? null : null, lastSignIn, lastRefresh });
+        email: user.displayName ? user.email ?? null : null,
+        lastSignIn: Number.isFinite(signIn) && signIn <= now ? signIn : null, lastRefresh });
     }
     pageToken = page.pageToken;
   } while (pageToken);
-  accounts.sort((a, b) => b.lastSignIn - a.lastSignIn || a.uid.localeCompare(b.uid));
+  accounts.sort((a, b) => b.lastRefresh - a.lastRefresh || a.uid.localeCompare(b.uid));
   return { activity, accounts };
 }
 

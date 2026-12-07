@@ -110,17 +110,21 @@ test('admin accounts authorizes only the pilot and reads published weeks and rec
   t.mock.method(Date, 'now', () => now);
   const day = 86_400_000;
   const today = Math.floor((now + 9 * 3_600_000) / day) * day - 9 * 3_600_000;
+  const weekStart = today - 6 * day;
   const monthStart = today - 29 * day;
   const account = (uid, lastSignIn, lastRefresh) => ({
     uid, providerData: [{ providerId: 'google.com' }], metadata: {
-      lastSignInTime: new Date(lastSignIn).toISOString(), lastRefreshTime: lastRefresh && new Date(lastRefresh).toISOString(),
+      lastSignInTime: lastSignIn == null ? '' : new Date(lastSignIn).toISOString(),
+      lastRefreshTime: typeof lastRefresh === 'number' ? new Date(lastRefresh).toISOString() : lastRefresh,
     },
   });
   const pages = t.mock.method(getAdminAuth(), 'listUsers', async (_limit, cursor) => cursor === 'next'
-    ? { users: [account('recent-reader', today - 8 * day), { ...account('disabled', now), disabled: true },
-      account('month-boundary', monthStart), account('before-month', monthStart - 1)] }
-    : { users: [account(pilot.localId, now), account(reader.localId, today - 35 * day, now),
-      account('week-reader', today - day)], pageToken: 'next' });
+    ? { users: [account('before-week', today - 8 * day, weekStart - 1), account('month-boundary', null, monthStart),
+      account('before-month', monthStart - 1, monthStart - 1), account('future-refresh', now, now + day),
+      { ...account('disabled', now, now), disabled: true }, { ...account('guest', now, now), providerData: [] }] }
+    : { users: [account(pilot.localId, now - day, today - 1), account(reader.localId, today - 35 * day, today),
+      account('week-boundary', weekStart, weekStart), account('no-refresh', now, null),
+      account('invalid-refresh', now, 'invalid')], pageToken: 'next' });
   const db = getAdminFirestore();
   const reads = t.mock.method(db, 'getAll');
   const collections = t.mock.method(db, 'collection');
@@ -135,8 +139,11 @@ test('admin accounts authorizes only the pilot and reads published weeks and rec
   assert.equal(overviewResponse.status, 200);
   assert.equal(overviewResponse.headers.get('cache-control'), 'private, no-store');
   const overview = await overviewResponse.json();
-  assert.deepEqual(overview.activity, { today: 1, week: 2, month: 4 });
-  assert.deepEqual(overview.accounts.map(({ uid }) => uid), [pilot.localId, 'week-reader', 'recent-reader', 'month-boundary']);
+  assert.deepEqual(overview.activity, { today: 1, week: 3, month: 5 });
+  assert.deepEqual(overview.accounts.map(({ uid, lastSignIn, lastRefresh }) => [uid, lastSignIn, lastRefresh]), [
+    [reader.localId, today - 35 * day, today], [pilot.localId, now - day, today - 1], ['week-boundary', weekStart, weekStart],
+    ['before-week', today - 8 * day, weekStart - 1], ['month-boundary', null, monthStart],
+  ]);
   assert.equal(pages.mock.callCount(), 2);
   assert.equal(reads.mock.callCount(), 0);
   assert.equal(collections.mock.callCount(), 0);

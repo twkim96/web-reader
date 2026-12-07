@@ -105,8 +105,8 @@ function AccountRow({ account, admin, expanded, onToggle }: {
           {account.email && <span className="block break-all text-xs opacity-60">{account.email}</span>}
         </span>
         <span className="text-xs leading-5 opacity-70 sm:text-right">
+          <span className="block">마지막 토큰 갱신 {formatTime(account.lastRefresh)}</span>
           <span className="block">마지막 로그인 {formatTime(account.lastSignIn)}</span>
-          <span className="block">토큰 갱신 {formatTime(account.lastRefresh)}</span>
         </span>
       </span>
       <ChevronDown size={17} aria-hidden="true" className={`mt-0.5 shrink-0 opacity-65 ${expanded ? 'rotate-180' : ''}`} />
@@ -136,7 +136,7 @@ function Accounts({ admin }: { admin: User }) {
   const { activity, accounts } = overview;
   return <>
     <section aria-labelledby="account-activity-heading">
-      <h2 id="account-activity-heading" className="text-lg font-semibold">로그인 계정 수</h2>
+      <h2 id="account-activity-heading" className="text-lg font-semibold">토큰 갱신 계정 수</h2>
       <dl className="mt-4 grid grid-cols-3 gap-3">
         {([['오늘', activity.today], ['최근 7일', activity.week], ['최근 30일', activity.month]] as const).map(([label, count]) => (
           <div key={label}>
@@ -147,8 +147,8 @@ function Accounts({ admin }: { admin: User }) {
       </dl>
     </section>
     <section aria-labelledby="active-account-heading" className="mt-10">
-      <h2 id="active-account-heading" className="text-lg font-semibold">최근 30일 로그인 계정 <span className="ml-1 text-sm font-normal opacity-65">{accounts.length}명</span></h2>
-      {accounts.length === 0 ? <p className="mt-4 text-sm opacity-65">최근 로그인한 계정이 없습니다.</p> : (
+      <h2 id="active-account-heading" className="text-lg font-semibold">최근 30일 토큰 갱신 계정 <span className="ml-1 text-sm font-normal opacity-65">{accounts.length}명</span></h2>
+      {accounts.length === 0 ? <p className="mt-4 text-sm opacity-65">최근 30일 동안 토큰을 갱신한 계정이 없습니다.</p> : (
         <ul className="mt-3 divide-y divide-current/10">
           {accounts.map((account) => <AccountRow key={account.uid} account={account} admin={admin}
             expanded={selected === account.uid} onToggle={() => setSelected((current) => current === account.uid ? null : account.uid)} />)}
