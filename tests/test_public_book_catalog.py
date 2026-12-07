@@ -16,8 +16,8 @@ from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
-from public_book_catalog import build_catalog_documents  # noqa: E402
-from public_book_discovery import build_discovery, build_discovery_details, discovery_bytes  # noqa: E402
+from public_book_catalog import build_catalog_documents, load_tag_graph_payload, load_tag_slots_export  # noqa: E402
+from public_book_discovery import build_discovery, build_discovery_details, discovery_bytes, discovery_tag_graph  # noqa: E402
 
 PUBLISHER_SPEC = importlib.util.spec_from_file_location(
     "publish_book_metadata",
@@ -37,6 +37,35 @@ if PREVIEW_SPEC is None or PREVIEW_SPEC.loader is None:
     raise RuntimeError("preview publisher module could not be loaded")
 PREVIEW = importlib.util.module_from_spec(PREVIEW_SPEC)
 PREVIEW_SPEC.loader.exec_module(PREVIEW)
+
+
+TAG_GRAPH_PAYLOAD = {
+    "version": "v1", "schema_version": 1, "expansion_rules_version": 1, "synonym_weight": 0.95,
+    "concepts": [
+        {"label": "공포", "aliases": ["호러"], "relations": [
+            {"to": "괴담", "kind": "narrower", "weight": 0.8},
+            {"to": "퇴마", "kind": "related", "weight": 0.55},
+        ]},
+        {"label": "괴담", "aliases": ["괴담물"], "relations": []},
+        {"label": "퇴마", "aliases": [], "relations": []},
+    ],
+}
+
+TAG_SLOTS_PAYLOAD = {
+    "version": "slot-v1",
+    "schema_version": 1,
+    "search_rules_version": 2,
+    "slots": [
+        {"name": "무대", "max": 1, "searchable": True},
+        {"name": "분위기", "max": 1, "searchable": True},
+        {"name": "줄기", "max": 1, "searchable": False},
+    ],
+    "values": [
+        {"slot": 0, "label": "오컬트·괴담물", "search_keys": ["오컬트·괴담물"], "under": ["공포"]},
+        {"slot": 1, "label": "공포", "search_keys": ["공포"], "under": []},
+        {"slot": 2, "label": "복수", "search_keys": ["복수"], "under": []},
+    ],
+}
 
 
 class DiscoveryPreviewPublishTests(unittest.TestCase):
@@ -148,6 +177,51 @@ class DiscoveryPreviewPublishTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "프리뷰 브랜치가 변경"):
                 PREVIEW.wait_for_preview("gh", "published")
             self.assertEqual(status.call_count, 2)
+
+
+class FileCheckTagGraphLoaderTests(unittest.TestCase):
+    """The publisher loads file_check's dictionary from beside the state database."""
+
+    def _repository(self, root: Path, tag_graph_source: str | None) -> Path:
+        (root / ".dedup_state").mkdir()
+        database = root / ".dedup_state" / "state.sqlite3"
+        if tag_graph_source is not None:
+            (root / "backend").mkdir()
+            (root / "backend" / "tag_graph.py").write_text(tag_graph_source, encoding="utf-8")
+        return database
+
+    def tearDown(self) -> None:
+        sys.modules.pop("file_check_tag_graph", None)
+
+    def test_loads_the_payload_from_the_sibling_backend(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            database = self._repository(Path(directory), (
+                "class _Graph:\n"
+                "    def to_payload(self):\n"
+                "        return {'version': 'v-test', 'concepts': []}\n"
+                "def load_tag_graph():\n"
+                "    return _Graph()\n"
+            ))
+            self.assertEqual(load_tag_graph_payload(database), {"version": "v-test", "concepts": []})
+
+    def test_a_missing_module_fails_loudly(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            database = self._repository(Path(directory), None)
+            with self.assertRaisesRegex(RuntimeError, "tag relation dictionary is missing"):
+                load_tag_graph_payload(database)
+
+    def test_a_broken_dictionary_fails_and_leaves_no_half_loaded_module(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            database = self._repository(Path(directory), "raise ValueError('dictionary: bad relation')\n")
+            with self.assertRaisesRegex(ValueError, "bad relation"):
+                load_tag_graph_payload(database)
+            self.assertNotIn("file_check_tag_graph", sys.modules)
+
+    def test_a_module_without_the_loader_is_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            database = self._repository(Path(directory), "VERSION = 1\n")
+            with self.assertRaisesRegex(RuntimeError, "loader is unavailable"):
+                load_tag_graph_payload(database)
 
 
 class PublicBookCatalogPublisherTests(unittest.TestCase):
@@ -300,6 +374,24 @@ class PublicBookCatalogPublisherTests(unittest.TestCase):
             else:
                 platform[field] = old
 
+    def test_discovery_carries_the_tag_graph_by_index_and_hashes_it(self) -> None:
+        documents, manifest, _ = self.build("first")
+        plain = build_discovery(self.aliases, documents, manifest)
+        with_graph = build_discovery(self.aliases, documents, manifest, tag_graph=TAG_GRAPH_PAYLOAD)
+        self.assertEqual(with_graph["tagGraph"], {
+            "version": "v1", "synonymWeight": 0.95,
+            "concepts": [["공포", ["호러"], [[1, 2, 0.8], [2, 3, 0.55]]], ["괴담", ["괴담물"], []], ["퇴마", [], []]],
+        })
+        self.assertEqual(with_graph["books"], plain["books"])
+        self.assertNotEqual(with_graph["generation"], plain["generation"])
+        edited = json.loads(json.dumps(TAG_GRAPH_PAYLOAD))
+        edited["version"] = "v2"
+        self.assertNotEqual(with_graph["generation"],
+                            build_discovery(self.aliases, documents, manifest, tag_graph=edited)["generation"])
+        for field, value in (("expansion_rules_version", 2), ("schema_version", 2)):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                discovery_tag_graph({**TAG_GRAPH_PAYLOAD, field: value})
+
     def test_discovery_rejects_invalid_urls_and_incomplete_cli_modes(self) -> None:
         documents, manifest, _ = self.build("first")
         self.aliases[0]["platforms"][0]["url"] = "https://user:secret@example.com/"
@@ -334,6 +426,75 @@ class PublicBookCatalogPublisherTests(unittest.TestCase):
         self.assertEqual(discovery["synopsisShards"][0], previous[0])
         self.assertNotEqual(discovery["synopsisShards"][1], previous[1])
 
+    def test_catalog_and_discovery_embed_tag_slots_and_omit_unjudged(self) -> None:
+        docs, manifest, summary = build_catalog_documents(
+            self.connection,
+            self.aliases,
+            published_at="first",
+            normalizer_version="1.3.3",
+            excluded_alias_collisions=0,
+            resolve_genre=self.resolve_genre,
+            tag_graph=TAG_GRAPH_PAYLOAD,
+            tag_slots=TAG_SLOTS_PAYLOAD,
+            ai_slots_by_title={"가": [0, 1], "나": None},
+        )
+        shard0 = next(doc for doc in docs if doc.get("kind") == "catalog" and doc["shard"] == 0)
+        firestore_shard = PUBLISHER.firestore_value(shard0)["mapValue"]["fields"]
+        self.assertEqual(json.loads(firestore_shard["tagSlots"]["stringValue"])["searchRulesVersion"], 2)
+        self.assertEqual(json.loads(firestore_shard["tagGraph"]["stringValue"])["version"], "v1")
+        self.assertEqual(summary["tagSlotsVersion"], "slot-v1")
+        self.assertEqual(summary["aiJudgedTitles"], 1)
+        all_records = {
+            rid: rec for doc in docs if doc.get("kind") == "catalog" for rid, rec in doc["records"].items()
+        }
+        self.assertEqual(all_records["0"]["a"], [0, 1])
+        self.assertNotIn("a", all_records["1"])
+
+        with_slots = build_discovery(
+            self.aliases, docs, manifest,
+            tag_graph=TAG_GRAPH_PAYLOAD,
+            tag_slots=TAG_SLOTS_PAYLOAD,
+            ai_slots=[[0, 1], None],
+        )
+        self.assertEqual(with_slots["tagSlots"]["version"], "slot-v1")
+        self.assertEqual(with_slots["aiSlots"], [[0, 1], None])
+        self.assertTrue(all(len(row) == 8 for row in with_slots["books"]))
+        with self.assertRaises(ValueError):
+            build_discovery(self.aliases, docs, manifest, tag_slots=TAG_SLOTS_PAYLOAD, ai_slots=[[99], None])
+        with self.assertRaises(ValueError):
+            build_discovery(self.aliases, docs, manifest, ai_slots=[[0], None])
+
+    def test_load_tag_slots_export_handles_optional_and_explicit_missing_db(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            db = Path(directory) / ".dedup_state" / "dedup.sqlite3"
+            db.parent.mkdir(parents=True)
+            self.assertIsNone(load_tag_slots_export(db, ["가"]))
+            with self.assertRaisesRegex(RuntimeError, "missing"):
+                load_tag_slots_export(db, ["가"], slots_database=Path(directory) / "missing.sqlite3")
+
+    def test_refuses_output_paths_colliding_with_database_or_slots_database(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            db = root / "dedup_decisions.sqlite3"
+            default_slots = root / "ai_tag_slots.sqlite3"
+            explicit_slots = root / "custom_slots.sqlite3"
+            db.write_bytes(b"db-sentinel")
+            default_slots.write_bytes(b"default-slots-sentinel")
+            explicit_slots.write_bytes(b"explicit-slots-sentinel")
+
+            cases = [
+                (["--database", str(db), "--discovery-output", str(default_slots)], default_slots, b"default-slots-sentinel"),
+                (["--database", str(db), "--slots-database", str(explicit_slots), "--discovery-output", str(explicit_slots)], explicit_slots, b"explicit-slots-sentinel"),
+                (["--database", str(db), "--slots-database", str(explicit_slots), "--output", str(explicit_slots)], explicit_slots, b"explicit-slots-sentinel"),
+                (["--database", str(db), "--slots-database", str(explicit_slots), "--catalog-output", str(db)], db, b"db-sentinel"),
+            ]
+            for cli_args, target, expected in cases:
+                with self.subTest(cli_args=cli_args):
+                    with patch.object(sys, "argv", ["publisher", *cli_args]):
+                        with self.assertRaisesRegex(ValueError, "must differ"):
+                            PUBLISHER.main()
+                    self.assertEqual(target.read_bytes(), expected)
+
     def test_cli_writes_discovery_and_reports_counts(self) -> None:
         self.connection.commit()
         with tempfile.TemporaryDirectory() as directory:
@@ -346,12 +507,18 @@ class PublicBookCatalogPublisherTests(unittest.TestCase):
                  patch.object(PUBLISHER, "build_documents", return_value=(self.aliases, 0)), \
                  patch.object(PUBLISHER, "bucket_documents", return_value=[]), \
                  patch.object(PUBLISHER, "load_genre_resolver", return_value=self.resolve_genre), \
+                 patch.object(PUBLISHER, "load_tag_graph_payload", return_value=TAG_GRAPH_PAYLOAD), \
+                 patch.object(PUBLISHER, "load_tag_slots_export", return_value=(TAG_SLOTS_PAYLOAD, [[0, 1], None])), \
                  redirect_stdout(stdout):
                 self.assertEqual(PUBLISHER.main(), 0)
             data = output.read_bytes()
             result = json.loads(data)
             summary = json.loads(stdout.getvalue())["discoveryOutput"]
             self.assertEqual(summary["books"], 2)
+            self.assertEqual(result["tagGraph"]["version"], "v1")
+            self.assertEqual(summary["tagGraphVersion"], "v1")
+            self.assertEqual(summary["tagSlotsVersion"], "slot-v1")
+            self.assertEqual(summary["aiJudgedBooks"], 1)
             self.assertEqual(summary["bytes"], len(data))
             self.assertEqual(summary["generation"], result["generation"])
             self.assertEqual(list(Path(directory).iterdir()), [output])

@@ -15,13 +15,10 @@ import {
   getNextShelfVisibleCount,
   SHELF_PAGE_SIZE,
 } from '../src/components/shelf/progressiveBooks.ts';
-import {
-  getNextShelfTagCount,
-  getShelfPopularTags,
-  SHELF_TAG_PAGE_SIZE,
-} from '../src/components/shelf/filterTags.ts';
-import { searchPublicBookCatalogTags } from '../src/components/shelf/tagSearch.ts';
-import { searchShelfCatalogTags } from '../src/components/shelf/tagSearch.ts';
+import { getNextShelfTagCount, getShelfAiSlotGroups, getShelfPopularTags, SHELF_TAG_PAGE_SIZE } from '../src/components/shelf/filterTags.ts';
+import { searchPublicBookCatalogTags, searchShelfCatalogTags, searchShelfUnifiedTags } from '../src/components/shelf/tagSearch.ts';
+import { parseDiscoveryTagGraph } from '../src/lib/discoveryTagGraph.ts';
+import { parseDiscoveryTagSlots } from '../src/lib/discoveryTagSlots.ts';
 
 const book = (id, name, source = 'cloud') => ({
   id,
@@ -363,4 +360,97 @@ test('format filters preserve original TXT, resolve legacy files, and combine wi
   assert.equal(getActiveShelfFilterCount(filters), 2);
   assert.notEqual(getShelfFilterKey(filters), getShelfFilterKey(EMPTY_SHELF_FILTERS));
   assert.equal(getShelfFilterKey(filters), getShelfFilterKey({ ...filters, formats: ['pdf', 'txt'] }));
+});
+
+test('shelf filters, counts, and tag search unify AI slots with platform tags without duplicates', () => {
+  const tagGraph = parseDiscoveryTagGraph({
+    version: 'v1', synonymWeight: 0.95,
+    concepts: [['공포', ['호러'], []]],
+  });
+  const tagSlots = parseDiscoveryTagSlots({
+    version: 's1', searchRulesVersion: 2,
+    slots: [['무대', 1, true], ['분위기', 1, true]],
+    values: [
+      [0, '오컬트·괴담물', ['오컬트·괴담물'], ['공포']],
+      [1, '공포', ['공포'], []],
+    ],
+  });
+  const tags = new Map([
+    [1, { id: 1, label: '공포', titleCount: 5 }],
+    [2, { id: 2, label: '호러', titleCount: 3 }],
+    [3, { id: 3, label: '판타지', titleCount: 2 }],
+  ]);
+  const snapshot = {
+    tags,
+    popularTags: [tags.get(1), tags.get(2)],
+    tagGraph,
+    tagSlots,
+  };
+  const prepared = [
+    {
+      book: book('plat-horror', '플랫폼 공포', 'local'),
+      displayTitle: '플랫폼 공포',
+      isReading: false,
+      lastReadTime: 0,
+      normalizedTitle: '플랫폼공포',
+      originalIndex: 0,
+      catalog: { record: { id: 0, platformMask: 1, canonicalGenreId: 0, tagIds: [2, 3], popularityScore: null, sourceRanks: [null, null, null], sourceCounts: [null, null, null] }, genreLabel: '판타지', tags: [tags.get(2), tags.get(3)] },
+    },
+    {
+      book: book('ai-occult', 'AI 괴담', 'local'),
+      displayTitle: 'AI 괴담',
+      isReading: false,
+      lastReadTime: 0,
+      normalizedTitle: 'ai괴담',
+      originalIndex: 1,
+      catalog: { record: { id: 1, platformMask: 1, canonicalGenreId: null, tagIds: [], aiSlotIds: [0], popularityScore: null, sourceRanks: [null, null, null], sourceCounts: [null, null, null] }, genreLabel: null, tags: [] },
+    },
+    {
+      book: book('ai-horror', 'AI 공포', 'local'),
+      displayTitle: 'AI 공포',
+      isReading: false,
+      lastReadTime: 0,
+      normalizedTitle: 'ai공포',
+      originalIndex: 2,
+      catalog: { record: { id: 2, platformMask: 1, canonicalGenreId: null, tagIds: [], aiSlotIds: [1], popularityScore: null, sourceRanks: [null, null, null], sourceCounts: [null, null, null] }, genreLabel: null, tags: [] },
+    },
+  ];
+
+  // Both AI slot '공포'(1) and platform tag '공포'(1) match the same unified set (platform #호러 + AI 공포 + AI 오컬트·괴담물)
+  assert.deepEqual(
+    filterAndSortPreparedBooks(prepared, '', 'recent', [], { ...EMPTY_SHELF_FILTERS, aiSlotIds: [1] }, snapshot).map(({ id }) => id),
+    ['plat-horror', 'ai-occult', 'ai-horror'],
+  );
+  assert.deepEqual(
+    filterAndSortPreparedBooks(prepared, '', 'recent', [], { ...EMPTY_SHELF_FILTERS, tagIds: [1] }, snapshot).map(({ id }) => id),
+    ['plat-horror', 'ai-occult', 'ai-horror'],
+  );
+
+  // Unified tag search merges platform '공포' and AI '공포' into a single entry whose count === filtered result count
+  const suggestions = searchShelfUnifiedTags(prepared, snapshot, '공포', 8);
+  assert.equal(suggestions.filter((s) => s.label === '공포').length, 1);
+  const horrorSuggestion = suggestions.find((s) => s.label === '공포');
+  assert.equal(horrorSuggestion?.shelfTitleCount, 3);
+  assert.equal(
+    filterAndSortPreparedBooks(prepared, '', 'recent', [], { ...EMPTY_SHELF_FILTERS, aiSlotIds: [horrorSuggestion.aiSlotId] }, snapshot).length,
+    horrorSuggestion?.shelfTitleCount,
+  );
+
+  // AI slot groups expose accurate shelf counts (공포 includes AI 공포, narrower AI 오컬트·괴담물, and platform #호러)
+  const groups = getShelfAiSlotGroups(prepared, snapshot);
+  assert.equal(groups.find((g) => g.slotName === '무대')?.values[0].shelfTitleCount, 1);
+  assert.equal(groups.find((g) => g.slotName === '분위기')?.values[0].shelfTitleCount, 3);
+
+  // Caching reuses unchanged (books, catalog) aggregation and refreshes cleanly when books array changes
+  const refreshedBooks = prepared.slice(0, 2);
+  const refreshedSuggestions = searchShelfUnifiedTags(refreshedBooks, snapshot, '공포', 8);
+  assert.equal(refreshedSuggestions.find((s) => s.label === '공포')?.shelfTitleCount, 2);
+
+  const genreSuggestion = searchShelfUnifiedTags(prepared, snapshot, '판타지')[0];
+  const booksWithGenreTag = filterAndSortPreparedBooks(
+    prepared, '', 'recent', [], { ...EMPTY_SHELF_FILTERS, tagIds: [genreSuggestion.tagId] }, snapshot,
+  );
+  assert.deepEqual(booksWithGenreTag.map(({ id }) => id), ['plat-horror']);
+  assert.equal(genreSuggestion.shelfTitleCount, booksWithGenreTag.length);
+  assert.equal(getShelfPopularTags(prepared, snapshot).some(({ label }) => label === '판타지'), false);
 });

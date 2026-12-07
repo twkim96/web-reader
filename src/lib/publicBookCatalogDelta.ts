@@ -179,9 +179,11 @@ export const mergePublicBookCatalogDelta = (
   let nextRecordId = Math.max(-1, ...records.keys()) + 1;
   const activeIds = new Set(records.keys());
   for (const group of groups.values()) {
+    let preservedAiSlotIds: number[] | undefined;
     if (group.baseId !== null) {
       activeIds.delete(group.baseId);
       const old = records.get(group.baseId);
+      preservedAiSlotIds = old?.aiSlotIds;
       old?.tagIds.forEach((id) => {
         const tag = tags.get(id);
         if (tag) tags.set(id, { ...tag, titleCount: Math.max(0, tag.titleCount - 1) });
@@ -205,7 +207,16 @@ export const mergePublicBookCatalogDelta = (
       genres.set(genreId, group.record.genre);
     }
     const id = nextRecordId++;
-    records.set(id, { id, platformMask: group.record.platformMask, canonicalGenreId: genreId, tagIds, popularityScore: null, sourceRanks: [null, null, null], sourceCounts: group.record.sourceCounts });
+    records.set(id, {
+      id,
+      platformMask: group.record.platformMask,
+      canonicalGenreId: genreId,
+      tagIds,
+      ...(preservedAiSlotIds !== undefined ? { aiSlotIds: preservedAiSlotIds } : {}),
+      popularityScore: null,
+      sourceRanks: [null, null, null],
+      sourceCounts: group.record.sourceCounts,
+    });
     activeIds.add(id);
     const targetAliases = group.baseId === null ? group.aliases : [...new Set([...(aliasesByBaseId.get(group.baseId) ?? []), ...group.aliases])];
     targetAliases.forEach((alias) => aliases.set(alias, id));

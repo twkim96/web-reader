@@ -91,3 +91,24 @@ test('unchanged verified delta manifest reuses parsed shards; changed checksum d
   await assert.rejects(loadPublicBookCatalogDelta(api, first), /record count mismatch/);
   assert.equal(reads, 32);
 });
+
+test('delta preserves base aiSlotIds when augmenting missing platform metadata', () => {
+  const base = {
+    manifest: { generation: 'base' },
+    aliases: new Map([[alias, 0]]),
+    records: new Map([
+      [0, { id: 0, platformMask: 1, canonicalGenreId: null, tagIds: [], aiSlotIds: [2, 3], popularityScore: null, sourceRanks: [null, null, null], sourceCounts: [null, null, null] }],
+    ]),
+    tags: new Map(),
+    genres: new Map(),
+    popularTags: [],
+  };
+  const merged = mergePublicBookCatalogDelta(base, {
+    manifest: { generation },
+    entries: new Map([[alias, {
+      canonicalKey: 'b'.repeat(64), queryTitle: '새 작품', platformMask: 6, genre: '현대판타지', tags: ['성장'], sourceCounts: [null, 300, 100],
+    }]]),
+  });
+  const nextId = merged.aliases.get(alias);
+  assert.deepEqual(merged.records.get(nextId)?.aiSlotIds, [2, 3]);
+});

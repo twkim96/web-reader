@@ -19,7 +19,12 @@ from pathlib import Path
 from typing import Any, Iterable
 from urllib.parse import quote
 
-from public_book_catalog import build_catalog_documents, load_genre_resolver
+from public_book_catalog import (
+    build_catalog_documents,
+    load_genre_resolver,
+    load_tag_graph_payload,
+    load_tag_slots_export,
+)
 from public_book_discovery import SYNOPSIS_FILENAME, build_discovery, build_discovery_details, discovery_bytes
 
 
@@ -66,6 +71,12 @@ def parse_args() -> argparse.Namespace:
         "--skip-catalog",
         action="store_true",
         help="기존 상세 projection만 생성·게시",
+    )
+    parser.add_argument(
+        "--slots-database",
+        type=Path,
+        default=None,
+        help="AI 슬롯 태그 SQLite 경로 (미지정 시 --database 옆 ai_tag_slots.sqlite3)",
     )
     parser.add_argument("--discovery-output", type=Path, help="공개 탐색 인덱스 출력 경로. 소개글은 옆의 synopses 폴더에 출력")
     parser.add_argument("--limit", type=int, default=0, help="검증용 문서 수 제한")
@@ -522,10 +533,27 @@ def main() -> int:
         raise ValueError("--limit must be zero or positive")
     if args.discovery_output and (args.skip_catalog or args.limit):
         raise ValueError("--discovery-output requires a complete catalog without --limit")
-    if args.discovery_output and args.discovery_output.resolve() in {
-        path.resolve() for path in (args.database, args.output, args.catalog_output) if path
-    }:
-        raise ValueError("--discovery-output must differ from database and other outputs")
+    resolved_database = args.database.resolve()
+    resolved_slots_database = (
+        args.slots_database.resolve()
+        if args.slots_database is not None
+        else resolved_database.parent / "ai_tag_slots.sqlite3"
+    )
+    protected_inputs = {resolved_database, resolved_slots_database}
+    configured_outputs: list[tuple[str, Path]] = []
+    for flag, raw_path in (
+        ("--output", args.output),
+        ("--catalog-output", args.catalog_output),
+        ("--discovery-output", args.discovery_output),
+    ):
+        if raw_path is None:
+            continue
+        resolved_out = raw_path.resolve()
+        if resolved_out in protected_inputs:
+            raise ValueError(f"{flag} must differ from database and AI slots database")
+        if any(resolved_out == existing for _, existing in configured_outputs):
+            raise ValueError(f"{flag} must differ from other outputs")
+        configured_outputs.append((flag, resolved_out))
     published_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
     catalog_documents: list[dict[str, Any]] = []
     catalog_manifest: dict[str, Any] | None = None
@@ -546,6 +574,24 @@ def main() -> int:
             normalizer_version=args.normalizer_version,
         )
         if not args.skip_catalog:
+            title_keys = sorted({str(alias["titleKey"]) for alias in aliases})
+            slots_export = load_tag_slots_export(
+                args.database,
+                title_keys,
+                slots_database=args.slots_database,
+            )
+            tag_graph_payload = (
+                load_tag_graph_payload(args.database)
+                if (args.discovery_output or slots_export is not None)
+                else None
+            )
+            tag_slots_payload = slots_export[0] if slots_export is not None else None
+            exported_ai_slots = slots_export[1] if slots_export is not None else None
+            ai_slots_by_title = (
+                dict(zip(title_keys, exported_ai_slots))
+                if exported_ai_slots is not None
+                else None
+            )
             catalog_documents, catalog_manifest, catalog_summary = build_catalog_documents(
                 connection,
                 aliases,
@@ -553,9 +599,19 @@ def main() -> int:
                 normalizer_version=args.normalizer_version,
                 excluded_alias_collisions=collision_count,
                 resolve_genre=load_genre_resolver(args.database),
+                tag_graph=tag_graph_payload,
+                tag_slots=tag_slots_payload,
+                ai_slots_by_title=ai_slots_by_title,
             )
             if args.discovery_output:
-                discovery = build_discovery(aliases, catalog_documents, catalog_manifest)
+                discovery = build_discovery(
+                    aliases,
+                    catalog_documents,
+                    catalog_manifest,
+                    tag_graph=tag_graph_payload,
+                    tag_slots=tag_slots_payload,
+                    ai_slots=exported_ai_slots,
+                )
                 synopsis_files = build_discovery_details(connection, discovery)
     if args.limit:
         documents = documents[: args.limit]
@@ -605,6 +661,13 @@ def main() -> int:
             "path": str(args.discovery_output), "generation": discovery["generation"],
             "books": len(discovery["books"]), "genres": len(discovery["genres"]),
             "tags": len(discovery["tags"]), "bytes": len(data),
+            "tagGraphVersion": discovery.get("tagGraph", {}).get("version"),
+            "tagSlotsVersion": discovery.get("tagSlots", {}).get("version"),
+            "aiJudgedBooks": (
+                sum(entry is not None for entry in discovery["aiSlots"])
+                if "aiSlots" in discovery
+                else 0
+            ),
             "authors": sum(author is not None for author, _ in discovery.get("details", [])),
             "synopses": sum(shard is not None for _, shard in discovery.get("details", [])),
             "synopsisFiles": len(synopsis_files),

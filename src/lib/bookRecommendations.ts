@@ -2,74 +2,71 @@ import { getGroupedBookDiscovery, resolveReadBookDiscovery, type DiscoveryBook }
 import { sampleDiscoveryBooks, weightDiscoveryPlatformMix } from './discoveryCandidateWeights';
 import { MY_PAGE_DASHBOARD_BOOK_LIMIT } from './myPageSocial';
 import { platformWorkKey, type ReadBook } from './readBooks';
+import { EMPTY_TAG_GRAPH, parseDiscoveryTagGraph, type DiscoveryTagGraph } from './discoveryTagGraph';
+import { getRecommendationFeatures, type DiscoveryTagSlots } from './discoveryTagSlots';
 
 const minimumPopularity = 4_300;
 const maximumRecommendationCandidates = 50;
 const minimumRelativeScore = 0.8;
 const tagFrequencySmoothing = 30;
+const legacyRecommendationTagGraph = parseDiscoveryTagGraph({
+  version: 'legacy-recommendations',
+  synonymWeight: EMPTY_TAG_GRAPH.synonymWeight,
+  concepts: [
+    ['성장', ['성장물', '성장판무'], []],
+    ['회귀', ['회귀물', '판무회귀물'], []],
+    ['빙의', ['빙의물'], []],
+    ['환생', ['환생물', '환생판무'], []],
+    ['복수', ['복수물', '복수극'], []],
+    ['차원이동', ['차원이동물'], []],
+    ['전문직', ['전문직물', '전문직판무'], []],
+    ['탑등반', ['탑등반물'], []],
+    ['귀환', ['귀환물'], []],
+    ['재벌', ['재벌물'], []],
+    ['영지', ['영지물'], []],
+    ['힐링', ['힐링물'], []],
+  ],
+});
 
-const tagAliases = new Map([
-  ['성장물', '성장'], ['성장판무', '성장'],
-  ['회귀물', '회귀'], ['판무회귀물', '회귀'],
-  ['빙의물', '빙의'],
-  ['환생물', '환생'], ['환생판무', '환생'],
-  ['복수물', '복수'], ['복수극', '복수'],
-  ['차원이동물', '차원이동'],
-  ['전문직물', '전문직'], ['전문직판무', '전문직'],
-  ['탑등반물', '탑등반'],
-  ['귀환물', '귀환'], ['재벌물', '재벌'], ['영지물', '영지'], ['힐링물', '힐링'],
-]);
-
-function normalizeTag(tag: string) {
-  const key = tag.normalize('NFKC').toLowerCase().replace(/\s+/g, '').replace(/^#+/, '');
-  return tagAliases.get(key) ?? key;
-}
-
-function recommendationTags(book: DiscoveryBook, normalize = normalizeTag) {
-  return new Set(book.tags.map(normalize).filter(Boolean));
-}
-
-type Candidate = { book: DiscoveryBook; tagCountWeight: number };
+type Candidate = { book: DiscoveryBook; featureWeight: number; tagCountWeight: number };
 type TagEntry = { specificity: number; candidates: Candidate[] };
-const tagIndexCache = new WeakMap<readonly DiscoveryBook[], Map<string, TagEntry>>();
+const tagIndexCache = new WeakMap<
+  readonly DiscoveryBook[],
+  WeakMap<DiscoveryTagGraph, WeakMap<DiscoveryTagSlots, Map<string, TagEntry>>>
+>();
 
-function getTagIndex(books: readonly DiscoveryBook[]) {
-  const cached = tagIndexCache.get(books);
+function getTagIndex(books: readonly DiscoveryBook[], graph: DiscoveryTagGraph, slots: DiscoveryTagSlots) {
+  let byGraph = tagIndexCache.get(books);
+  if (!byGraph) tagIndexCache.set(books, byGraph = new WeakMap());
+  let bySlots = byGraph.get(graph);
+  if (!bySlots) byGraph.set(graph, bySlots = new WeakMap());
+  const cached = bySlots.get(slots);
   if (cached) return cached;
 
   const counts = new Map<string, { frequency: number; candidates: Candidate[] }>();
-  const normalized = new Map<string, string>();
-  const normalize = (raw: string) => {
-    const cached = normalized.get(raw);
-    if (cached !== undefined) return cached;
-    const tag = normalizeTag(raw);
-    normalized.set(raw, tag);
-    return tag;
-  };
   let taggedBookCount = 0;
   for (const book of books) {
-    const bookTags = recommendationTags(book, normalize);
-    if (!bookTags.size) continue;
+    const features = getRecommendationFeatures(book.tags, book.aiSlots, slots, graph);
+    if (!features.size) continue;
     taggedBookCount += 1;
-    const extraTags = Math.max(0, bookTags.size - 6);
+    const extraFeatures = Math.max(0, features.size - 6);
     // Discount extra matching opportunities without rewarding sparsely tagged books.
-    const candidate = book.popularity !== null && book.popularity >= minimumPopularity
-      ? { book, tagCountWeight: Math.max(2 / 3, Math.sqrt(12 / (12 + extraTags))) }
-      : null;
-    for (const tag of bookTags) {
-      const entry = counts.get(tag) ?? { frequency: 0, candidates: [] };
+    const eligible = book.popularity !== null && book.popularity >= minimumPopularity;
+    const tagCountWeight = eligible ? Math.max(2 / 3, Math.sqrt(12 / (12 + extraFeatures))) : 0;
+    for (const [featureKey, featureWeight] of features) {
+      const entry = counts.get(featureKey) ?? { frequency: 0, candidates: [] };
       entry.frequency += 1;
-      if (candidate) entry.candidates.push(candidate);
-      counts.set(tag, entry);
+      if (eligible) entry.candidates.push({ book, featureWeight, tagCountWeight });
+      counts.set(featureKey, entry);
     }
   }
   const tags = new Map<string, TagEntry>();
-  for (const [tag, { frequency, candidates }] of counts) {
+  for (const [featureKey, { frequency, candidates }] of counts) {
     // Smoothing caps the advantage of tags with very few examples.
     const specificity = 0.5 + Math.log((taggedBookCount + tagFrequencySmoothing) / (frequency + tagFrequencySmoothing));
-    tags.set(tag, { specificity, candidates });
+    tags.set(featureKey, { specificity, candidates });
   }
-  tagIndexCache.set(books, tags);
+  bySlots.set(slots, tags);
   return tags;
 }
 
@@ -79,6 +76,8 @@ export function recommendDiscoveryBooks(
   if (!wishlist.length && !readBooks.length) return [];
 
   const grouped = getGroupedBookDiscovery(catalog);
+  const { tagSlots } = grouped;
+  const tagGraph = grouped.tagGraph === EMPTY_TAG_GRAPH ? legacyRecommendationTagGraph : grouped.tagGraph;
   const saved = wishlist.flatMap((book) => {
     const canonical = grouped.byId.get(book.id) ?? resolveReadBookDiscovery(grouped, {
       id: book.id, platformWorkKeys: book.platforms.map(({ id, url }) => platformWorkKey(id, url)),
@@ -96,22 +95,26 @@ export function recommendDiscoveryBooks(
   ]);
   const interests = new Map<string, number>();
   for (const book of seeds) {
-    const tags = recommendationTags(book);
-    if (!tags.size) continue;
-    // A book with more labels should have less influence per tag.
-    const contribution = 1 / Math.sqrt(tags.size);
-    for (const tag of tags) interests.set(tag, (interests.get(tag) ?? 0) + contribution);
+    const features = getRecommendationFeatures(book.tags, book.aiSlots, tagSlots, tagGraph);
+    if (!features.size) continue;
+    // A book with more labels should have less influence per feature.
+    const contribution = 1 / Math.sqrt(features.size);
+    for (const [featureKey, featureWeight] of features) {
+      interests.set(featureKey, (interests.get(featureKey) ?? 0) + contribution * featureWeight);
+    }
   }
   if (!interests.size) return [];
 
-  const tags = getTagIndex(grouped.books);
+  const tags = getTagIndex(grouped.books, tagGraph, tagSlots);
   const scores = new Map<DiscoveryBook, number>();
-  for (const [tag, count] of interests) {
-    const entry = tags.get(tag);
+  for (const [featureKey, count] of interests) {
+    const entry = tags.get(featureKey);
     if (!entry) continue;
     const weight = Math.sqrt(count) * entry.specificity;
-    for (const { book, tagCountWeight } of entry.candidates) {
-      if (!excluded.has(book)) scores.set(book, (scores.get(book) ?? 0) + weight * tagCountWeight);
+    for (const { book, featureWeight, tagCountWeight } of entry.candidates) {
+      if (!excluded.has(book)) {
+        scores.set(book, (scores.get(book) ?? 0) + weight * featureWeight * tagCountWeight);
+      }
     }
   }
   const ranked = [...scores].sort(([a, scoreA], [b, scoreB]) => (

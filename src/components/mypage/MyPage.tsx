@@ -6,7 +6,20 @@ import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, use
 import { ArrowLeft, Archive, AtSign, BookCopy, BookOpen, ChartNoAxesColumn, Check, Cloud, Compass, Hash, House, Library, LockKeyhole, Plus, Search, Settings2, X } from 'lucide-react';
 import type { Book, ThemeClasses, UserProgress } from '../../types';
 import { isGuestOwner, type OwnerKey } from '../../lib/ownerIdentity';
-import { getDiscoveryAuthorBooks, getGroupedBookDiscovery, loadBookDiscovery, resolveReadBookDiscovery, searchDiscoveryAuthors, type DiscoveryBook } from '../../lib/bookDiscovery';
+import { getDiscoveryAuthorBooks, getDiscoveryTagGraph, getDiscoveryTagSlots, getGroupedBookDiscovery, loadBookDiscovery, resolveReadBookDiscovery, searchDiscoveryAuthors, type DiscoveryBook } from '../../lib/bookDiscovery';
+import { EMPTY_TAG_GRAPH, tagKey, TAG_TIER_EXACT, TAG_TIER_NARROWER } from '../../lib/discoveryTagGraph';
+import {
+  buildSlotTagSearch,
+  EMPTY_TAG_SLOTS,
+  getUnifiedDisplayTags,
+  rankBookSlotTagSearch,
+  rankUnifiedDisplayTagsForSearch,
+  SEARCH_GROUP_DEMOTED,
+  slotSearchVisualSection,
+  type DiscoveryTagSlotGroup,
+  type SlotSearchMatch,
+  type SlotTagSearch,
+} from '../../lib/discoveryTagSlots';
 import { bookDetailHref, hasBookReviewTarget, readBookDetailId } from '../../lib/bookDetail';
 import { finishDiscoveryTiming, startDiscoveryTiming } from '../../lib/myPagePerformance';
 import type { ReadBook } from '../../lib/readBooks';
@@ -80,6 +93,7 @@ type DiscoveryList = {
   genres: readonly string[];
   tags: readonly string[];
   catalogTags: readonly PublicBookCatalogTag[];
+  aiTagGroups: readonly DiscoveryTagSlotGroup[];
   books: readonly DiscoveryBook[];
 };
 const discoveryListCache = new WeakMap<readonly DiscoveryBook[], Map<CatalogSort, DiscoveryList>>();
@@ -126,6 +140,7 @@ function getDiscoveryList(rows: readonly DiscoveryBook[], sort: CatalogSort): Di
   if (cached) return cached;
 
   const grouped = getGroupedBookDiscovery(rows);
+  const { tagSlots } = grouped;
   const base = sorts.values().next().value ?? (() => {
     const started = startDiscoveryTiming();
     const searchableTitles = new Map<string, string[]>();
@@ -137,16 +152,48 @@ function getDiscoveryList(rows: readonly DiscoveryBook[], sort: CatalogSort): Di
       searchableTitles.set(id, titles);
     }
     const genres = new Set<string>();
-    const counts = new Map<string, number>();
+    const platformCounts = new Map<string, number>();
+    const unifiedCounts = new Map<string, { label: string; count: number }>();
+    const aiSlotCounts = new Map<number, number>();
     for (const book of grouped.books) {
       if (book.genre) genres.add(book.genre);
-      for (const name of book.tags) counts.set(name, (counts.get(name) ?? 0) + 1);
+      const bookUnifiedKeys = new Map<string, string>();
+      if (book.aiSlots?.length && tagSlots.values.length) {
+        for (const slotId of book.aiSlots) {
+          const val = tagSlots.values[slotId];
+          if (!val || !val.searchable) continue;
+          aiSlotCounts.set(slotId, (aiSlotCounts.get(slotId) ?? 0) + 1);
+          const k = tagKey(val.label);
+          if (!bookUnifiedKeys.has(k)) bookUnifiedKeys.set(k, val.label);
+        }
+      }
+      for (const name of book.tags) {
+        platformCounts.set(name, (platformCounts.get(name) ?? 0) + 1);
+        const k = tagKey(name);
+        if (!bookUnifiedKeys.has(k)) bookUnifiedKeys.set(k, name);
+      }
+      for (const [k, label] of bookUnifiedKeys) {
+        const entry = unifiedCounts.get(k);
+        if (entry) entry.count += 1;
+        else unifiedCounts.set(k, { label, count: 1 });
+      }
     }
-    const tags = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 120)
+    const tags = [...platformCounts].sort((a, b) => b[1] - a[1]).slice(0, 120)
       .map(([name]) => name).sort(compareKoreanText);
-    const catalogTags = [...counts].map(([label, titleCount], id) => ({ id, label, titleCount }));
+    const catalogTags = [...unifiedCounts.values()].map(({ label, count }, id) => ({
+      id,
+      label,
+      titleCount: count,
+    }));
+    const filteredGroups = tagSlots.searchableGroups
+      .map((group) => ({
+        ...group,
+        values: group.values.filter((value) => (aiSlotCounts.get(value.id) ?? 0) > 0),
+      }))
+      .filter((group) => group.values.length > 0);
+    const aiTagGroups = filteredGroups.length > 0 ? filteredGroups : tagSlots.searchableGroups;
     finishDiscoveryTiming('search', started);
-    return { searchableTitles, genres: [...genres].sort(), tags, catalogTags };
+    return { searchableTitles, genres: [...genres].sort(), tags, catalogTags, aiTagGroups };
   })();
   const started = startDiscoveryTiming();
   const list = { ...base, books: [...grouped.books].sort(bookOrder[sort]) };
@@ -241,6 +288,7 @@ export function MyPage(props: Props) {
   const [source, setSource] = useState(initialSearch.source);
   const [genre, setGenre] = useState(initialSearch.genre);
   const [selectedTags, setSelectedTags] = useState(initialSearch.selectedTags);
+  const [openDemotedKey, setOpenDemotedKey] = useState<string | null>(null);
   const discoverySearchRef = useRef<HTMLInputElement>(null);
   const [wishlistSort, setWishlistSort] = useMyPageSort(ownerKey, 'wishlist', wishlistSorts, 'saved');
   const [discoverySort, setDiscoverySort] = useMyPageSort(ownerKey, 'discover', catalogSorts, 'popular');
@@ -400,9 +448,9 @@ export function MyPage(props: Props) {
   const detailSaved = bookId !== null && !readMatch?.blocked
     && (wishlist.savedIds.has(bookId) || (detailBook !== undefined && wishlist.savedIds.has(detailBook.id)));
   const catalogLoading = !catalog && !catalogError;
-  const hasTaggedWishlist = props.showRecommendedBooks && wishlistEntries.some(({ book }) => book.tags.length > 0);
+  const hasWishlistForRecommendations = props.showRecommendedBooks && wishlistEntries.length > 0;
   const needsCatalog = Boolean(bookId) || tab === 'discover' || (signedIn && tab === 'read')
-    || (showOverview && (signedIn || hasTaggedWishlist)) || (showRecommendationList && props.showRecommendedBooks);
+    || (showOverview && (signedIn || hasWishlistForRecommendations)) || (showRecommendationList && props.showRecommendedBooks);
   useEffect(() => {
     if (!needsCatalog || catalog) return;
     let active = true;
@@ -416,6 +464,7 @@ export function MyPage(props: Props) {
   const discoveryBooks = discoveryList?.books;
   const genres = discoveryList?.genres ?? [];
   const tags = discoveryList?.tags ?? [];
+  const aiTagGroups = discoveryList?.aiTagGroups ?? [];
   const tagMode = query.trim().startsWith('#');
   const authorMode = query.trim().startsWith('@');
   const searchInput = useMemo(() => ({ query, exactAuthor, source, genre, selectedTags }), [query, exactAuthor, source, genre, selectedTags]);
@@ -447,33 +496,81 @@ export function MyPage(props: Props) {
   const showSuggestions = canShowSearchResults && tagMode === searchByTag && authorMode === searchByAuthor
     && suggestions.length > 0;
   const reserveSuggestionRow = searchPending && (tagMode || (authorMode && !exactAuthor && query.trim().length > 1));
-  const discoveryResults = useMemo(() => {
-    if (!discovering || bookId || !catalog || !canShowSearchResults) return [];
+  const discoverySearch = useMemo((): {
+    books: readonly DiscoveryBook[];
+    demotedBooks: readonly DiscoveryBook[];
+    slotSearch?: SlotTagSearch;
+    matches?: Map<DiscoveryBook, SlotSearchMatch>;
+  } => {
+    if (!discovering || bookId || !catalog || !canShowSearchResults) return { books: [], demotedBooks: [] };
     const { source, genre, selectedTags } = deferredSearch;
     const { books, searchableTitles } = getDiscoveryList(catalog, discoverySort);
     const normalized = searchByAuthor ? authorQuery : deferredQuery.normalize('NFC').toLocaleLowerCase();
-    if (!normalized && !source && !genre && !selectedTags.length) return books;
+    if (!normalized && !source && !genre && !selectedTags.length) return { books, demotedBooks: [] };
     const started = startDiscoveryTiming();
-    const matchingTags = new Set(tagMatches.map(({ label }) => label));
+    const graph = getDiscoveryTagGraph(catalog);
+    const slots = getDiscoveryTagSlots(catalog);
+    const typedTag = searchByTag ? deferredQuery.slice(1).trim() : '';
+    const typedKey = tagKey(typedTag);
+    const typedComplete = Boolean(typedKey) && (
+      graph.conceptByKey.has(typedKey)
+      || slots.valueByKey.has(typedKey)
+      || slots.exactByKey.has(typedKey)
+      || tagMatches.some(({ label }) => tagKey(label) === typedKey)
+    );
+    const slotSearch: SlotTagSearch | undefined = searchByTag || selectedTags.length
+      ? buildSlotTagSearch(graph, slots, {
+          typedTag: typedTag || undefined,
+          typedLabels: searchByTag ? new Set(tagMatches.map(({ label }) => label)) : undefined,
+          typedLabelTier: typedComplete ? TAG_TIER_NARROWER : TAG_TIER_EXACT,
+          selectedTags,
+        })
+      : undefined;
+    const matches = new Map<DiscoveryBook, SlotSearchMatch>();
     const authorBooks = searchByAuthor && (deferredSearch.exactAuthor
       ? getDiscoveryAuthorBooks(catalog, authorQuery)
       : new Set(authorMatches.flatMap((entry) => [...entry.books])));
     const matchesQuery = (book: DiscoveryBook) => {
       if (!normalized) return true;
       if (searchByAuthor) return Boolean(authorBooks && authorBooks.has(book));
-      if (searchByTag) return book.tags.some((name) => matchingTags.has(name));
+      if (searchByTag) return true;
       return (searchableTitles.get(book.id) ?? [book.title.normalize('NFC').toLocaleLowerCase()])
         .some((title) => title.includes(normalized));
     };
-    const filtered = books.filter((book) => (
-      matchesQuery(book)
-      && (!source || book.platforms.some((platform) => platform.id === source))
-      && (!genre || book.genre === genre)
-      && selectedTags.every((name) => book.tags.includes(name))
-    ));
+    const filtered: DiscoveryBook[] = [];
+    const demoted: DiscoveryBook[] = [];
+    for (const book of books) {
+      if (!matchesQuery(book) || (source && !book.platforms.some((platform) => platform.id === source))
+        || (genre && book.genre !== genre)) continue;
+      if (!slotSearch) {
+        filtered.push(book);
+        continue;
+      }
+      const match = rankBookSlotTagSearch(book.tags, book.aiSlots, slots, slotSearch);
+      if (!match) continue;
+      matches.set(book, match);
+      if (match.group === SEARCH_GROUP_DEMOTED) demoted.push(book);
+      else filtered.push(book);
+    }
+    if (slotSearch) {
+      filtered.sort((a, b) => {
+        const ma = matches.get(a)!;
+        const mb = matches.get(b)!;
+        return ma.group - mb.group || ma.subrank - mb.subrank;
+      });
+    }
     finishDiscoveryTiming('filter', started);
-    return filtered;
+    return {
+      books: filtered,
+      demotedBooks: demoted,
+      slotSearch,
+      matches: slotSearch ? matches : undefined,
+    };
   }, [authorMatches, authorQuery, bookId, canShowSearchResults, catalog, deferredQuery, deferredSearch, discovering, discoverySort, searchByAuthor, searchByTag, tagMatches]);
+  const discoveryResults = discoverySearch.books;
+  const discoveryDemotedResults = discovering ? discoverySearch.demotedBooks : [];
+  const demotedSearchKey = JSON.stringify([deferredQuery, source, genre, selectedTags]);
+  const demotedOpen = openDemotedKey === demotedSearchKey;
   useLayoutEffect(() => {
     if (!discovering || bookId) {
       discoveryStarted.current = undefined;
@@ -582,15 +679,42 @@ export function MyPage(props: Props) {
     );
   });
 
-  const renderBookRow = (book: DiscoveryBook, deferCover = false) => {
+  const renderBookRow = (
+    book: DiscoveryBook,
+    deferCover = false,
+    slotSearch?: SlotTagSearch,
+    match?: SlotSearchMatch,
+  ) => {
     const saved = wishlist.savedIds.has(book.id);
+    const unifiedTags = getUnifiedDisplayTags(
+      book.tags,
+      book.aiSlots,
+      groupedCatalog?.tagSlots ?? EMPTY_TAG_SLOTS,
+      groupedCatalog?.tagGraph ?? EMPTY_TAG_GRAPH,
+    );
+    const previewTags = slotSearch
+      ? rankUnifiedDisplayTagsForSearch(unifiedTags, match, slotSearch)
+      : unifiedTags;
     return <article key={book.id} className="mypage-book-list-item flex items-center">
       <BookDetailLink bookId={book.id} onOpen={() => openBook(book)} label={book.title} className="group flex min-w-0 flex-1 items-center gap-3 rounded-lg pr-3 sm:gap-4 sm:pr-4">
         <BookCover url={book.coverUrl} identity={book.id} title={book.title} coverLoading={deferCover ? 'direct-with-proxy-fallback' : undefined} />
         <div className="min-w-0 flex-1">
           <h3 className="line-clamp-2 text-sm font-semibold leading-6 group-hover:text-accent-500">{book.title}</h3>
           <div className="mt-1 flex flex-wrap gap-x-2 text-[11px] leading-5 opacity-50">{book.author && <span>{book.author}</span>}{book.genre && <span>{book.genre}</span>}{[...new Set(book.platforms.map(({ label }) => label))].map((label) => <span key={label}>{label}</span>)}{book.sourceCount !== null && <span>{sourceCountFormat.format(book.sourceCount)} 조회·다운로드</span>}</div>
-          {book.tags.length > 0 && <p className="mt-1 truncate text-[11px] opacity-40">{book.tags.slice(0, 5).map((name) => `#${name}`).join(' ')}</p>}
+          {previewTags.length > 0 && (
+            <p className="mt-1 truncate text-[11px]">
+              {previewTags.slice(0, 5).map((item, idx) => (
+                <span
+                  key={item.key}
+                  data-ai-tag={item.isAi ? 'true' : undefined}
+                  title={item.isAi ? 'AI 분류 태그' : undefined}
+                  className={item.isAi ? 'font-medium text-accent-500' : 'opacity-40'}
+                >
+                  {idx > 0 ? ' ' : ''}#{item.label}
+                </span>
+              ))}
+            </p>
+          )}
         </div>
       </BookDetailLink>
       <button type="button" aria-label={`${book.title} 위시리스트 ${saved ? '제거' : '추가'}`} aria-pressed={saved} disabled={wishlist.loading || wishlist.saving} onClick={() => void wishlist.setSaved(book, !saved)} className={`flex size-10 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-40 ${saved ? 'bg-accent-500/10 text-accent-500' : 'opacity-65 hover:bg-[color-mix(in_srgb,currentColor_5%,transparent)] hover:opacity-100'}`}>{saved ? <Check size={18} /> : <Plus size={18} />}</button>
@@ -778,21 +902,68 @@ export function MyPage(props: Props) {
                   )}
                 </div>
               )}
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              <div className={`grid grid-cols-2 gap-2 ${aiTagGroups.length ? 'sm:grid-cols-4' : 'sm:grid-cols-3'}`}>
                 <select aria-label="도서 플랫폼 필터" value={source} onChange={(event) => { setSource(event.target.value); setVisibleCount(60); }} className={inputClass}><option value="">모든 플랫폼</option><option value="series">네이버 시리즈</option><option value="kakao">카카오페이지</option><option value="novelpia">노벨피아</option></select>
                 <select aria-label="도서 장르 필터" value={genre} onChange={(event) => { setGenre(event.target.value); setVisibleCount(60); }} className={inputClass}><option value="">모든 장르</option>{genres.map((name) => <option key={name}>{name}</option>)}</select>
                 <select aria-label="도서 태그 필터" value="" onChange={(event) => addTag(event.target.value)} className={inputClass}><option value="">태그 추가</option>{tags.filter((name) => !selectedTags.includes(name)).map((name) => <option key={name}>{name}</option>)}</select>
+                {aiTagGroups.length > 0 && (
+                  <select aria-label="AI 태그 필터" value="" onChange={(event) => addTag(event.target.value)} className={inputClass}>
+                    <option value="">AI 태그</option>
+                    {aiTagGroups.map((group) => (
+                      <optgroup key={group.slotName} label={group.slotName}>
+                        {group.values
+                          .filter((value) => !selectedTags.includes(value.label))
+                          .map((value) => <option key={value.id} value={value.label}>{value.label}</option>)}
+                      </optgroup>
+                    ))}
+                  </select>
+                )}
               </div>
             </section>}
             <section aria-label="도서 목록" aria-busy={discovering && searchPending}>
               {loading ? <div role="status" className="py-10 text-center text-sm opacity-65">{tab === 'discover' ? '도서 정보를 불러오는 중…' : '위시리스트를 불러오는 중…'}</div>
               : tab === 'discover' && catalogError ? <div role="alert" className="py-8 text-center"><p className="text-sm opacity-70">도서 정보를 불러오지 못했습니다.</p><button type="button" onClick={retryCatalog} className="mt-3 min-h-10 px-3 text-sm font-medium text-accent-500">다시 시도</button></div>
               : discovering && !canShowSearchResults ? <div role="status" className="py-10 text-center text-sm opacity-65">검색 중…</div>
-              : results.length === 0 ? <div className="py-8 text-center"><BookOpen size={28} className="mx-auto mb-3 opacity-40" /><p className="text-sm opacity-70">{tab === 'wishlist' ? '담아둔 책이 없습니다.' : discoveryBooks?.length ? '조건에 맞는 책이 없습니다.' : '공개된 도서 정보가 없습니다.'}</p>{Boolean(discoveryBooks?.length) && <button type="button" onClick={() => openTab('discover')} className="mt-3 text-sm text-accent-500">필터 초기화</button>}</div>
-              : <div className="mypage-divided-list">
-                {results.slice(0, visibleCount).map((book) => renderBookRow(book))}
-              </div>}
-              {results.length > visibleCount && <button type="button" onClick={() => setVisibleCount((count) => count + 60)} className="mt-3 min-h-11 w-full text-sm font-medium text-accent-500">더 보기 ({(results.length - visibleCount).toLocaleString()}권)</button>}
+              : results.length === 0 && discoveryDemotedResults.length === 0 ? <div className="py-8 text-center"><BookOpen size={28} className="mx-auto mb-3 opacity-40" /><p className="text-sm opacity-70">{tab === 'wishlist' ? '담아둔 책이 없습니다.' : discoveryBooks?.length ? '조건에 맞는 책이 없습니다.' : '공개된 도서 정보가 없습니다.'}</p>{Boolean(discoveryBooks?.length) && <button type="button" onClick={() => openTab('discover')} className="mt-3 text-sm text-accent-500">필터 초기화</button>}</div>
+              : <>
+                {results.length > 0 && (
+                  <div className="mypage-divided-list">
+                    {results.slice(0, visibleCount).flatMap((book, index, shown) => {
+                      const { matches, slotSearch } = discovering ? discoverySearch : {};
+                      const match = matches?.get(book);
+                      const row = renderBookRow(book, false, slotSearch, match);
+                      const group = slotSearchVisualSection(match?.group);
+                      if (!group || (index > 0 && slotSearchVisualSection(matches?.get(shown[index - 1])?.group)?.id === group.id)) return [row];
+                      return [<h3 key={`tag-group-${group.id}`} className="mypage-divided-heading pt-3 text-xs font-semibold opacity-60">{group.label}</h3>, row];
+                    })}
+                  </div>
+                )}
+                {results.length > visibleCount && <button type="button" onClick={() => setVisibleCount((count) => count + 60)} className="mt-3 min-h-11 w-full text-sm font-medium text-accent-500">더 보기 ({(results.length - visibleCount).toLocaleString()}권)</button>}
+                {discoveryDemotedResults.length > 0 && (
+                  <div className="pt-3">
+                    {results.length === 0 && <p className="mb-2 text-xs opacity-60">주요 분류가 일치하는 책은 없지만 관련 태그가 붙은 책이 있습니다.</p>}
+                    <button
+                      type="button"
+                      data-demoted-results-toggle="true"
+                      aria-expanded={demotedOpen}
+                      onClick={() => setOpenDemotedKey((current) => (current === demotedSearchKey ? null : demotedSearchKey))}
+                      className="flex min-h-10 items-center gap-1.5 text-xs font-semibold text-accent-500 hover:underline"
+                    >
+                      관련 태그 (AI 분류 다름) {discoveryDemotedResults.length.toLocaleString('ko-KR')}권 {demotedOpen ? '접기' : '보기'}
+                    </button>
+                    {demotedOpen && (
+                      <div className="mypage-divided-list mt-2">
+                        {discoveryDemotedResults.map((book) => renderBookRow(
+                          book,
+                          false,
+                          discoverySearch.slotSearch,
+                          discoverySearch.matches?.get(book),
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </>}
             </section>
           </>}
           {tab === 'annotations' && <div className="space-y-4"><h2 className="text-xl font-semibold">내 주석</h2><LibraryAnnotations ownerKey={ownerKey} books={books} themeVariables={themeVariables} /></div>}

@@ -16,6 +16,7 @@ import {
   canRequestPublicBookMetadata,
   getDisplayBookTitle,
   getProgressTime,
+  getShelfDisplayTags,
   getVisibleBookInfoCatalogTags,
   type ShelfTheme,
 } from './bookUtils';
@@ -181,6 +182,7 @@ export const BookInfoModal: React.FC<Props> = ({
     : 'Google Drive';
   const progressPercent = Math.min(100, Math.max(0, progress?.progressPercent ?? 0));
   const readingTime = formatBookReadingTime(readingTimeMs);
+  const displayTags = getShelfDisplayTags(catalog);
   const visibleCatalogTags = getVisibleBookInfoCatalogTags(catalog);
   const hasRawCatalogTags = visibleCatalogTags.length > 0;
   const canRequestMetadata = canRequestPublicBookMetadata(
@@ -570,25 +572,27 @@ export const BookInfoModal: React.FC<Props> = ({
                   <p role="status" className="app-menu-secondary py-2 text-xs">장르·태그를 불러오는 중…</p>
                 ) : (
                   <>
-                    {catalog && (catalog.genreLabel || visibleCatalogTags.length > 0) && (
-                    <div className="app-menu-secondary flex flex-wrap gap-x-2.5 gap-y-1 text-xs leading-relaxed">
+                    {catalog && (catalog.genreLabel || displayTags.length > 0) && (
+                    <div className="flex flex-wrap gap-x-2.5 gap-y-1 text-xs leading-relaxed">
                       {catalog.genreLabel && (
-                        <span className="font-semibold">
+                        <span className="app-menu-secondary font-semibold">
                           {catalog.genreLabel}
                         </span>
                       )}
-                      {visibleCatalogTags.map((tag) => (
+                      {displayTags.map((tag) => (
                         <span
-                          key={tag.id}
+                          key={tag.key}
                           data-book-catalog-tag="true"
-                          className="break-all"
+                          data-ai-tag={tag.isAi ? 'true' : undefined}
+                          title={tag.isAi ? 'AI 분류 태그' : undefined}
+                          className={tag.isAi ? 'break-all font-medium text-accent-500' : 'app-menu-secondary break-all'}
                         >
                           #{tag.label}
                         </span>
                       ))}
                     </div>
                     )}
-                    {!hasRawCatalogTags && (
+                    {!hasRawCatalogTags && (displayTags.length === 0 || canRequestMetadata || (requestState !== 'idle' && requestState !== 'ready')) && (
                     <div className="flex items-center justify-between gap-3">
                       <p role="status" className="app-menu-secondary text-xs">
                         {requestState === 'requesting' && '플랫폼에서 메타데이터를 확인하는 중…'}
@@ -600,7 +604,7 @@ export const BookInfoModal: React.FC<Props> = ({
                         {requestState === 'offline' && '온라인 상태에서 요청할 수 있습니다.'}
                         {requestState === 'login-required' && '로그인 후 요청할 수 있습니다.'}
                         {requestState === 'error' && '요청하지 못했습니다. 잠시 뒤 다시 시도해 주세요.'}
-                        {requestState === 'idle' && '등록된 태그가 없습니다.'}
+                        {requestState === 'idle' && (displayTags.length > 0 ? '등록된 플랫폼 태그가 없습니다.' : '등록된 태그가 없습니다.')}
                       </p>
                       {canRequestMetadata && (
                         <button

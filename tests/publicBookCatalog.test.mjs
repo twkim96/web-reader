@@ -289,3 +289,67 @@ test('forced refresh after publication waits for old in-flight work and checks a
   await Promise.all([beforePublication, afterPublication]);
   assert.equal(calls, 2);
 });
+
+test('parses AI slot dictionaries and record indices on catalog shards for offline shelf books', async () => {
+  resetPublicBookCatalogMemoryForTests();
+  const gen = 'fedcba9876543210fedc';
+  const aliasDocs = Array.from({ length: 16 }, (_, i) => `${gen}_alias_${i.toString(16)}`);
+  const catDocs = Array.from({ length: 8 }, (_, i) => `${gen}_catalog_${i}`);
+  const workAlias = createHash('sha256').update('오프라인소설').digest('hex');
+  const tagGraph = {
+    version: 'v1', synonymWeight: 0.95,
+    concepts: [['공포', ['호러'], []]],
+  };
+  const tagSlots = {
+    version: 's1', searchRulesVersion: 2,
+    slots: [['분위기', 1, true], ['줄기', 1, false]],
+    values: [
+      [0, '공포', ['공포'], []],
+      [1, '복수', ['복수'], []],
+    ],
+  };
+  const docs = new Map();
+  for (let i = 0; i < 16; i += 1) {
+    docs.set(aliasDocs[i], {
+      schemaVersion: 1, generation: gen, kind: 'alias', shard: i,
+      entries: i === Number.parseInt(workAlias[0], 16) ? { [workAlias]: 0 } : {},
+    });
+  }
+  for (let i = 0; i < 8; i += 1) {
+    docs.set(catDocs[i], {
+      schemaVersion: 1, generation: gen, kind: 'catalog', shard: i,
+      records: i === 0 ? {
+        0: { p: 1, g: 0, t: [0], a: [0, 1], s: 5000, r: [5000, null, null], c: [100, null, null] },
+      } : {},
+      ...(i === 0 ? {
+        tags: { 0: { l: '호러', n: 1 } },
+        genres: { 0: '판타지' },
+        tagGraph: JSON.stringify(tagGraph),
+        tagSlots: JSON.stringify(tagSlots),
+      } : {}),
+    });
+  }
+  const aiManifest = {
+    schemaVersion: 1, generation: gen, publishedAt: '2026-12-07T00:00:00+00:00',
+    normalizerVersion: '1.3.3', genrePolicyVersion: 'file_check-v1', popularityFormulaVersion: 1,
+    aliasDocuments: aliasDocs, catalogDocuments: catDocs,
+    aliasCount: 1, titleCount: 1, tagCount: 1, genreCount: 1, excludedAliasCollisionCount: 0,
+    checksums: Object.fromEntries([...docs].map(([id, doc]) => [id, digest(doc)])),
+  };
+  const api = {
+    getFromServer: async (id) => snapshot(id === 'manifest' ? aiManifest : docs.get(id)),
+    getFromCache: async (id) => snapshot(docs.get(id)),
+  };
+  const loaded = await loadPublicBookCatalog(api);
+  assert.equal(loaded.tagSlots?.version, 's1');
+  assert.equal(loaded.tagGraph?.version, 'v1');
+  const joined = await joinBooksToPublicCatalog(
+    [{ id: 'offline-1', name: '오프라인 소설.epub', source: 'local', mimeType: 'application/epub+zip' }],
+    loaded,
+  );
+  // Display tags place searchable AI 공포 first and deduplicate platform #호러 & non-searchable #복수
+  assert.deepEqual(
+    joined.get('offline-1')?.displayTags?.map(({ label, isAi }) => ({ label, isAi })),
+    [{ label: '공포', isAi: true }],
+  );
+});

@@ -11,6 +11,8 @@ import {
   type PublicBookCatalogSnapshot,
   type PublicBookCatalogTag,
 } from './publicBookCatalogSchema.ts';
+import { EMPTY_TAG_GRAPH, type DiscoveryTagGraph } from './discoveryTagGraph.ts';
+import { getUnifiedDisplayTags, type DiscoveryTagSlots } from './discoveryTagSlots.ts';
 import {
   loadPublicBookCatalogDelta,
   mergePublicBookCatalogDelta,
@@ -232,6 +234,8 @@ export const loadPublicBookCatalog = async (
     const records = new Map<number, PublicBookCatalogRecord>();
     const tags = new Map<number, PublicBookCatalogTag>();
     const genres = new Map<number, string>();
+    let tagGraph: DiscoveryTagGraph | undefined;
+    let tagSlots: DiscoveryTagSlots | undefined;
     for (const documentId of manifest.catalogDocuments) {
       const shard = parsePublicBookCatalogDataShard(rawById.get(documentId), manifest);
       if (!shard) throw new Error(`Public catalog data shard is invalid: ${documentId}`);
@@ -247,6 +251,8 @@ export const loadPublicBookCatalog = async (
         if (genres.has(genreId)) throw new Error(`Duplicate public catalog genre: ${genreId}`);
         genres.set(genreId, label);
       }
+      if (shard.tagGraph) tagGraph = shard.tagGraph;
+      if (shard.tagSlots) tagSlots = shard.tagSlots;
     }
     if (
       aliases.size !== manifest.aliasCount
@@ -265,6 +271,14 @@ export const loadPublicBookCatalog = async (
       for (const tagId of record.tagIds) {
         if (!tags.has(tagId)) throw new Error(`Public catalog tag target is missing: ${tagId}`);
       }
+      if (record.aiSlotIds !== undefined) {
+        if (!tagSlots) throw new Error('Public catalog AI slot dictionary is missing');
+        for (const slotId of record.aiSlotIds) {
+          if (slotId >= tagSlots.values.length) {
+            throw new Error(`Public catalog AI slot target is missing: ${slotId}`);
+          }
+        }
+      }
     }
     const genreLabels = new Set(genres.values());
     const popularTags = [...tags.values()]
@@ -281,6 +295,8 @@ export const loadPublicBookCatalog = async (
       tags,
       genres,
       popularTags,
+      ...(tagGraph ? { tagGraph } : {}),
+      ...(tagSlots ? { tagSlots } : {}),
     };
     const merged = await refreshDelta(baseSnapshot);
     if (complete) {
@@ -333,7 +349,16 @@ export const joinBooksToPublicCatalog = async (
       || left.label.localeCompare(right.label, 'ko-KR')
       || left.id - right.id
     ));
-    joined.set(book.id, { record, genreLabel, tags });
+    const displayTags = snapshot.tagSlots
+      ? getUnifiedDisplayTags(
+          tags.map((tag) => tag.label),
+          record.aiSlotIds,
+          snapshot.tagSlots,
+          snapshot.tagGraph ?? EMPTY_TAG_GRAPH,
+          { excludeLabel: genreLabel },
+        )
+      : undefined;
+    joined.set(book.id, { record, genreLabel, tags, ...(displayTags ? { displayTags } : {}) });
   }));
   return joined;
 };

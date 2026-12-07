@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import re
 import sqlite3
-from typing import Any
+from typing import Any, Sequence
 from urllib.parse import urlsplit
 
-from public_book_catalog import PLATFORMS, checksum, stable_json
+from public_book_catalog import PLATFORMS, checksum, compact_tag_graph, compact_tag_slots, stable_json
 
 SYNOPSIS_TARGET_BYTES = 48_000
 SYNOPSIS_FILENAME = re.compile(r"[0-9a-f]{64}\.json")
@@ -28,8 +28,24 @@ def _url(value: Any, limit: int) -> str:
     return value
 
 
-def build_discovery(aliases: list[dict[str, Any]], documents: list[dict[str, Any]],
-                    manifest: dict[str, Any]) -> dict[str, Any]:
+def discovery_tag_graph(payload: dict[str, Any]) -> dict[str, Any]:
+    """Compact file_check tag dictionary: concepts refer to relation targets by index."""
+    return compact_tag_graph(payload)
+
+
+def discovery_tag_slots(payload: dict[str, Any]) -> dict[str, Any]:
+    """Compact file_check AI slot vocabulary for discovery indexing."""
+    return compact_tag_slots(payload)
+
+
+def build_discovery(
+    aliases: list[dict[str, Any]],
+    documents: list[dict[str, Any]],
+    manifest: dict[str, Any],
+    tag_graph: dict[str, Any] | None = None,
+    tag_slots: dict[str, Any] | None = None,
+    ai_slots: Sequence[Sequence[int] | None] | None = None,
+) -> dict[str, Any]:
     payloads = {alias["titleKey"]: alias for alias in aliases}
     title_keys = sorted(payloads)
     shards = [doc for doc in documents if doc.get("kind") == "catalog"]
@@ -54,9 +70,31 @@ def build_discovery(aliases: list[dict[str, Any]], documents: list[dict[str, Any
         books.append([_text(key, 500), _text(payload["displayTitle"], 500),
                       covers[0] if covers else None, platforms, record["g"], record["t"],
                       record["s"], max(counts) if counts else None])
-    content = {"schemaVersion": 1, "genres": genres, "tags": tags, "books": books}
-    return {"schemaVersion": 1, "generation": checksum(content),
-            "genres": genres, "tags": tags, "books": books}
+    content: dict[str, Any] = {"schemaVersion": 1, "genres": genres, "tags": tags, "books": books}
+    if tag_graph is not None:
+        content["tagGraph"] = discovery_tag_graph(tag_graph)
+    if tag_slots is None:
+        if ai_slots is not None:
+            raise ValueError("ai_slots requires tag_slots")
+    else:
+        if ai_slots is None or len(ai_slots) != len(books):
+            raise ValueError("ai_slots must align 1:1 with discovery books")
+        compact_slots = discovery_tag_slots(tag_slots)
+        value_count = len(compact_slots["values"])
+        validated_ai: list[list[int] | None] = []
+        for entry in ai_slots:
+            if entry is None:
+                validated_ai.append(None)
+                continue
+            indices = list(entry)
+            if len(indices) > 16 or len(set(indices)) != len(indices) or any(
+                type(idx) is not int or not 0 <= idx < value_count for idx in indices
+            ):
+                raise ValueError("invalid AI slot value index")
+            validated_ai.append(indices)
+        content["tagSlots"] = compact_slots
+        content["aiSlots"] = validated_ai
+    return {"generation": checksum(content), **content}
 
 
 def discovery_bytes(discovery: dict[str, Any]) -> bytes:

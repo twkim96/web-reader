@@ -133,6 +133,11 @@ body {
   pointer-events: none;
 }
 
+/* A group heading belongs to the rows below it: no divider between them. */
+.mypage-divided-list > .mypage-divided-heading::after {
+  content: none;
+}
+
 /* Shared geometry for metadata tags, genres, formats, and status chips. */
 .app-tag-radius {
   border-radius: var(--app-radius-md);

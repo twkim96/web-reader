@@ -9,6 +9,7 @@ import {
 import {
   getBookFormatLabel,
   getProgressTime,
+  getShelfDisplayTags,
   type ShelfTheme,
   type ShelfViewMode,
 } from './bookUtils';
@@ -145,18 +146,18 @@ export const BookCard = React.memo(function BookCard({
   const formatBookTitle = useBookTitleDisplay();
   const displayBookTitle = formatBookTitle(book.name);
   const simpleFormatLabel = getBookFormatLabel(book).split(' ')[0];
-  const rawTags = catalog?.tags.filter((tag) => tag.label !== catalog.genreLabel) ?? [];
+  const displayTags = getShelfDisplayTags(catalog);
   const fixedListTagCount = (isDownloaded ? 1 : 0) + (catalog?.genreLabel ? 1 : 0);
   const maxListRawTagCount = Math.max(0, 10 - fixedListTagCount);
-  const needsTagMeasurement = viewMode === 'list' && measureListTags && rawTags.length > 0;
-  const tagLayoutKey = `${isDownloaded ? 'local' : ''}\u0000${catalog?.genreLabel ?? ''}\u0000${rawTags.map((tag) => `${tag.id}:${tag.label}`).join('\u0000')}`;
+  const needsTagMeasurement = viewMode === 'list' && measureListTags && displayTags.length > 0;
+  const tagLayoutKey = `${isDownloaded ? 'local' : ''}\u0000${catalog?.genreLabel ?? ''}\u0000${displayTags.map((tag) => `${tag.key}:${tag.label}`).join('\u0000')}`;
   const visibleTags = viewMode === 'grid'
-    ? rawTags
-    : rawTags.slice(0, needsTagMeasurement ? Math.min(listTagLimit, maxListRawTagCount) : maxListRawTagCount);
+    ? displayTags
+    : displayTags.slice(0, needsTagMeasurement ? Math.min(listTagLimit, maxListRawTagCount) : maxListRawTagCount);
   const remainingTagCount = viewMode === 'grid'
     ? 0
-    : Math.max(0, rawTags.length - visibleTags.length);
-  const hasCatalogTags = Boolean(isDownloaded || (catalog && (catalog.genreLabel || rawTags.length > 0)));
+    : Math.max(0, displayTags.length - visibleTags.length);
+  const hasCatalogTags = Boolean(isDownloaded || (catalog && (catalog.genreLabel || displayTags.length > 0)));
   const sourceMetrics = catalog ? [
     { bit: 1, value: catalog.record.sourceCounts[0] },
     { bit: 2, value: catalog.record.sourceCounts[1] },
@@ -207,6 +208,7 @@ export const BookCard = React.memo(function BookCard({
   const localChipClass = 'app-tag-radius app-tag-material shrink-0 px-1.5 py-0.5 text-[9px] font-black [--app-tag-color:var(--color-green-500)]';
   const genreChipClass = 'app-tag-radius app-tag-material shrink-0 px-1.5 py-0.5 text-[9px] font-black [--app-tag-color:var(--accent-500)]';
   const tagChipClass = 'app-tag-radius app-tag-material max-w-24 shrink-0 truncate px-1.5 py-0.5 text-[9px] font-bold';
+  const aiTagChipClass = 'app-tag-radius app-tag-material max-w-24 shrink-0 truncate px-1.5 py-0.5 text-[9px] font-bold [--app-tag-color:var(--accent-500)]';
   const renderCatalogTags = () => (
     hasCatalogTags ? (
       <div className="relative min-w-0">
@@ -230,7 +232,12 @@ export const BookCard = React.memo(function BookCard({
             </span>
           )}
           {visibleTags.map((tag) => (
-            <span key={tag.id} className={tagChipClass}>
+            <span
+              key={tag.key}
+              data-ai-tag={tag.isAi ? 'true' : undefined}
+              title={tag.isAi ? 'AI 분류 태그' : undefined}
+              className={tag.isAi ? aiTagChipClass : tagChipClass}
+            >
               #{tag.label}
             </span>
           ))}
@@ -254,13 +261,13 @@ export const BookCard = React.memo(function BookCard({
                 {catalog.genreLabel}
               </span>
             )}
-            {rawTags.map((tag) => (
-              <span key={tag.id} data-shelf-tag-measure-tag="true" className={tagChipClass}>
+            {displayTags.map((tag) => (
+              <span key={tag.key} data-shelf-tag-measure-tag="true" className={tag.isAi ? aiTagChipClass : tagChipClass}>
                 #{tag.label}
               </span>
             ))}
-            {rawTags.map((_, index) => {
-              const remaining = rawTags.length - index;
+            {displayTags.map((_, index) => {
+              const remaining = displayTags.length - index;
               return (
                 <span
                   key={remaining}

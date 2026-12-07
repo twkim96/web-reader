@@ -10,7 +10,7 @@ import {
   ShelfSortMode,
   type ShelfFilters,
 } from './bookUtils';
-import type { PublicBookCatalogBook } from '../../lib/publicBookCatalogSchema';
+import type { PublicBookCatalogBook, PublicBookCatalogSnapshot } from '../../lib/publicBookCatalogSchema';
 
 export const usePreparedShelfBooks = (
   books: Book[],
@@ -34,6 +34,7 @@ export const useFilteredBooks = (
   sortMode: ShelfSortMode,
   priorityBookIds: string[] = [],
   filters: ShelfFilters = EMPTY_SHELF_FILTERS,
+  catalog?: PublicBookCatalogSnapshot | null,
 ) => (
   useMemo(
     () => filterAndSortPreparedBooks(
@@ -42,7 +43,8 @@ export const useFilteredBooks = (
       sortMode,
       priorityBookIds,
       filters,
+      catalog,
     ),
-    [books, filters, priorityBookIds, searchKeyword, sortMode],
+    [books, catalog, filters, priorityBookIds, searchKeyword, sortMode],
   )
 );

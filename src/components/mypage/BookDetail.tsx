@@ -4,7 +4,8 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, Bookmark as BookmarkIcon, Check, ChevronDown, Heart, Star } from 'lucide-react';
 import type { Book, UserProgress } from '../../types';
 import { buildLocalReviewReading, buildPersonalBookReading, getWorkReadingTitles } from '../../lib/bookDetail';
-import { getDiscoveryAuthorBooks, getGroupedBookDiscovery, getRelatedDiscoveryBooks, loadDiscoverySynopsis, type DiscoveryBook } from '../../lib/bookDiscovery';
+import { getDiscoveryAuthorBooks, getDiscoveryTagGraph, getDiscoveryTagSlots, getGroupedBookDiscovery, getRelatedDiscoveryBooks, loadDiscoverySynopsis, type DiscoveryBook } from '../../lib/bookDiscovery';
+import { getUnifiedDisplayTags } from '../../lib/discoveryTagSlots';
 import { useLocalReadingReportSessions } from '../../hooks/useLocalReadingReportSessions';
 import { isGuestOwner, type OwnerKey } from '../../lib/ownerIdentity';
 import type { PublicBookMetadata } from '../../lib/publicBookMetadata';
@@ -146,17 +147,34 @@ export function BookDetail({ bookId, discovery, readBook, ownerKey, sharedDrive,
   const relatedBookId = discovery?.id;
   const author = discovery?.author;
   const relatedCatalog = useDeferredValue(catalog, null);
+  const groupedRelated = useMemo(
+    () => (relatedCatalog ? getGroupedBookDiscovery(relatedCatalog) : null),
+    [relatedCatalog],
+  );
   const relatedBooks = useMemo(() => {
-    if (!relatedCatalog || !relatedBookId) return [];
-    const grouped = getGroupedBookDiscovery(relatedCatalog);
-    const current = grouped.byId.get(relatedBookId);
-    return current ? getRelatedDiscoveryBooks(grouped.books, current, rotationSeed) : [];
-  }, [relatedCatalog, relatedBookId, rotationSeed]);
+    if (!groupedRelated || !relatedBookId) return [];
+    const current = groupedRelated.byId.get(relatedBookId);
+    return current
+      ? getRelatedDiscoveryBooks(
+          groupedRelated.books,
+          current,
+          rotationSeed,
+          groupedRelated.tagGraph,
+          groupedRelated.tagSlots,
+        )
+      : [];
+  }, [groupedRelated, relatedBookId, rotationSeed]);
   const authorBooks = useMemo(() => {
     if (!relatedCatalog || !author) return [];
     return [...(getDiscoveryAuthorBooks(relatedCatalog, author) ?? [])].filter((book) => book.id !== relatedBookId)
       .sort((a, b) => (b.popularity ?? -1) - (a.popularity ?? -1) || a.title.localeCompare(b.title, 'ko'));
   }, [author, relatedCatalog, relatedBookId]);
+  const detailTags = useMemo(() => {
+    if (!discovery) return [];
+    const tagSlots = groupedRelated?.tagSlots ?? (catalog ? getDiscoveryTagSlots(catalog) : undefined);
+    const tagGraph = groupedRelated?.tagGraph ?? (catalog ? getDiscoveryTagGraph(catalog) : undefined);
+    return getUnifiedDisplayTags(discovery.tags, discovery.aiSlots, tagSlots, tagGraph);
+  }, [catalog, discovery, groupedRelated]);
   const lookupId = discovery?.id ?? bookId;
   const reviews = useMyPageWorkReview(ownerKey, !isGuestOwner(ownerKey) && Boolean(discovery) && !identityBlocked, lookupId);
   const [reviewChangeVersion, setReviewChangeVersion] = useState(0);
@@ -313,11 +331,20 @@ export function BookDetail({ bookId, discovery, readBook, ownerKey, sharedDrive,
             <h2 className="break-words text-xl font-semibold leading-snug tracking-tight sm:text-3xl">{title}</h2>
             {author && <button type="button" onClick={() => onSearchCatalog(`@${author}`)}
               className="mt-1 block text-left break-words text-sm opacity-70 hover:text-accent-500 hover:underline hover:opacity-100">{author}</button>}
-            {discovery?.tags.length ? (
+            {detailTags.length > 0 ? (
               <ul className="mt-3 flex flex-wrap gap-x-2 gap-y-1.5 text-xs">
-                {discovery.tags.map((tag) => <li key={tag} className="min-w-0">
-                  <button type="button" onClick={() => onSearchCatalog(`#${tag}`)}
-                    className="break-all opacity-65 hover:text-accent-500 hover:underline hover:opacity-100">#{tag}</button>
+                {detailTags.map((tag) => <li key={tag.key} className="min-w-0">
+                  <button
+                    type="button"
+                    data-ai-tag={tag.isAi ? 'true' : undefined}
+                    title={tag.isAi ? 'AI 분류 태그' : undefined}
+                    onClick={() => onSearchCatalog(`#${tag.label}`)}
+                    className={tag.isAi
+                      ? 'break-all font-medium text-accent-500 hover:underline'
+                      : 'break-all opacity-65 hover:text-accent-500 hover:underline hover:opacity-100'}
+                  >
+                    #{tag.label}
+                  </button>
                 </li>)}
               </ul>
             ) : null}

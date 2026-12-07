@@ -10,6 +10,7 @@ import {
 import type { PublicBookCatalogSnapshot } from '../../lib/publicBookCatalog';
 import type { PublicBookCatalogLoadState } from '../../hooks/usePublicBookCatalog';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { tagKey } from '../../lib/discoveryTagGraph';
 import {
   EMPTY_SHELF_FILTERS,
   matchesShelfFilters,
@@ -22,6 +23,7 @@ import {
 } from './bookUtils';
 import {
   getNextShelfTagCount,
+  getShelfAiSlotGroups,
   getShelfPopularTags,
   SHELF_TAG_PAGE_SIZE,
 } from './filterTags';
@@ -86,6 +88,7 @@ export const ShelfFilterModal: React.FC<Props> = ({
     sources: [...filters.sources],
     genreIds: [...filters.genreIds],
     tagIds: [...filters.tagIds],
+    aiSlotIds: [...(filters.aiSlotIds ?? [])],
   }));
   const [visibleTagCount, setVisibleTagCount] = useState(SHELF_TAG_PAGE_SIZE);
 
@@ -110,9 +113,28 @@ export const ShelfFilterModal: React.FC<Props> = ({
       left[1].localeCompare(right[1], 'ko-KR') || left[0] - right[0]
     )) : []
   ), [catalog]);
+  const selectedAiIds = useMemo(
+    () => new Set(draftFilters.aiSlotIds ?? []),
+    [draftFilters.aiSlotIds],
+  );
+  const visibleAiSlotGroups = useMemo(() => (
+    getShelfAiSlotGroups(books, catalog)
+      .map((group) => ({
+        ...group,
+        values: group.values.filter((value) => (
+          value.shelfTitleCount > 0 || selectedAiIds.has(value.id)
+        )),
+      }))
+      .filter((group) => group.values.length > 0)
+  ), [books, catalog, selectedAiIds]);
+  const aiSlotLabelKeys = useMemo(() => new Set(
+    visibleAiSlotGroups.flatMap((group) => group.values.map((value) => tagKey(value.label))),
+  ), [visibleAiSlotGroups]);
   const shelfPopularTags = useMemo(
-    () => getShelfPopularTags(books, catalog),
-    [books, catalog],
+    () => getShelfPopularTags(books, catalog).filter((tag) => (
+      draftFilters.tagIds.includes(tag.id) || !aiSlotLabelKeys.has(tagKey(tag.label))
+    )),
+    [aiSlotLabelKeys, books, catalog, draftFilters.tagIds],
   );
   const shelfTagCountById = useMemo(
     () => new Map(shelfPopularTags.map((tag) => [tag.id, tag.shelfTitleCount])),
@@ -131,8 +153,8 @@ export const ShelfFilterModal: React.FC<Props> = ({
     || left.label.localeCompare(right.label, 'ko-KR')
   ));
   const resultCount = useMemo(
-    () => books.filter((book) => matchesShelfFilters(book, draftFilters)).length,
-    [books, draftFilters],
+    () => books.filter((book) => matchesShelfFilters(book, draftFilters, catalog)).length,
+    [books, catalog, draftFilters],
   );
   const catalogReady = catalogState === 'ready' && Boolean(catalog);
   const chip = (active: boolean) => `app-tag-radius app-tag-material app-filter-tag-material app-menu-sheet-section app-menu-sheet-chip border px-2.5 py-1 text-[11px] font-bold transition-colors sm:px-3 sm:py-1.5 sm:text-xs ${
@@ -243,6 +265,45 @@ export const ShelfFilterModal: React.FC<Props> = ({
             </div>
           </section>
 
+          {visibleAiSlotGroups.length > 0 && (
+            <section aria-labelledby="shelf-filter-ai-tag-title">
+              <div className="flex items-center justify-between gap-3">
+                <h3 id="shelf-filter-ai-tag-title" className="text-xs font-black text-accent-500">AI 태그</h3>
+                <span className="text-xs app-menu-secondary">작품 내용 기반 분류</span>
+              </div>
+              <div className="mt-2 space-y-2.5">
+                {visibleAiSlotGroups.map((group) => (
+                  <div key={group.slotName} data-shelf-ai-slot-group={group.slotName}>
+                    <p className="mb-1.5 text-[10px] font-bold app-menu-secondary">{group.slotName}</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {group.values.map((value) => {
+                        const active = selectedAiIds.has(value.id);
+                        return (
+                          <button
+                            key={value.id}
+                            type="button"
+                            data-shelf-filter-ai-tag={value.id}
+                            aria-pressed={active}
+                            onClick={() => setDraftFilters((current) => ({
+                              ...current,
+                              aiSlotIds: toggle(current.aiSlotIds ?? [], value.id),
+                            }))}
+                            className={chip(active)}
+                          >
+                            #{value.label}
+                            {value.shelfTitleCount > 0 && (
+                              <> <span className="app-menu-secondary">{value.shelfTitleCount.toLocaleString('ko-KR')}</span></>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
           <section aria-labelledby="shelf-filter-tag-title">
             <div className="flex items-center justify-between gap-3">
               <h3 id="shelf-filter-tag-title" className="text-xs font-black app-menu-secondary">인기 태그</h3>
@@ -333,6 +394,7 @@ export const ShelfFilterModal: React.FC<Props> = ({
                 sources: [...EMPTY_SHELF_FILTERS.sources],
                 genreIds: [...EMPTY_SHELF_FILTERS.genreIds],
                 tagIds: [...EMPTY_SHELF_FILTERS.tagIds],
+                aiSlotIds: [...(EMPTY_SHELF_FILTERS.aiSlotIds ?? [])],
               });
               setVisibleTagCount(SHELF_TAG_PAGE_SIZE);
             }}

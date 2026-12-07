@@ -10,7 +10,7 @@ import sqlite3
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
-from typing import Any, Callable, Iterable, Optional, Sequence, Tuple
+from typing import Any, Callable, Iterable, Mapping, Optional, Sequence, Tuple
 
 
 PLATFORMS = ("series", "kakao", "novelpia")
@@ -23,6 +23,7 @@ SOURCE_METRICS = {
 ALIAS_SHARDS = 16
 CATALOG_SHARDS = 8
 SAFE_DOCUMENT_BYTES = 900_000
+TAG_RELATION_TIERS = {"narrower": 2, "related": 3}
 
 GenreResolver = Callable[
     [Iterable[Tuple[str, object, Optional[Sequence[object]]]]],
@@ -51,24 +52,163 @@ def encoded_size(value: Any) -> int:
     return len(stable_json(value).encode("utf-8"))
 
 
-def load_genre_resolver(database: Path) -> GenreResolver:
+def _load_file_check_module(database: Path, filename: str, name: str, purpose: str):
     repository = database.resolve().parent.parent
-    module_path = repository / "backend" / "genre_flattening.py"
+    module_path = repository / "backend" / filename
     if not module_path.is_file():
-        raise RuntimeError(f"file_check genre projection is missing: {module_path}")
-    spec = importlib.util.spec_from_file_location(
-        "file_check_genre_flattening",
-        module_path,
-    )
+        raise RuntimeError(f"file_check {purpose} is missing: {module_path}")
+    spec = importlib.util.spec_from_file_location(name, module_path)
     if spec is None or spec.loader is None:
-        raise RuntimeError(f"cannot load file_check genre projection: {module_path}")
+        raise RuntimeError(f"cannot load file_check {purpose}: {module_path}")
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
+    try:
+        spec.loader.exec_module(module)
+    except BaseException:
+        # A half-run module must not answer the next load (or a retry) from the cache.
+        sys.modules.pop(spec.name, None)
+        raise
+    return module
+
+
+def load_genre_resolver(database: Path) -> GenreResolver:
+    module = _load_file_check_module(
+        database, "genre_flattening.py", "file_check_genre_flattening", "genre projection",
+    )
     resolver = getattr(module, "resolve_canonical_genre", None)
     if not callable(resolver):
         raise RuntimeError("file_check genre resolver is unavailable")
     return resolver
+
+
+def load_tag_graph_payload(database: Path) -> dict[str, Any]:
+    """Search contract of file_check's tag relation dictionary (validated on load)."""
+    module = _load_file_check_module(
+        database, "tag_graph.py", "file_check_tag_graph", "tag relation dictionary",
+    )
+    loader = getattr(module, "load_tag_graph", None)
+    if not callable(loader):
+        raise RuntimeError("file_check tag relation loader is unavailable")
+    return loader().to_payload()
+
+
+def load_tag_slots_export(
+    database: Path,
+    title_keys: Sequence[str],
+    *,
+    slots_database: Path | None = None,
+) -> tuple[dict[str, Any], list[list[int] | None]] | None:
+    """Load file_check's AI slot vocabulary and export judgements aligned with ``title_keys``."""
+    slots_path = (
+        slots_database
+        if slots_database is not None
+        else database.resolve().parent / "ai_tag_slots.sqlite3"
+    )
+    if not slots_path.is_file():
+        if slots_database is not None:
+            raise RuntimeError(f"file_check AI tag slots database is missing: {slots_path}")
+        return None
+    backend_dir = database.resolve().parent.parent / "backend"
+    for filename, purpose in (
+        ("tag_graph.py", "tag relation dictionary"),
+        ("tag_slots.py", "AI tag slots vocabulary"),
+        ("tag_slot_store.py", "AI tag slots store"),
+    ):
+        if not (backend_dir / filename).is_file():
+            raise RuntimeError(f"file_check {purpose} is missing: {backend_dir / filename}")
+
+    module_names = ("tag_graph", "tag_slots", "tag_slot_pilot", "tag_slot_store")
+    existing = {name for name in module_names if name in sys.modules}
+    sys.path.insert(0, str(backend_dir))
+    try:
+        tag_graph_mod = __import__("tag_graph")
+        tag_slots_mod = __import__("tag_slots")
+        slot_store_mod = __import__("tag_slot_store")
+        graph = tag_graph_mod.load_tag_graph()
+        slots = tag_slots_mod.load_tag_slots(graph=graph)
+        exported = slot_store_mod.export_public_slots(
+            slots_path, slots, list(title_keys), strict=True,
+        )
+        return slots.to_payload(), exported
+    except BaseException:
+        for name in module_names:
+            if name not in existing:
+                sys.modules.pop(name, None)
+        raise
+    finally:
+        try:
+            sys.path.remove(str(backend_dir))
+        except ValueError:
+            pass
+
+
+def _bounded_text(value: Any, limit: int) -> str:
+    if not isinstance(value, str) or not value.strip() or len(value.encode("utf-16-le")) // 2 > limit:
+        raise ValueError("invalid catalog text")
+    return value
+
+
+def compact_tag_graph(payload: dict[str, Any]) -> dict[str, Any]:
+    """Compact file_check tag dictionary: concepts refer to relation targets by index.
+
+    Shape: {"version", "synonymWeight", "concepts": [[label, [aliases], [[target, tier, weight]]]]}
+    where tier 2 is a narrower concept and tier 3 a related one.
+    """
+    if payload.get("schema_version") != 1 or payload.get("expansion_rules_version") != 1:
+        raise ValueError("unsupported tag relation dictionary")
+    concepts = payload["concepts"]
+    index = {concept["label"]: position for position, concept in enumerate(concepts)}
+    compact = []
+    for concept in concepts:
+        relations = [
+            [index[relation["to"]], TAG_RELATION_TIERS[relation["kind"]], relation["weight"]]
+            for relation in concept["relations"]
+        ]
+        compact.append([
+            _bounded_text(concept["label"], 100),
+            [_bounded_text(alias, 100) for alias in concept["aliases"]],
+            relations,
+        ])
+    return {
+        "version": _bounded_text(payload["version"], 64),
+        "synonymWeight": payload["synonym_weight"],
+        "concepts": compact,
+    }
+
+
+def compact_tag_slots(payload: dict[str, Any]) -> dict[str, Any]:
+    """Compact file_check AI slot vocabulary for public catalog & discovery payloads."""
+    if payload.get("schema_version") != 1 or payload.get("search_rules_version") != 2:
+        raise ValueError("unsupported tag slots dictionary")
+    raw_slots = payload.get("slots")
+    raw_values = payload.get("values")
+    if not isinstance(raw_slots, list) or not raw_slots or not isinstance(raw_values, list):
+        raise ValueError("invalid tag slots payload")
+    slots = []
+    for slot in raw_slots:
+        name = _bounded_text(slot.get("name"), 100)
+        max_picks = slot.get("max")
+        searchable = slot.get("searchable")
+        if type(max_picks) is not int or not 1 <= max_picks <= 3 or not isinstance(searchable, bool):
+            raise ValueError("invalid tag slot definition")
+        slots.append([name, max_picks, searchable])
+    values = []
+    seen_labels: set[str] = set()
+    for value in raw_values:
+        slot_idx = value.get("slot")
+        label = _bounded_text(value.get("label"), 100)
+        if type(slot_idx) is not int or not 0 <= slot_idx < len(slots) or label in seen_labels:
+            raise ValueError("invalid tag slot value")
+        seen_labels.add(label)
+        search_keys = [_bounded_text(key, 100) for key in value.get("search_keys", [])]
+        under = [_bounded_text(parent, 100) for parent in value.get("under", [])]
+        values.append([slot_idx, label, search_keys, under])
+    return {
+        "version": _bounded_text(payload.get("version"), 64),
+        "searchRulesVersion": 2,
+        "slots": slots,
+        "values": values,
+    }
 
 
 def _midranks(values: Sequence[int | float]) -> dict[int | float, int]:
@@ -112,6 +252,9 @@ def build_catalog_documents(
     normalizer_version: str,
     excluded_alias_collisions: int,
     resolve_genre: GenreResolver,
+    tag_graph: dict[str, Any] | None = None,
+    tag_slots: dict[str, Any] | None = None,
+    ai_slots_by_title: Mapping[str, Sequence[int] | None] | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any], dict[str, Any]]:
     """Build 16 alias shards, 8 catalog shards, and a manifest.
 
@@ -234,7 +377,14 @@ def build_catalog_documents(
         for platform, values in source_values.items()
     }
 
+    if ai_slots_by_title is not None and tag_slots is None:
+        raise ValueError("ai_slots_by_title requires tag_slots")
+    compact_graph = compact_tag_graph(tag_graph) if tag_graph is not None else None
+    compact_slots = compact_tag_slots(tag_slots) if tag_slots is not None else None
+    slot_value_count = len(compact_slots["values"]) if compact_slots is not None else 0
+
     records: dict[str, dict[str, Any]] = {}
+    ai_judged_titles = 0
     for title_key in title_keys:
         payload = title_payloads[title_key]
         platforms = {str(row["platform"]) for row in payload["platforms"]}
@@ -251,7 +401,7 @@ def build_catalog_documents(
             if present_ranks else None
         )
         canonical = canonical_genres[title_key]
-        records[str(title_ids[title_key])] = {
+        record: dict[str, Any] = {
             "p": sum(PLATFORM_BITS[platform] for platform in platforms),
             "g": genre_ids[canonical] if canonical is not None else None,
             "t": [tag_ids[tag] for tag in raw_tags_by_title[title_key]],
@@ -259,6 +409,17 @@ def build_catalog_documents(
             "r": source_ranks,
             "c": source_counts,
         }
+        if ai_slots_by_title is not None:
+            raw_ai = ai_slots_by_title.get(title_key)
+            if raw_ai is not None:
+                ai_list = list(raw_ai)
+                if len(ai_list) > 16 or len(set(ai_list)) != len(ai_list) or any(
+                    type(idx) is not int or not 0 <= idx < slot_value_count for idx in ai_list
+                ):
+                    raise ValueError(f"invalid AI slot indices for title: {title_key}")
+                record["a"] = ai_list
+                ai_judged_titles += 1
+        records[str(title_ids[title_key])] = record
 
     alias_entries = {
         alias_id: title_ids[title_key]
@@ -271,7 +432,7 @@ def build_catalog_documents(
     genre_dictionary = {
         str(genre_ids[label]): label for label in genre_labels
     }
-    content = {
+    content: dict[str, Any] = {
         "normalizerVersion": normalizer_version,
         "aliasEntries": alias_entries,
         "records": records,
@@ -279,6 +440,10 @@ def build_catalog_documents(
         "genres": genre_dictionary,
         "popularityFormulaVersion": 1,
     }
+    if compact_graph is not None:
+        content["tagGraph"] = stable_json(compact_graph)
+    if compact_slots is not None:
+        content["tagSlots"] = stable_json(compact_slots)
     generation = checksum(content)[:20]
 
     alias_shards: list[dict[str, int]] = [dict() for _ in range(ALIAS_SHARDS)]
@@ -312,6 +477,10 @@ def build_catalog_documents(
         }
         if index == 0:
             payload.update({"tags": tag_dictionary, "genres": genre_dictionary})
+            # Firestore cannot store the compact dictionaries' nested arrays.
+            for key in ("tagGraph", "tagSlots"):
+                if key in content:
+                    payload[key] = content[key]
         documents.append(_document(document_id, payload))
 
     document_checksums = {
@@ -358,4 +527,7 @@ def build_catalog_documents(
             encoded_size(document) for document in [*documents, manifest]
         ),
     }
+    if compact_slots is not None:
+        summary["tagSlotsVersion"] = compact_slots["version"]
+        summary["aiJudgedTitles"] = ai_judged_titles
     return documents, manifest, summary

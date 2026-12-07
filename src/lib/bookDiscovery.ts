@@ -3,6 +3,13 @@ import { groupPublicBookWorks, platformWorkKey } from './readBooks';
 import { finishDiscoveryTiming, startDiscoveryTiming } from './myPagePerformance';
 import { sampleDiscoveryBooks, weightDiscoveryPlatformMix } from './discoveryCandidateWeights';
 import { getHangulInitials, isHangulInitialQuery, normalizeHangulSearchText } from './hangulSearch';
+import { EMPTY_TAG_GRAPH, parseDiscoveryTagGraph, type DiscoveryTagGraph } from './discoveryTagGraph';
+import {
+  EMPTY_TAG_SLOTS,
+  getRecommendationFeatures,
+  parseDiscoveryTagSlots,
+  type DiscoveryTagSlots,
+} from './discoveryTagSlots';
 
 export type DiscoveryBook = {
   id: string;
@@ -11,6 +18,7 @@ export type DiscoveryBook = {
   platforms: Array<{ id: PublicBookPlatformId; label: string; url: string }>;
   genre: string | null;
   tags: string[];
+  aiSlots?: number[];
   popularity: number | null;
   sourceCount: number | null;
   author?: string;
@@ -49,18 +57,67 @@ const isPlatformId = (value: unknown): value is PublicBookPlatformId => (
 );
 const invalidIndex = (): never => { throw new Error('Invalid discovery index'); };
 const synopsisHash = /^[0-9a-f]{64}$/;
+/** The tag relation dictionary published with these rows (exact matching only when absent). */
+export function getDiscoveryTagGraph(rows: readonly DiscoveryBook[]): DiscoveryTagGraph {
+  // Stored on the parsed array itself rather than in a module-level registry,
+  // so it follows the rows even when this module is instantiated twice.
+  return (rows as { tagGraph?: DiscoveryTagGraph }).tagGraph ?? EMPTY_TAG_GRAPH;
+}
+
+/** The AI slot vocabulary published with these rows (empty when absent). */
+export function getDiscoveryTagSlots(rows: readonly DiscoveryBook[]): DiscoveryTagSlots {
+  return (rows as { tagSlots?: DiscoveryTagSlots }).tagSlots ?? EMPTY_TAG_SLOTS;
+}
 
 export function parseDiscoveryIndex(value: unknown): DiscoveryBook[] {
   if (!isObject(value) || value.schemaVersion !== 1 || !isText(value.generation, 128)
     || !isDictionary(value.genres, 100) || !isDictionary(value.tags, 100)
     || !Array.isArray(value.books)) return invalidIndex();
 
-  const { genres, tags, books, details, synopsisShards } = value;
+  const { genres, tags, books, details, synopsisShards, tagGraph, tagSlots: rawTagSlots, aiSlots: rawAiSlots } = value;
+  // The dictionary only widens tag search: a malformed one is dropped (exact
+  // matching) instead of taking the whole index, and synopsis recovery, down.
+  let graph: DiscoveryTagGraph | undefined;
+  if (tagGraph !== undefined) {
+    try {
+      graph = parseDiscoveryTagGraph(tagGraph);
+    } catch (error) {
+      console.warn('Ignoring the discovery tag graph', error);
+    }
+  }
+  let slots: DiscoveryTagSlots | undefined;
+  let parsedAiSlots: Array<number[] | undefined> | undefined;
+  if (rawTagSlots !== undefined || rawAiSlots !== undefined) {
+    try {
+      if (rawTagSlots === undefined) throw new Error('Missing tagSlots dictionary');
+      const candidateSlots = parseDiscoveryTagSlots(rawTagSlots);
+      if (!Array.isArray(rawAiSlots) || rawAiSlots.length !== books.length) {
+        throw new Error('Invalid aiSlots alignment');
+      }
+      parsedAiSlots = rawAiSlots.map((entry) => {
+        if (entry === null) return undefined;
+        if (
+          !Array.isArray(entry)
+          || entry.length > 16
+          || new Set(entry).size !== entry.length
+          || !entry.every((slotId) => isIndex(slotId, candidateSlots.values.length))
+        ) {
+          throw new Error('Invalid aiSlots entry');
+        }
+        return entry as number[];
+      });
+      slots = candidateSlots;
+    } catch (error) {
+      console.warn('Ignoring the discovery tag slots', error);
+      slots = undefined;
+      parsedAiSlots = undefined;
+    }
+  }
   if (details !== undefined && (!Array.isArray(details) || details.length !== books.length)) return invalidIndex();
   if (synopsisShards !== undefined && (!isDictionary(synopsisShards, 64)
     || !synopsisShards.every((hash) => synopsisHash.test(hash)))) return invalidIndex();
   const ids = new Set<string>();
-  return books.map((row, index): DiscoveryBook => {
+  const parsed = books.map((row, index): DiscoveryBook => {
     if (!Array.isArray(row) || row.length !== 8) return invalidIndex();
     const [id, title, coverUrl, rawPlatforms, genre, rawTags, popularity, sourceCount] = row;
     if (!isText(id, 500) || ids.has(id) || !isText(title, 500)
@@ -96,15 +153,28 @@ export function parseDiscoveryIndex(value: unknown): DiscoveryBook[] {
       platformIds.add(id);
       return { id, label: platformLabels[id], url };
     });
+    const workAiSlots = parsedAiSlots?.[index];
     return {
       id, title, coverUrl, platforms,
       genre: genre === null ? null : genres[genre],
       tags: rawTags.map((index) => isIndex(index, tags.length) ? tags[index] : invalidIndex()),
+      ...(workAiSlots !== undefined && { aiSlots: workAiSlots }),
       popularity, sourceCount,
       ...(author && { author }),
       ...(synopsis && { synopsis }),
     };
   });
+  if (graph) attachTagGraph(parsed, graph);
+  if (slots) attachTagSlots(parsed, slots);
+  return parsed;
+}
+
+function attachTagGraph(rows: DiscoveryBook[], graph: DiscoveryTagGraph) {
+  if (graph !== EMPTY_TAG_GRAPH) Object.defineProperty(rows, 'tagGraph', { value: graph });
+}
+
+function attachTagSlots(rows: DiscoveryBook[], slots: DiscoveryTagSlots) {
+  if (slots !== EMPTY_TAG_SLOTS) Object.defineProperty(rows, 'tagSlots', { value: slots });
 }
 
 export function groupDiscoveryBooks(rows: readonly DiscoveryBook[]) {
@@ -132,9 +202,11 @@ export function groupDiscoveryBooks(rows: readonly DiscoveryBook[]) {
         platforms.set(key, root);
       });
     }
+    const aiSlots = selected.aiSlots ?? group.find((book) => book.aiSlots !== undefined)?.aiSlots;
     const canonical = {
       ...selected,
       platforms: [...links.values()],
+      ...(aiSlots !== undefined && { aiSlots }),
       author: selected.author ?? group.find((book) => book.author)?.author,
       synopsis: selected.synopsis ?? group.find((book) => book.synopsis)?.synopsis,
     };
@@ -142,7 +214,12 @@ export function groupDiscoveryBooks(rows: readonly DiscoveryBook[]) {
     equivalents.set(root, group.map((book) => book.id).sort());
     for (const book of group) byId.set(book.id, canonical);
   }
-  return { books, byId, equivalents, platforms };
+  // The grouped list carries the dictionary too, so any reader of `books` sees it.
+  const tagGraph = getDiscoveryTagGraph(rows);
+  const tagSlots = getDiscoveryTagSlots(rows);
+  attachTagGraph(books, tagGraph);
+  attachTagSlots(books, tagSlots);
+  return { books, byId, equivalents, platforms, tagGraph, tagSlots };
 }
 
 const groupedDiscoveryCache = new WeakMap<readonly DiscoveryBook[], ReturnType<typeof groupDiscoveryBooks>>();
@@ -199,29 +276,50 @@ export function searchDiscoveryAuthors(rows: readonly DiscoveryBook[], rawQuery:
     || b.books.size - a.books.size || a.label.localeCompare(b.label, 'ko'));
 }
 
-const discoveryBooksByTag = new WeakMap<readonly DiscoveryBook[], Map<string, DiscoveryBook[]>>();
+// Keyed by rows, tagGraph, and tagSlots: weighted features reflect both platform concepts and AI slots.
+type RelatedFeatureHit = { book: DiscoveryBook; weight: number };
+const discoveryBooksByTag = new WeakMap<
+  readonly DiscoveryBook[],
+  WeakMap<DiscoveryTagGraph, WeakMap<DiscoveryTagSlots, Map<string, RelatedFeatureHit[]>>>
+>();
 
-export function getRelatedDiscoveryBooks(books: readonly DiscoveryBook[], current: DiscoveryBook, rotationSeed = 0) {
-  if (!current.tags.length) return [];
+export function getRelatedDiscoveryBooks(
+  books: readonly DiscoveryBook[],
+  current: DiscoveryBook,
+  rotationSeed = 0,
+  graph = EMPTY_TAG_GRAPH,
+  slots = getDiscoveryTagSlots(books),
+) {
+  const currentFeatures = getRecommendationFeatures(current.tags, current.aiSlots, slots, graph);
+  if (!currentFeatures.size) return [];
 
-  let booksByTag = discoveryBooksByTag.get(books);
-  if (!booksByTag) {
-    booksByTag = new Map();
-    for (const book of books) for (const tag of new Set(book.tags)) {
-      const matches = booksByTag.get(tag);
-      if (matches) matches.push(book);
-      else booksByTag.set(tag, [book]);
+  let byGraph = discoveryBooksByTag.get(books);
+  if (!byGraph) discoveryBooksByTag.set(books, byGraph = new WeakMap());
+  let bySlots = byGraph.get(graph);
+  if (!bySlots) byGraph.set(graph, bySlots = new WeakMap());
+  let booksByFeature = bySlots.get(slots);
+  if (!booksByFeature) {
+    booksByFeature = new Map();
+    for (const book of books) {
+      for (const [featureKey, weight] of getRecommendationFeatures(book.tags, book.aiSlots, slots, graph)) {
+        const matches = booksByFeature.get(featureKey);
+        const hit = { book, weight };
+        if (matches) matches.push(hit);
+        else booksByFeature.set(featureKey, [hit]);
+      }
     }
-    discoveryBooksByTag.set(books, booksByTag);
+    bySlots.set(slots, booksByFeature);
   }
 
   const scores = new Map<DiscoveryBook, number>();
-  for (const tag of new Set(current.tags)) {
-    const matches = booksByTag.get(tag);
+  for (const [featureKey, currentWeight] of currentFeatures) {
+    const matches = booksByFeature.get(featureKey);
     if (!matches) continue;
-    const weight = 1 / Math.log2(matches.length + 1);
-    for (const book of matches) {
-      if (book.id !== current.id) scores.set(book, (scores.get(book) ?? 0) + weight);
+    const baseWeight = 1 / Math.log2(matches.length + 1);
+    for (const { book, weight: candidateWeight } of matches) {
+      if (book.id !== current.id) {
+        scores.set(book, (scores.get(book) ?? 0) + baseWeight * currentWeight * candidateWeight);
+      }
     }
   }
 

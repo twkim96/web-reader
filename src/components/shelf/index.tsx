@@ -107,6 +107,7 @@ export const Shelf: React.FC<ShelfProps> = ({
     sources: [...EMPTY_SHELF_FILTERS.sources],
     genreIds: [...EMPTY_SHELF_FILTERS.genreIds],
     tagIds: [...EMPTY_SHELF_FILTERS.tagIds],
+    aiSlotIds: [...(EMPTY_SHELF_FILTERS.aiSlotIds ?? [])],
   }));
   const [showThemeModal, setShowThemeModal] = useState(false);
   const [pendingDeleteProgressId, setPendingDeleteProgressId] = useState<string | null>(null);
@@ -139,6 +140,7 @@ export const Shelf: React.FC<ShelfProps> = ({
     sortMode,
     recentlyImportedBookIds,
     filters,
+    catalog.snapshot,
   );
   const filterKey = getShelfFilterKey(filters);
   const catalogGeneration = catalog.snapshot
@@ -180,6 +182,7 @@ export const Shelf: React.FC<ShelfProps> = ({
       sources: [...EMPTY_SHELF_FILTERS.sources],
       genreIds: [...EMPTY_SHELF_FILTERS.genreIds],
       tagIds: [...EMPTY_SHELF_FILTERS.tagIds],
+      aiSlotIds: [...(EMPTY_SHELF_FILTERS.aiSlotIds ?? [])],
     });
   }, []);
 
@@ -538,6 +541,15 @@ export const Shelf: React.FC<ShelfProps> = ({
             }));
             setSearchKeyword('');
           }}
+          onSelectAiSlot={(slotId) => {
+            setFilters((current) => {
+              const currentSlots = current.aiSlotIds ?? [];
+              return currentSlots.includes(slotId)
+                ? current
+                : { ...current, aiSlotIds: [...currentSlots, slotId] };
+            });
+            setSearchKeyword('');
+          }}
           onOpen={onOpen}
           progress={progress}
           offlineIds={offlineIds}
@@ -561,6 +573,7 @@ export const Shelf: React.FC<ShelfProps> = ({
               sources: [...nextFilters.sources],
               genreIds: [...nextFilters.genreIds],
               tagIds: [...nextFilters.tagIds],
+              aiSlotIds: [...(nextFilters.aiSlotIds ?? [])],
             });
             setShowFilter(false);
           }}

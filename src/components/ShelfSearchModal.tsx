@@ -8,23 +8,28 @@ import type { PublicBookCatalogSnapshot } from '../lib/publicBookCatalog';
 import {
   filterAndSortPreparedBooks,
   getProgressTime,
+  getShelfDisplayTags,
   matchesShelfFilters,
   type PreparedShelfBook,
   type ShelfFilters,
   type ShelfSortMode,
   type ShelfTheme,
 } from './shelf/bookUtils';
+import { EMPTY_TAG_GRAPH } from '../lib/discoveryTagGraph';
+import { matchesShelfAiSlot, matchesShelfPlatformTag } from '../lib/discoveryTagSlots';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { useBookTitleDisplay } from '../contexts/BookTitleDisplayContext';
 import {
   normalizeShelfTagQuery,
-  searchShelfCatalogTags,
+  searchShelfUnifiedTags,
+  type ShelfUnifiedTagSuggestion,
 } from './shelf/tagSearch';
 
 interface ShelfSearchModalProps {
   onClose: () => void;
   onSearch: (keyword: string) => void;
   onSelectTag: (tagId: number) => void;
+  onSelectAiSlot?: (slotId: number) => void;
   initialKeyword: string;
   theme: ShelfTheme;
   themeBackgroundColor?: string;
@@ -42,6 +47,7 @@ export const ShelfSearchModal: React.FC<ShelfSearchModalProps> = ({
   onClose,
   onSearch,
   onSelectTag,
+  onSelectAiSlot,
   initialKeyword,
   theme,
   themeBackgroundColor,
@@ -68,28 +74,41 @@ export const ShelfSearchModal: React.FC<ShelfSearchModalProps> = ({
   ), [books]);
   const matchingTags = useMemo(() => {
     if (!tagMode || !catalog) return [];
-    return searchShelfCatalogTags(books, catalog.tags.values(), tagQuery, 8);
+    return searchShelfUnifiedTags(books, catalog, tagQuery, 8);
   }, [books, catalog, tagMode, tagQuery]);
-  const matchingTagIds = useMemo(
-    () => new Set(matchingTags.map((tag) => tag.id)),
-    [matchingTags],
-  );
   const filteredBooks = useMemo(() => {
     if (!trimmed) return [];
     if (!tagMode) {
-      return filterAndSortPreparedBooks(books, trimmed, sortMode, [], filters).slice(0, 5);
+      return filterAndSortPreparedBooks(books, trimmed, sortMode, [], filters, catalog).slice(0, 5);
     }
-    if (matchingTagIds.size === 0) return [];
-    const candidates = books.filter((prepared) => (
-      matchesShelfFilters(prepared, filters)
-      && prepared.catalog?.record.tagIds.some((tagId) => matchingTagIds.has(tagId))
-    ));
+    if (matchingTags.length === 0) return [];
+    const graph = catalog?.tagGraph ?? EMPTY_TAG_GRAPH;
+    const slots = catalog?.tagSlots;
+    const candidates = books.filter((prepared) => {
+      if (!matchesShelfFilters(prepared, filters, catalog)) return false;
+      const record = prepared.catalog?.record;
+      if (!record) return false;
+      const labels = prepared.catalog?.tags.map((tag) => tag.label) ?? [];
+      return matchingTags.some((suggestion) => {
+        if (suggestion.aiSlotId !== undefined && onSelectAiSlot && slots) {
+          return matchesShelfAiSlot(labels, record.aiSlotIds, suggestion.aiSlotId, slots, graph);
+        }
+        if (suggestion.tagId !== undefined) {
+          return matchesShelfPlatformTag(record.tagIds, record.aiSlotIds, suggestion.tagId, suggestion.label, slots, graph, labels);
+        }
+        return false;
+      });
+    });
     return filterAndSortPreparedBooks(candidates, '', sortMode).slice(0, 5);
-  }, [books, filters, matchingTagIds, sortMode, tagMode, trimmed]);
+  }, [books, catalog, filters, matchingTags, onSelectAiSlot, sortMode, tagMode, trimmed]);
   const coverUrls = useShelfBookCovers(filteredBooks);
 
-  const selectTag = (tagId: number) => {
-    onSelectTag(tagId);
+  const selectTagSuggestion = (suggestion: ShelfUnifiedTagSuggestion) => {
+    if (suggestion.aiSlotId !== undefined && onSelectAiSlot) {
+      onSelectAiSlot(suggestion.aiSlotId);
+    } else if (suggestion.tagId !== undefined) {
+      onSelectTag(suggestion.tagId);
+    }
     onSearch('');
     onClose();
   };
@@ -97,7 +116,7 @@ export const ShelfSearchModal: React.FC<ShelfSearchModalProps> = ({
     event.preventDefault();
     if (composingRef.current) return;
     if (tagMode) {
-      if (matchingTags[0]) selectTag(matchingTags[0].id);
+      if (matchingTags[0]) selectTagSuggestion(matchingTags[0]);
       return;
     }
     onSearch(keyword);
@@ -158,8 +177,10 @@ export const ShelfSearchModal: React.FC<ShelfSearchModalProps> = ({
                       key={tag.id}
                       type="button"
                       data-shelf-tag-search-result={tag.id}
-                      onClick={() => selectTag(tag.id)}
-                      className={`app-tag-radius app-tag-material app-filter-tag-material border ${theme.border} px-3 py-1.5 text-xs font-black transition-colors hover:border-accent-500/50`}
+                      onClick={() => selectTagSuggestion(tag)}
+                      className={`app-tag-radius app-tag-material app-filter-tag-material border ${theme.border} px-3 py-1.5 text-xs font-black transition-colors hover:border-accent-500/50 ${
+                        tag.aiSlotId !== undefined ? '[--app-tag-color:var(--accent-500)]' : ''
+                      }`}
                     >
                       #{tag.label}
                       {tag.shelfTitleCount > 0 && (
@@ -182,9 +203,7 @@ export const ShelfSearchModal: React.FC<ShelfSearchModalProps> = ({
                   const lastDate = formatDate(bookProgress?.lastRead);
                   const percent = bookProgress?.progressPercent;
                   const prepared = preparedById.get(book.id);
-                  const tagPreview = prepared?.catalog?.tags
-                    .filter((tag) => tag.label !== prepared.catalog?.genreLabel)
-                    .slice(0, 2) ?? [];
+                  const tagPreview = getShelfDisplayTags(prepared?.catalog).slice(0, 2);
                   return (
                     <button
                       key={book.id}
@@ -215,7 +234,15 @@ export const ShelfSearchModal: React.FC<ShelfSearchModalProps> = ({
                                 <span className="app-tag-radius app-tag-material shrink-0 px-1.5 py-0.5 [--app-tag-color:var(--accent-500)]">{prepared.catalog.genreLabel}</span>
                               )}
                               {tagPreview.map((tag) => (
-                                <span key={tag.id} className="app-tag-radius app-tag-material shrink-0 px-1.5 py-0.5">#{tag.label}</span>
+                                <span
+                                  key={tag.key}
+                                  data-ai-tag={tag.isAi ? 'true' : undefined}
+                                  className={`app-tag-radius app-tag-material shrink-0 px-1.5 py-0.5 ${
+                                    tag.isAi ? '[--app-tag-color:var(--accent-500)]' : ''
+                                  }`}
+                                >
+                                  #{tag.label}
+                                </span>
                               ))}
                             </div>
                           )}

@@ -1,4 +1,6 @@
-export type PublicBookCatalogPlatformId = 'series' | 'kakao' | 'novelpia';
+import { parseDiscoveryTagGraph, type DiscoveryTagGraph } from './discoveryTagGraph.ts';
+import { parseDiscoveryTagSlots, type DiscoveryTagSlots } from './discoveryTagSlots.ts';
+import type { UnifiedDisplayTag } from './discoveryTagSlots.ts';
 
 export const PUBLIC_BOOK_CATALOG_PLATFORM_BITS = {
   series: 1,
@@ -29,11 +31,14 @@ export type PublicBookCatalogManifest = {
   checksums: Record<string, string>;
 };
 
+export type PublicBookCatalogPlatformId = 'series' | 'kakao' | 'novelpia';
+
 export type PublicBookCatalogRecord = {
   id: number;
   platformMask: number;
   canonicalGenreId: number | null;
   tagIds: number[];
+  aiSlotIds?: number[];
   popularityScore: number | null;
   sourceRanks: [number | null, number | null, number | null];
   sourceCounts: [number | null, number | null, number | null];
@@ -61,12 +66,15 @@ export type PublicBookCatalogDataShard = {
   records: PublicBookCatalogRecord[];
   tags: PublicBookCatalogTag[];
   genres: Map<number, string>;
+  tagGraph?: DiscoveryTagGraph;
+  tagSlots?: DiscoveryTagSlots;
 };
 
 export type PublicBookCatalogBook = {
   record: PublicBookCatalogRecord;
   genreLabel: string | null;
   tags: PublicBookCatalogTag[];
+  displayTags?: UnifiedDisplayTag[];
 };
 
 export type PublicBookCatalogSnapshot = {
@@ -76,6 +84,8 @@ export type PublicBookCatalogSnapshot = {
   tags: Map<number, PublicBookCatalogTag>;
   genres: Map<number, string>;
   popularTags: PublicBookCatalogTag[];
+  tagGraph?: DiscoveryTagGraph;
+  tagSlots?: DiscoveryTagSlots;
   deltaGeneration?: string;
 };
 
@@ -263,11 +273,21 @@ const parseRecord = (
     ? Math.round(presentRanks.reduce((sum, rank) => sum + rank, 0) / presentRanks.length)
     : null;
   if (popularityScore !== expectedScore) return null;
+  let aiSlotIds: number[] | undefined;
+  if (value.a !== undefined) {
+    if (!Array.isArray(value.a) || value.a.length > 16) return null;
+    const parsedSlots = value.a.map((candidate) => boundedInteger(candidate, 0, 999));
+    if (parsedSlots.some((slotId) => slotId === null) || new Set(parsedSlots).size !== parsedSlots.length) {
+      return null;
+    }
+    aiSlotIds = parsedSlots as number[];
+  }
   return {
     id,
     platformMask,
     canonicalGenreId,
     tagIds: tagIds as number[],
+    ...(aiSlotIds !== undefined ? { aiSlotIds } : {}),
     popularityScore,
     sourceRanks,
     sourceCounts,
@@ -294,6 +314,8 @@ export const parsePublicBookCatalogDataShard = (
 
   const tags: PublicBookCatalogTag[] = [];
   const genres = new Map<number, string>();
+  let tagGraph: DiscoveryTagGraph | undefined;
+  let tagSlots: DiscoveryTagSlots | undefined;
   if (shard === 0) {
     if (!isObject(value.tags) || !isObject(value.genres)) return null;
     for (const [idText, rawTag] of Object.entries(value.tags)) {
@@ -311,7 +333,28 @@ export const parsePublicBookCatalogDataShard = (
       if (id === null || !label) return null;
       genres.set(id, label);
     }
-  } else if (value.tags !== undefined || value.genres !== undefined) {
+    if (value.tagGraph !== undefined) {
+      if (typeof value.tagGraph !== 'string') return null;
+      try {
+        tagGraph = parseDiscoveryTagGraph(JSON.parse(value.tagGraph));
+      } catch {
+        return null;
+      }
+    }
+    if (value.tagSlots !== undefined) {
+      if (typeof value.tagSlots !== 'string') return null;
+      try {
+        tagSlots = parseDiscoveryTagSlots(JSON.parse(value.tagSlots));
+      } catch {
+        return null;
+      }
+    }
+  } else if (
+    value.tags !== undefined
+    || value.genres !== undefined
+    || value.tagGraph !== undefined
+    || value.tagSlots !== undefined
+  ) {
     return null;
   }
   return {
@@ -322,6 +365,8 @@ export const parsePublicBookCatalogDataShard = (
     records: records as PublicBookCatalogRecord[],
     tags,
     genres,
+    ...(tagGraph ? { tagGraph } : {}),
+    ...(tagSlots ? { tagSlots } : {}),
   };
 };
 

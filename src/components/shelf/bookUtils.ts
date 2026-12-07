@@ -3,9 +3,16 @@ import { getBookTitleFromFileName, getSourceBookFormat, isArchiveFormat } from '
 import type {
   PublicBookCatalogBook,
   PublicBookCatalogPlatformId,
+  PublicBookCatalogSnapshot,
 } from '../../lib/publicBookCatalogSchema.ts';
 import type { PublicBookMetadata } from '../../lib/publicBookMetadataSchema.ts';
 import { getBookDisplayTitle } from '../../lib/bookDisplayTitle.ts';
+import { EMPTY_TAG_GRAPH } from '../../lib/discoveryTagGraph.ts';
+import {
+  matchesShelfAiSlot,
+  matchesShelfPlatformTag,
+  type UnifiedDisplayTag,
+} from '../../lib/discoveryTagSlots.ts';
 
 export type ShelfSortMode = 'alpha' | 'recent' | 'popularity';
 export type ShelfViewMode = 'simple' | 'grid' | 'list';
@@ -16,12 +23,14 @@ export type ShelfFilters = {
   sources: ShelfSourceFilter[];
   genreIds: number[];
   tagIds: number[];
+  aiSlotIds?: number[];
 };
 export const EMPTY_SHELF_FILTERS: ShelfFilters = {
   formats: [],
   sources: [],
   genreIds: [],
   tagIds: [],
+  aiSlotIds: [],
 };
 
 export const getVisibleBookInfoCatalogTags = (catalog?: PublicBookCatalogBook) => (
@@ -29,6 +38,16 @@ export const getVisibleBookInfoCatalogTags = (catalog?: PublicBookCatalogBook) =
     .filter((tag) => tag.label !== catalog.genreLabel)
     ?? []
 );
+
+export const getShelfDisplayTags = (catalog?: PublicBookCatalogBook): UnifiedDisplayTag[] => {
+  if (!catalog) return [];
+  if (catalog.displayTags) return catalog.displayTags;
+  return getVisibleBookInfoCatalogTags(catalog).map((tag) => ({
+    key: `p:${tag.id}`,
+    label: tag.label,
+    isAi: false,
+  }));
+};
 export const canRequestPublicBookMetadata = (
   catalog: PublicBookCatalogBook | undefined,
   catalogState: 'idle' | 'loading' | 'ready' | 'error',
@@ -143,7 +162,11 @@ const sourceBits: Record<PublicBookCatalogPlatformId, number> = {
 };
 
 export const getActiveShelfFilterCount = (filters: ShelfFilters) => (
-  filters.formats.length + filters.sources.length + filters.genreIds.length + filters.tagIds.length
+  filters.formats.length
+  + filters.sources.length
+  + filters.genreIds.length
+  + filters.tagIds.length
+  + (filters.aiSlotIds?.length ?? 0)
 );
 
 export const getShelfFilterKey = (filters: ShelfFilters) => [
@@ -151,11 +174,13 @@ export const getShelfFilterKey = (filters: ShelfFilters) => [
   [...filters.sources].sort().join(','),
   [...filters.genreIds].sort((a, b) => a - b).join(','),
   [...filters.tagIds].sort((a, b) => a - b).join(','),
+  [...(filters.aiSlotIds ?? [])].sort((a, b) => a - b).join(','),
 ].join('|');
 
 export const matchesShelfFilters = (
   prepared: PreparedShelfBook,
   filters: ShelfFilters,
+  catalog?: PublicBookCatalogSnapshot | null,
 ) => {
   if (filters.formats.length > 0) {
     // Keep converted TXT books in their original format; legacy entries use filename/MIME.
@@ -181,7 +206,33 @@ export const matchesShelfFilters = (
     ) return false;
   }
   if (filters.tagIds.length > 0) {
-    if (!record || !filters.tagIds.every((tagId) => record.tagIds.includes(tagId))) {
+    if (!record) return false;
+    const tagGraph = catalog?.tagGraph ?? EMPTY_TAG_GRAPH;
+    const tagSlots = catalog?.tagSlots;
+    const tagLabels = prepared.catalog?.tags.map((tag) => tag.label);
+    const matchesAllTags = filters.tagIds.every((tagId) => matchesShelfPlatformTag(
+      record.tagIds,
+      record.aiSlotIds,
+      tagId,
+      catalog?.tags.get(tagId)?.label,
+      tagSlots,
+      tagGraph,
+      tagLabels,
+    ));
+    if (!matchesAllTags) return false;
+  }
+  const aiSlotIds = filters.aiSlotIds ?? [];
+  if (aiSlotIds.length > 0) {
+    if (!record || !catalog?.tagSlots) return false;
+    const tagLabels = prepared.catalog?.tags.map((tag) => tag.label) ?? [];
+    const tagGraph = catalog.tagGraph ?? EMPTY_TAG_GRAPH;
+    if (!aiSlotIds.every((slotId) => matchesShelfAiSlot(
+      tagLabels,
+      record.aiSlotIds,
+      slotId,
+      catalog.tagSlots!,
+      tagGraph,
+    ))) {
       return false;
     }
   }
@@ -217,13 +268,14 @@ export const filterAndSortPreparedBooks = (
   sortMode: ShelfSortMode,
   priorityBookIds: readonly string[] = [],
   filters: ShelfFilters = EMPTY_SHELF_FILTERS,
+  catalog?: PublicBookCatalogSnapshot | null,
 ) => {
   const normalizedKeyword = normalizeBookSearchText(searchKeyword);
   const priorityRanks = new Map(priorityBookIds.map((bookId, index) => [bookId, index]));
 
   return books
     .filter((prepared) => (
-      matchesShelfFilters(prepared, filters)
+      matchesShelfFilters(prepared, filters, catalog)
       && (!normalizedKeyword
         || prepared.normalizedTitle.includes(normalizedKeyword)
         || normalizeBookSearchText(getBookDisplayTitle(prepared.book.name)).includes(normalizedKeyword))

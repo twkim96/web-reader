@@ -5,6 +5,7 @@ import { registerHooks } from 'node:module';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createDiscoveryLoader, getGroupedBookDiscovery, getRelatedDiscoveryBooks, groupDiscoveryBooks, loadBookDiscovery, parseDiscoveryIndex } from '../src/lib/bookDiscovery.ts';
 import { recommendDiscoveryBooks } from '../src/lib/bookRecommendations.ts';
+import { parseDiscoveryTagGraph } from '../src/lib/discoveryTagGraph.ts';
 import { cacheReadBookMetadata, readCachedReadBookMetadata as readCachedMatches } from '../src/lib/readBookMetadataCache.ts';
 import { buildLocalReviewReading, buildPersonalBookReading, getWorkReadingTitles } from '../src/lib/bookDetail.ts';
 import { platformWorkKey } from '../src/lib/readBooks.ts';
@@ -160,13 +161,22 @@ test('related books rank distinctive shared tags and skip the current work and i
     'both', 'rare', ...Array.from({ length: 10 }, (_, i) => `common-${i}`),
   ]);
   assert.deepEqual(getRelatedDiscoveryBooks(books, byId.get('untagged')), []);
+  // The tag index is cached per dictionary: the same rows read with another one merge tags.
+  assert.ok(!getRelatedDiscoveryBooks(books, byId.get('rare')).some(({ id }) => id.startsWith('common-')));
+  const merged = parseDiscoveryTagGraph(aliasGraph([['마법', '모험']]));
+  assert.ok(getRelatedDiscoveryBooks(books, byId.get('rare'), 0, merged).some(({ id }) => id.startsWith('common-')));
+});
+
+const aliasGraph = (groups) => ({
+  version: 'test', synonymWeight: 0.95, concepts: groups.map(([label, ...aliases]) => [label, aliases, []]),
 });
 
 test('home recommendations combine both lists across tag spellings and apply the popularity cutoff', () => {
   const row = (id, tags, popularity, link = id) => [
     id, id, null, [['series', `https://books.example/${link}`]], 0, tags, popularity, null,
   ];
-  const catalog = parseDiscoveryIndex({ ...index, tags: ['회귀', '회귀물', '빙의물', '빙의', '환생', '전략적 성장', '전략적성장'], books: [
+  // Spelling variants are merged by the published tag dictionary, not by hardcoded aliases.
+  const catalog = parseDiscoveryIndex({ ...index, tagGraph: aliasGraph([['회귀', '회귀물'], ['빙의', '빙의물']]), tags: ['회귀', '회귀물', '빙의물', '빙의', '환생', '전략적 성장', '전략적성장'], books: [
     row('a-saved', [0, 1, 5], 8_000), row('z-saved-edition', [1], 8_000, 'a-saved'),
     row('read', [2], 8_000), row('both', [1, 3], 4_300), row('read-like', [3], 6_000),
     row('space-variant', [6], 6_000), row('low-popularity', [0, 3, 6], 4_299),
@@ -196,7 +206,7 @@ test('home recommendations prefer fewer extra tags for equal matches and keep a 
 
 test('home recommendations prefer two supported tags over an isolated rare match', () => {
   const row = (id, tags, popularity) => [id, id, null, [['series', `https://books.example/${id}`]], 0, tags, popularity, null];
-  const catalog = parseDiscoveryIndex({ ...index, tags: ['탑등반', '생존', '설원 전투', '탑등반물'], books: [
+  const catalog = parseDiscoveryIndex({ ...index, tagGraph: aliasGraph([['탑등반', '탑등반물']]), tags: ['탑등반', '생존', '설원 전투', '탑등반물'], books: [
     row('saved', [0, 1, 2], 8_000),
     row('two-matches', [3, 1], 7_000),
     row('only-rare', [2], 8_000),
