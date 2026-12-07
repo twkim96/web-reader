@@ -135,6 +135,57 @@ test('discovery completes Korean tag initials by title count in a horizontal row
   await expect(books).toHaveCount(1);
 });
 
+test('discovery selects the first hashtag with Space and removes only the previous chip with Backspace', async ({ page }) => {
+  await page.route('**/catalog/discovery.v1.json', route => route.fulfill({ json: {
+    schemaVersion: 1, generation: 'tag-keyboard', genres: [], tags: ['공포', '기품', '괴담'],
+    books: [[0, 2], [0, 1]].map((tags, index) => [
+      `keyboard-${index}`, `키보드 검색 도서 ${index}`, null,
+      [['series', `https://example.test/keyboard/${index}`]], null, tags, 100 - index, null,
+    ]),
+  } }));
+  await page.goto('/#mypage/discover');
+  const search = page.getByRole('textbox', { name: '도서 제목, 작가 또는 태그 검색' });
+  const suggestions = page.getByRole('group', { name: '태그 자동완성' });
+  const removeHorror = page.getByRole('button', { name: '#공포 제거' });
+  const removeGhost = page.getByRole('button', { name: '#괴담 제거' });
+
+  await search.fill('#ㄱㅍ');
+  await expect(suggestions.getByRole('button').first()).toHaveText('#공포 2권');
+  await search.press('Space');
+  await expect(removeHorror).toBeVisible();
+  await expect(search).toHaveValue('');
+
+  await search.fill('#괴담');
+  const insertSpace = (isComposing = false) => search.evaluate((input, composing) => !input.dispatchEvent(new InputEvent('beforeinput', {
+    bubbles: true, cancelable: true, inputType: 'insertText', data: ' ', isComposing: composing,
+  })), isComposing);
+  expect(await insertSpace(true)).toBe(false);
+  await expect(removeGhost).toHaveCount(0);
+  expect(await insertSpace()).toBe(true);
+  await expect(removeGhost).toBeVisible();
+  await expect(search).toHaveValue('');
+
+  await search.fill('마법');
+  await search.press('Backspace');
+  await expect(search).toHaveValue('마');
+  await expect(removeGhost).toBeVisible();
+  await search.evaluate((input: HTMLInputElement) => input.setSelectionRange(0, 0));
+  await search.press('Backspace');
+  await expect(removeGhost).toHaveCount(0);
+  await expect(removeHorror).toBeVisible();
+  await expect(search).toHaveValue('마');
+
+  await search.fill('');
+  const removedByMobile = await search.evaluate((input) => !input.dispatchEvent(new InputEvent('beforeinput', {
+    bubbles: true, cancelable: true, inputType: 'deleteContentBackward',
+  })));
+  expect(removedByMobile).toBe(true);
+  await expect(removeHorror).toHaveCount(0);
+  await search.fill('제목');
+  await search.press('Space');
+  await expect(search).toHaveValue('제목 ');
+});
+
 test('long tag autocomplete stays selectable past its first batch', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const tags = Array.from({ length: 90 }, (_, index) => `가나다 ${String(index).padStart(2, '0')}`);

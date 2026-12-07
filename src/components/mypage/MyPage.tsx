@@ -2,7 +2,7 @@
 
 import type { SharedDriveConnection } from './SharedDriveImport';
 
-import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Archive, AtSign, BookCopy, BookOpen, ChartNoAxesColumn, Check, Cloud, Compass, Hash, House, Library, LockKeyhole, Plus, Search, Settings2, X } from 'lucide-react';
 import type { Book, ThemeClasses, UserProgress } from '../../types';
 import { isGuestOwner, type OwnerKey } from '../../lib/ownerIdentity';
@@ -587,10 +587,10 @@ export function MyPage(props: Props) {
     return wishlist.entries.map(({ book }) => book).sort(bookOrder[wishlistSort]);
   }, [bookId, tab, wishlist.entries, wishlistSort]);
   const results = discovering ? discoveryResults : wishlistResults;
-  const addTag = (name: string) => {
+  const addTag = (name: string, clearQuery = tagMode) => {
     if (!name) return;
     setSelectedTags((current) => current.includes(name) ? current : [...current, name]);
-    if (tagMode) setQuery('');
+    if (clearQuery) setQuery('');
     setVisibleCount(60);
     discoverySearchRef.current?.focus();
   };
@@ -619,15 +619,46 @@ export function MyPage(props: Props) {
     navigate('discover', preset, search);
     discoverySearchRef.current?.focus();
   };
-  const firstSuggestion = () => {
-    if (!searchPending) return suggestions[0]?.label;
-    const value = query.trim().slice(1);
-    if (tagMode && discoveryList) {
+  const firstSuggestion = (input = query) => {
+    if (input === query && !searchPending) return suggestions[0]?.label;
+    const trimmed = input.trim();
+    const value = trimmed.slice(1);
+    if (trimmed.startsWith('#') && discoveryList) {
       return searchPublicBookCatalogTags(discoveryList.catalogTags, normalizeShelfTagQuery(value), Infinity)
         .find(({ label }) => !selectedTags.includes(label))?.label;
     }
-    if (authorMode && catalog && !exactAuthor) return searchDiscoveryAuthors(catalog, value)[0]?.label;
+    if (trimmed.startsWith('@') && catalog && !exactAuthor) return searchDiscoveryAuthors(catalog, value)[0]?.label;
   };
+  const selectTagAtInputEnd = (input: HTMLInputElement) => {
+    const { value, selectionStart, selectionEnd } = input;
+    if (selectionStart !== value.length || selectionEnd !== value.length || !/^#\s*\S/.test(value.trim())) return false;
+    const label = firstSuggestion(value);
+    if (!label) return false;
+    addTag(label, true);
+    return true;
+  };
+  const removePreviousTag = (input: HTMLInputElement) => {
+    const previous = selectedTags.at(-1);
+    if (!previous || input.selectionStart !== 0 || input.selectionEnd !== 0) return false;
+    removeTag(previous);
+    return true;
+  };
+  const handleSearchBeforeInput = useEffectEvent((event: InputEvent) => {
+    if (event.isComposing || !event.cancelable) return;
+    const input = event.currentTarget as HTMLInputElement;
+    // Some mobile keyboards send beforeinput without a usable keydown.
+    if ((event.inputType === 'insertText' && event.data === ' ' && selectTagAtInputEnd(input))
+      || (event.inputType === 'deleteContentBackward' && removePreviousTag(input))) {
+      event.preventDefault();
+    }
+  });
+  useEffect(() => {
+    const input = discoverySearchRef.current;
+    if (!input) return;
+    const beforeInput = (event: InputEvent) => handleSearchBeforeInput(event);
+    input.addEventListener('beforeinput', beforeInput);
+    return () => input.removeEventListener('beforeinput', beforeInput);
+  }, [discovering, bookId]);
   const detailLabel = tabLabels[tab];
   const activeGroup = primaryMenu.find(({ tabs }) => tabs.some((id) => id === (showRecommendationList ? 'overview' : tab)));
   const sectionTabs = tab === 'browse'
@@ -883,9 +914,29 @@ export function MyPage(props: Props) {
                   </button>
                 ))}
                 <input ref={discoverySearchRef} aria-label="도서 제목, 작가 또는 태그 검색" value={query}
-                  onChange={(event) => { setQuery(event.target.value); setExactAuthor(false); setVisibleCount(60); }}
+                  onChange={(event) => {
+                    const input = event.target;
+                    const edit = event.nativeEvent as InputEvent;
+                    if (!edit?.isComposing && edit?.inputType === 'insertText' && edit.data?.endsWith(' ')
+                      && input.value.endsWith(' ') && selectTagAtInputEnd(input)) return;
+                    setQuery(input.value);
+                    setExactAuthor(false);
+                    setVisibleCount(60);
+                  }}
+                  onCompositionEnd={(event) => {
+                    if (event.data.endsWith(' ') && event.currentTarget.value.endsWith(' ')) {
+                      selectTagAtInputEnd(event.currentTarget);
+                    }
+                  }}
                   onKeyDown={(event) => {
-                    if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+                    if (event.key === ' ' && !event.altKey && !event.ctrlKey && !event.metaKey
+                      && selectTagAtInputEnd(event.currentTarget)) {
+                      event.preventDefault();
+                    } else if (event.key === 'Backspace' && !event.altKey && !event.ctrlKey && !event.metaKey
+                      && removePreviousTag(event.currentTarget)) {
+                      event.preventDefault();
+                    } else if (event.key === 'Enter') {
                       const label = firstSuggestion();
                       if (!label) return;
                       event.preventDefault();
