@@ -28,6 +28,7 @@ import {
 import {
   getDiscoveryTagSlots,
   getGroupedBookDiscovery,
+  getMaterialDiscoveryBooks,
   getRelatedDiscoveryBooks,
   parseDiscoveryIndex,
 } from '../src/lib/bookDiscovery.ts';
@@ -204,7 +205,7 @@ test('getUnifiedDisplayTags puts searchable AI tags first and removes duplicate 
   assert.deepEqual(ranked.map(({ label }) => label), ['정통 판타지', '코믹', '괴담', '복수']);
 });
 
-test('recommendations and related books include 0-platform-tag AI works and weight core slots', () => {
+test('recommendations and related books match exact searchable AI values and fall back for untagged seeds', () => {
   const index = {
     schemaVersion: 1,
     generation: 'rec-ai',
@@ -213,10 +214,10 @@ test('recommendations and related books include 0-platform-tag AI works and weig
     tagGraph: publishedGraph,
     tagSlots: publishedSlots,
     books: [
-      ['seed-ai', 'AI만 있는 책', null, [['series', 'https://books.example/seed']], 0, [], 9000, 100],
+      ['seed-ai', 'AI 태그가 있는 책', null, [['series', 'https://books.example/seed']], 0, [2], 9000, 100],
       ['match-ai', 'AI 일치작', null, [['series', 'https://books.example/match-ai']], 0, [], 8000, 100],
-      ['match-plat', '플랫폼 공포작', null, [['kakao', 'https://books.example/match-plat']], 0, [2], 8000, 100],
-      ['stem-only', '줄기만 겹침', null, [['series', 'https://books.example/stem']], 0, [], 9000, 100],
+      ['match-plat', '플랫폼 공포작', null, [['kakao', 'https://books.example/match-plat']], 0, [1, 2], 8000, 100],
+      ['stem-only', '줄기만 겹침', null, [['series', 'https://books.example/stem']], 0, [1], 9000, 100],
     ],
     aiSlots: [
       [1, 3, 5],
@@ -232,13 +233,13 @@ test('recommendations and related books include 0-platform-tag AI works and weig
   assert.equal(getDiscoveryTagSlots(grouped.books).version, 's-v1');
 
   const seed = grouped.byId.get('seed-ai');
-  const recs = recommendDiscoveryBooks(rows, [seed], []).map(({ id }) => id);
-  assert.deepEqual(recs, ['match-ai', 'match-plat']);
-  assert.equal(recs.includes('stem-only'), false);
+  const platformOnly = grouped.byId.get('match-plat');
+  assert.deepEqual(recommendDiscoveryBooks(rows, [seed], []).map(({ id }) => id), ['match-ai']);
+  assert.deepEqual(recommendDiscoveryBooks(rows, [seed, platformOnly], []).map(({ id }) => id), ['match-ai']);
+  assert.deepEqual(recommendDiscoveryBooks(rows, [platformOnly], []).map(({ id }) => id), ['seed-ai', 'stem-only']);
 
-  const related = getRelatedDiscoveryBooks(grouped.books, seed, 0, grouped.tagGraph, grouped.tagSlots).map(({ id }) => id);
-  assert.deepEqual(related, ['match-ai', 'match-plat']);
-  assert.equal(related.includes('stem-only'), false);
+  assert.deepEqual(getRelatedDiscoveryBooks(grouped.books, seed).map(({ id }) => id), ['match-ai']);
+  assert.deepEqual(getRelatedDiscoveryBooks(grouped.books, platformOnly).map(({ id }) => id), ['seed-ai', 'stem-only']);
 
   const warn = console.warn;
   const warnings = [];
@@ -252,6 +253,32 @@ test('recommendations and related books include 0-platform-tag AI works and weig
     console.warn = warn;
   }
   assert.equal(warnings.length, 1);
+});
+
+test('related rank favors setting and mood, then materials require an exact shared AI value', () => {
+  const vocabulary = parseDiscoveryTagSlots({
+    ...publishedSlots,
+    values: [...publishedSlots.values, [4, '시스템', ['시스템'], []]],
+  });
+  const book = (id, aiSlots, tags = []) => ({ id, aiSlots, tags, title: id, platforms: [], genre: null, popularity: 8000 });
+  const current = book('current', [1, 2, 3, 6, 7]);
+  const setting = book('setting', [1]);
+  const mood = book('mood', [3]);
+  const intro = book('intro', [2]);
+  const material = book('material', [6]);
+  const books = [current, setting, mood, intro, material];
+  assert.deepEqual(getRelatedDiscoveryBooks(books, current, 0, graph, vocabulary), [setting, mood, material, intro]);
+
+  const both = book('both', [6, 7]);
+  const commonWithMood = book('common-with-mood', [3, 7]);
+  const common = book('common', [7]);
+  const candidates = [current, setting, mood, intro, both, material, commonWithMood, common,
+    book('platform-material-only', [1, 2, 3], ['크툴루', '시스템'])];
+  const second = getMaterialDiscoveryBooks(candidates, current, [both], 0, vocabulary);
+  assert.deepEqual(second.labels, ['크툴루', '시스템']);
+  assert.deepEqual(second.books, [commonWithMood, material, common]);
+  assert.deepEqual(getMaterialDiscoveryBooks(candidates, mood, [], 0, vocabulary), { labels: [], books: [] });
+  assert.deepEqual(getMaterialDiscoveryBooks(candidates, current, [both, material, commonWithMood, common], 0, vocabulary).books, []);
 });
 
 test('BookCard displays AI tags first in accent color while keeping metadata request active when platform tags are absent', () => {

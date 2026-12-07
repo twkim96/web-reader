@@ -587,54 +587,33 @@ export function rankUnifiedDisplayTagsForSearch(
   return [...tags].sort((a, b) => rank(a) - rank(b));
 }
 
-export const AI_SLOT_RECOMMENDATION_WEIGHTS: Readonly<Record<string, number>> = {
+const aiSlotRecommendationWeights: Readonly<Record<string, number>> = {
   무대: 1.2,
-  분위기: 1.0,
+  분위기: 1.1,
   도입: 0.85,
   소재: 0.9,
 };
 
-/**
- * Independent weighted feature vector combining raw platform concepts (`concept:<key>`)
- * and searchable AI slot values (`ai:<id>`). For AI-judged books missing the corresponding
- * platform tag, also bridges into the concept feature at weight 0.85 so unjudged books remain
- * comparable without double-counting when both exist.
- */
+export type RecommendationTagSource = DiscoveryTagSlots | DiscoveryTagGraph;
+export type RecommendationFeatureKey = number | string;
+
 export function getRecommendationFeatures(
   platformTags: readonly string[],
   aiSlotIds: readonly number[] | undefined,
-  slots: DiscoveryTagSlots = EMPTY_TAG_SLOTS,
-  graph: DiscoveryTagGraph = EMPTY_TAG_GRAPH,
-): Map<string, number> {
-  const features = new Map<string, number>();
-  const platformConcepts = new Set<string>();
-  for (const tag of platformTags) {
-    const concept = conceptTagKey(graph, tag);
-    if (!concept) continue;
-    platformConcepts.add(concept);
-    features.set(concept, 1.0);
-  }
-
-  if (aiSlotIds?.length && slots.values.length) {
-    for (const id of aiSlotIds) {
-      const value = slots.values[id];
-      if (!value || !value.searchable) continue;
-      const slotWeight = AI_SLOT_RECOMMENDATION_WEIGHTS[value.slotName] ?? 0.9;
-      features.set(`ai:${id}`, slotWeight);
-
-      const matchedByPlatform = value.searchKeys.some((sk) => platformConcepts.has(conceptTagKey(graph, sk)) || platformConcepts.has(sk));
-      if (!matchedByPlatform) {
-        const bridgeTarget = value.searchKeys.length > 1
-          ? value.searchKeys[value.searchKeys.length - 1]
-          : value.searchKeys[0] ?? value.label;
-        const bridgeKey = conceptTagKey(graph, bridgeTarget);
-        if (bridgeKey && !features.has(bridgeKey)) {
-          features.set(bridgeKey, 0.85);
-        }
-      }
+  source: RecommendationTagSource,
+) {
+  const features = new Map<RecommendationFeatureKey, number>();
+  if ('searchableValues' in source) {
+    for (const id of aiSlotIds ?? []) {
+      const value = source.values[id];
+      if (value?.searchable) features.set(id, aiSlotRecommendationWeights[value.slotName] ?? 0.9);
+    }
+  } else {
+    for (const tag of platformTags) {
+      const concept = conceptTagKey(source, tag);
+      if (concept) features.set(concept, 1);
     }
   }
-
   return features;
 }
 

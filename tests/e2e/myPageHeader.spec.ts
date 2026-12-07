@@ -472,7 +472,7 @@ test('home keeps a saved recommendation in place until leaving My Page', async (
   await expect(cards.first()).toHaveAccessibleName('다른 회귀 도서');
 });
 
-test('mobile book detail scrolls related covers and opens the selected work from the same catalog', async ({ page }) => {
+test('mobile book detail scrolls related covers and opens a material match from the same catalog', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   let catalogRequests = 0;
   const openedReviews = new Set<string>();
@@ -480,11 +480,17 @@ test('mobile book detail scrolls related covers and opens the selected work from
     catalogRequests += 1;
     return route.fulfill({ json: {
       schemaVersion: 1, generation: 'related-books', genres: [], tags: ['모험'],
-      books: Array.from({ length: 15 }, (_, i) => [
+      tagSlots: {
+        version: 'detail-recommendations', searchRulesVersion: 2,
+        slots: [['무대', 1, true], ['분위기', 1, true], ['소재', 2, true]],
+        values: [[0, '모험', [], []], [1, '긴장감', [], []], [2, '크툴루', [], []], [2, '시스템', [], []]],
+      },
+      books: Array.from({ length: 18 }, (_, i) => [
         `related-${i}`, `모험 도서 ${i}`, null,
         [['series', `https://example.test/related/${i}`], ['kakao', `https://example.test/kakao/related/${i}`]],
         null, [0], 100 - i, null,
       ]),
+      aiSlots: [[0, 1, 2, 3], ...Array.from({ length: 13 }, () => [0, 1]), [2], [2], [3], [3]],
     } });
   });
   await page.route('**/api/book-reviews?*', route => {
@@ -505,6 +511,12 @@ test('mobile book detail scrolls related covers and opens the selected work from
   const row = page.getByRole('list', { name: '연관 도서 가로 목록' });
   await expect(row.getByRole('link')).toHaveCount(12);
   await expect(row.getByRole('link', { name: '모험 도서 0' })).toHaveCount(0);
+  const materialRow = page.getByRole('list', { name: '크툴루, 시스템 소재 작품 가로 목록' });
+  await expect(materialRow.getByRole('link')).toHaveCount(4);
+  for (const suffix of [14, 15, 16, 17]) {
+    await expect(materialRow.getByRole('link', { name: `모험 도서 ${suffix}`, exact: true })).toBeVisible();
+    await expect(row.getByRole('link', { name: `모험 도서 ${suffix}`, exact: true })).toHaveCount(0);
+  }
   expect(await row.evaluate(list => list.scrollWidth > list.clientWidth)).toBe(true);
   await row.scrollIntoViewIfNeeded();
   const box = (await row.boundingBox())!;
@@ -516,9 +528,9 @@ test('mobile book detail scrolls related covers and opens the selected work from
   await expect(page).toHaveURL(/#mypage\/book\/related-0$/);
   await expect.poll(() => [...openedReviews]).toEqual(['related-0']);
 
-  await row.getByRole('link', { name: '모험 도서 12', exact: true }).click();
-  await expect(page.getByRole('region', { name: '도서 기본정보' }).getByRole('heading', { name: '모험 도서 12' })).toBeVisible();
-  await expect.poll(() => [...openedReviews]).toEqual(['related-0', 'related-12']);
+  await materialRow.getByRole('link', { name: '모험 도서 16', exact: true }).click();
+  await expect(page.getByRole('region', { name: '도서 기본정보' }).getByRole('heading', { name: '모험 도서 16' })).toBeVisible();
+  await expect.poll(() => [...openedReviews]).toEqual(['related-0', 'related-16']);
   await page.getByRole('button', { name: '도서 목록으로 돌아가기' }).click();
   await expect(page).toHaveURL(/#mypage\/book\/related-0$/);
   expect(catalogRequests).toBe(1);

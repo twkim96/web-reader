@@ -2,8 +2,8 @@ import { getGroupedBookDiscovery, resolveReadBookDiscovery, type DiscoveryBook }
 import { sampleDiscoveryBooks, weightDiscoveryPlatformMix } from './discoveryCandidateWeights';
 import { MY_PAGE_DASHBOARD_BOOK_LIMIT } from './myPageSocial';
 import { platformWorkKey, type ReadBook } from './readBooks';
-import { EMPTY_TAG_GRAPH, parseDiscoveryTagGraph, type DiscoveryTagGraph } from './discoveryTagGraph';
-import { getRecommendationFeatures, type DiscoveryTagSlots } from './discoveryTagSlots';
+import { EMPTY_TAG_GRAPH, parseDiscoveryTagGraph } from './discoveryTagGraph';
+import { getRecommendationFeatures, type RecommendationFeatureKey, type RecommendationTagSource } from './discoveryTagSlots';
 
 const minimumPopularity = 4_300;
 const maximumRecommendationCandidates = 50;
@@ -32,21 +32,19 @@ type Candidate = { book: DiscoveryBook; featureWeight: number; tagCountWeight: n
 type TagEntry = { specificity: number; candidates: Candidate[] };
 const tagIndexCache = new WeakMap<
   readonly DiscoveryBook[],
-  WeakMap<DiscoveryTagGraph, WeakMap<DiscoveryTagSlots, Map<string, TagEntry>>>
+  WeakMap<RecommendationTagSource, Map<RecommendationFeatureKey, TagEntry>>
 >();
 
-function getTagIndex(books: readonly DiscoveryBook[], graph: DiscoveryTagGraph, slots: DiscoveryTagSlots) {
-  let byGraph = tagIndexCache.get(books);
-  if (!byGraph) tagIndexCache.set(books, byGraph = new WeakMap());
-  let bySlots = byGraph.get(graph);
-  if (!bySlots) byGraph.set(graph, bySlots = new WeakMap());
-  const cached = bySlots.get(slots);
+function getTagIndex(books: readonly DiscoveryBook[], source: RecommendationTagSource) {
+  let bySource = tagIndexCache.get(books);
+  if (!bySource) tagIndexCache.set(books, bySource = new WeakMap());
+  const cached = bySource.get(source);
   if (cached) return cached;
 
-  const counts = new Map<string, { frequency: number; candidates: Candidate[] }>();
+  const counts = new Map<RecommendationFeatureKey, { frequency: number; candidates: Candidate[] }>();
   let taggedBookCount = 0;
   for (const book of books) {
-    const features = getRecommendationFeatures(book.tags, book.aiSlots, slots, graph);
+    const features = getRecommendationFeatures(book.tags, book.aiSlots, source);
     if (!features.size) continue;
     taggedBookCount += 1;
     const extraFeatures = Math.max(0, features.size - 6);
@@ -60,14 +58,28 @@ function getTagIndex(books: readonly DiscoveryBook[], graph: DiscoveryTagGraph, 
       counts.set(featureKey, entry);
     }
   }
-  const tags = new Map<string, TagEntry>();
+  const tags = new Map<RecommendationFeatureKey, TagEntry>();
   for (const [featureKey, { frequency, candidates }] of counts) {
     // Smoothing caps the advantage of tags with very few examples.
     const specificity = 0.5 + Math.log((taggedBookCount + tagFrequencySmoothing) / (frequency + tagFrequencySmoothing));
     tags.set(featureKey, { specificity, candidates });
   }
-  bySlots.set(slots, tags);
+  bySource.set(source, tags);
   return tags;
+}
+
+function getSeedInterests(seeds: ReadonlySet<DiscoveryBook>, source: RecommendationTagSource) {
+  const interests = new Map<RecommendationFeatureKey, number>();
+  for (const book of seeds) {
+    const features = getRecommendationFeatures(book.tags, book.aiSlots, source);
+    if (!features.size) continue;
+    // A book with more labels should have less influence per feature.
+    const contribution = 1 / Math.sqrt(features.size);
+    for (const [featureKey, featureWeight] of features) {
+      interests.set(featureKey, (interests.get(featureKey) ?? 0) + contribution * featureWeight);
+    }
+  }
+  return interests;
 }
 
 export function recommendDiscoveryBooks(
@@ -93,19 +105,12 @@ export function recommendDiscoveryBooks(
     ...[...new Set(saved)].slice(0, MY_PAGE_DASHBOARD_BOOK_LIMIT),
     ...[...new Set(read)].slice(0, MY_PAGE_DASHBOARD_BOOK_LIMIT),
   ]);
-  const interests = new Map<string, number>();
-  for (const book of seeds) {
-    const features = getRecommendationFeatures(book.tags, book.aiSlots, tagSlots, tagGraph);
-    if (!features.size) continue;
-    // A book with more labels should have less influence per feature.
-    const contribution = 1 / Math.sqrt(features.size);
-    for (const [featureKey, featureWeight] of features) {
-      interests.set(featureKey, (interests.get(featureKey) ?? 0) + contribution * featureWeight);
-    }
-  }
+  const aiInterests = getSeedInterests(seeds, tagSlots);
+  const source = aiInterests.size ? tagSlots : tagGraph;
+  const interests = aiInterests.size ? aiInterests : getSeedInterests(seeds, source);
   if (!interests.size) return [];
 
-  const tags = getTagIndex(grouped.books, tagGraph, tagSlots);
+  const tags = getTagIndex(grouped.books, source);
   const scores = new Map<DiscoveryBook, number>();
   for (const [featureKey, count] of interests) {
     const entry = tags.get(featureKey);

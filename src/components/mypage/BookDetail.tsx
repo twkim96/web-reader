@@ -4,7 +4,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, Bookmark as BookmarkIcon, Check, ChevronDown, Heart, Star } from 'lucide-react';
 import type { Book, UserProgress } from '../../types';
 import { buildLocalReviewReading, buildPersonalBookReading, getWorkReadingTitles } from '../../lib/bookDetail';
-import { getDiscoveryAuthorBooks, getDiscoveryTagGraph, getDiscoveryTagSlots, getGroupedBookDiscovery, getRelatedDiscoveryBooks, loadDiscoverySynopsis, type DiscoveryBook } from '../../lib/bookDiscovery';
+import { getDiscoveryAuthorBooks, getDiscoveryTagGraph, getDiscoveryTagSlots, getGroupedBookDiscovery, getMaterialDiscoveryBooks, getRelatedDiscoveryBooks, loadDiscoverySynopsis, type DiscoveryBook } from '../../lib/bookDiscovery';
 import { getUnifiedDisplayTags } from '../../lib/discoveryTagSlots';
 import { useLocalReadingReportSessions } from '../../hooks/useLocalReadingReportSessions';
 import { isGuestOwner, type OwnerKey } from '../../lib/ownerIdentity';
@@ -151,18 +151,14 @@ export function BookDetail({ bookId, discovery, readBook, ownerKey, sharedDrive,
     () => (relatedCatalog ? getGroupedBookDiscovery(relatedCatalog) : null),
     [relatedCatalog],
   );
-  const relatedBooks = useMemo(() => {
-    if (!groupedRelated || !relatedBookId) return [];
-    const current = groupedRelated.byId.get(relatedBookId);
-    return current
-      ? getRelatedDiscoveryBooks(
-          groupedRelated.books,
-          current,
-          rotationSeed,
-          groupedRelated.tagGraph,
-          groupedRelated.tagSlots,
-        )
-      : [];
+  const relatedRows = useMemo(() => {
+    if (!groupedRelated || !relatedBookId) return null;
+    const { books: groupedBooks, byId } = groupedRelated;
+    const current = byId.get(relatedBookId);
+    if (!current) return null;
+    const related = getRelatedDiscoveryBooks(groupedBooks, current, rotationSeed);
+    const material = getMaterialDiscoveryBooks(groupedBooks, current, related, rotationSeed);
+    return { related, material };
   }, [groupedRelated, relatedBookId, rotationSeed]);
   const authorBooks = useMemo(() => {
     if (!relatedCatalog || !author) return [];
@@ -395,7 +391,10 @@ export function BookDetail({ bookId, discovery, readBook, ownerKey, sharedDrive,
       )}
       {Boolean(historyResult?.failed.size) && <p role="status" className="text-sm opacity-65">일부 독서 기록을 연결하지 못했습니다. <button type="button" className="text-accent-500" onClick={() => retryHistoryMetadata((value) => value + 1)}>기록 다시 연결</button></p>}
       {historyFailed && <p role="status" className="text-sm opacity-65">내 독서 기록을 불러오지 못했습니다.</p>}
-      {relatedBooks.length > 0 && <DashboardBookRow title="연관 도서" books={relatedBooks} onOpenBook={onOpenRelatedBook}
+      {relatedRows && relatedRows.related.length > 0 && <DashboardBookRow title="연관 도서" books={relatedRows.related} onOpenBook={onOpenRelatedBook}
+        compact coverLoading="direct-with-proxy-fallback" />}
+      {relatedRows && relatedRows.material.books.length > 0 && <DashboardBookRow
+        title={`${relatedRows.material.labels.join(', ')} 소재 작품`} books={relatedRows.material.books} onOpenBook={onOpenRelatedBook}
         compact coverLoading="direct-with-proxy-fallback" />}
       {author && authorBooks.length > 0 && <DashboardBookRow title={`${author} 작가의 도서`} books={authorBooks} onOpenBook={onOpenRelatedBook}
         compact coverLoading="direct-with-proxy-fallback" />}
