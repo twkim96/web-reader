@@ -4,6 +4,10 @@
 
 상태: 구현 완료 · 로컬 자동검증 통과
 
+## 서재 기본 카탈로그와 태그 정렬 — 2026-12-07
+
+공개 탐색 인덱스와 같은 게시에서 확정한 서재 카탈로그를 빌드에 고정합니다. 로컬 Production 빌드의 Chromium·WebKit에서 빈 서재의 필터를 열 때 기본 카탈로그를 정적 파일 한 건으로 받는 것을 확인했습니다. 마이페이지의 정확·동의어·AI 직접 일치는 같은 묶음에서 사용자가 선택한 정렬을 따릅니다. [게시 절차](../operations/book-metadata-publishing.md#도서-탐색-인덱스) · [실기기 확인](../TODO.md#마이페이지-운영과-실기기-확인)
+
 ## 마이페이지 운영 계측 — 2026-11-21
 
 - 운영 `6d62376`의 공개 평가·위시리스트 목록 쿼리를 [Firestore Query Explain](https://firebase.google.com/docs/firestore/reference/rest/v1/projects.databases.documents/runQuery)으로 실행했습니다. 당시 공개 대상 목록은 전부 첫 30권 안에 들어가 추가 페이지가 없었습니다. 후보 전체를 반복 조회하는 비용은 30권을 넘는 공개 목록이 실제로 사용될 때 다시 측정합니다.
