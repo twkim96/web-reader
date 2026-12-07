@@ -79,6 +79,10 @@ def parse_args() -> argparse.Namespace:
         help="AI 슬롯 태그 SQLite 경로 (미지정 시 --database 옆 ai_tag_slots.sqlite3)",
     )
     parser.add_argument("--discovery-output", type=Path, help="공개 탐색 인덱스 출력 경로. 소개글은 옆의 synopses 폴더에 출력")
+    parser.add_argument(
+        "--shelf-manifest-output", type=Path,
+        help="정적 서재 카탈로그 빌드용 manifest 출력 경로. --discovery-output과 함께 사용",
+    )
     parser.add_argument("--limit", type=int, default=0, help="검증용 문서 수 제한")
     parser.add_argument("--apply", action="store_true", help="Firestore에 실제 게시")
     parser.add_argument(
@@ -533,6 +537,8 @@ def main() -> int:
         raise ValueError("--limit must be zero or positive")
     if args.discovery_output and (args.skip_catalog or args.limit):
         raise ValueError("--discovery-output requires a complete catalog without --limit")
+    if args.shelf_manifest_output and not args.discovery_output:
+        raise ValueError("--shelf-manifest-output requires --discovery-output")
     resolved_database = args.database.resolve()
     resolved_slots_database = (
         args.slots_database.resolve()
@@ -545,6 +551,7 @@ def main() -> int:
         ("--output", args.output),
         ("--catalog-output", args.catalog_output),
         ("--discovery-output", args.discovery_output),
+        ("--shelf-manifest-output", args.shelf_manifest_output),
     ):
         if raw_path is None:
             continue
@@ -696,6 +703,21 @@ def main() -> int:
                 "reused": catalog_reused,
                 "manifestUpdated": True,
             })
+    if args.shelf_manifest_output and discovery is not None and catalog_manifest is not None:
+        shelf_manifest = {
+            key: value for key, value in catalog_manifest.items() if key != "documentId"
+        }
+        shelf_manifest["publishedAt"] = max(
+            (platform["lastSuccessAt"] for alias in aliases for platform in alias["platforms"]
+             if platform.get("lastSuccessAt")),
+            default="1970-01-01T00:00:00+00:00",
+        )
+        args.shelf_manifest_output.parent.mkdir(parents=True, exist_ok=True)
+        write_atomic(args.shelf_manifest_output, discovery_bytes({
+            "discoveryGeneration": discovery["generation"],
+            "manifest": shelf_manifest,
+        }))
+        summary["shelfManifestOutput"] = str(args.shelf_manifest_output)
     print(json.dumps(summary, ensure_ascii=False, indent=2))
     return 0
 

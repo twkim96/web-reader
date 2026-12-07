@@ -19,6 +19,7 @@ from public_book_discovery import SYNOPSIS_FILENAME
 
 ROOT = Path(__file__).resolve().parents[1]
 INDEX = "public/catalog/discovery.v1.json"
+SHELF_MANIFEST = "public/catalog/shelf-manifest.v1.json"
 SYNOPSES = "public/catalog/synopses"
 BRANCH = "refs/heads/preview/mypage"
 TRACKING_REF = "refs/remotes/origin/preview/mypage"
@@ -69,7 +70,8 @@ def generate_index(output: Path, *, preview_only: bool) -> None:
     project_args = [] if preview_only else ["--apply", "--project", "web-novel-viewer"]
     subprocess.run(
         [sys.executable, "-u", str(ROOT / "scripts/publish-book-metadata.py"),
-         "--discovery-output", str(output), *project_args],
+         "--discovery-output", str(output),
+         "--shelf-manifest-output", str(output.parent / Path(SHELF_MANIFEST).name), *project_args],
         cwd=ROOT, check=True, env=deployment_env() if preview_only else None,
     )
 
@@ -77,15 +79,25 @@ def generate_index(output: Path, *, preview_only: bool) -> None:
 def update_preview(worktree: Path, source: Path) -> str:
     source_dir = source.parent / "synopses"
     files = {p.name: p for p in source_dir.iterdir() if SYNOPSIS_FILENAME.fullmatch(p.name)} if source_dir.is_dir() else {}
-    references = {f"{name}.json" for name in json.loads(source.read_bytes()).get("synopsisShards", [])}
+    discovery = json.loads(source.read_bytes())
+    references = {f"{name}.json" for name in discovery.get("synopsisShards", [])}
     if references != files.keys():
         raise RuntimeError("탐색 인덱스의 소개글 참조와 산출물 파일이 일치하지 않습니다.")
     index = worktree / INDEX
     if index.resolve() != index or not index.is_file():
         raise RuntimeError(f"프리뷰 인덱스가 일반 파일이 아닙니다 ({INDEX}).")
+    shelf_manifest = worktree / SHELF_MANIFEST
+    paths = [INDEX]
+    # Older preview branches still read the base catalog directly from Firestore.
+    if shelf_manifest.is_file():
+        source_manifest = source.parent / shelf_manifest.name
+        if (not source_manifest.is_file()
+                or json.loads(source_manifest.read_bytes()).get("discoveryGeneration") != discovery.get("generation")):
+            raise RuntimeError("탐색 인덱스와 같은 세대의 서재 카탈로그 manifest가 필요합니다.")
+        shutil.copyfile(source_manifest, shelf_manifest)
+        paths.append(SHELF_MANIFEST)
     shutil.copyfile(source, index)
     target_dir = worktree / SYNOPSES
-    paths = [INDEX]
     if target_dir.is_dir():
         for path in target_dir.iterdir():
             if SYNOPSIS_FILENAME.fullmatch(path.name) and path.name not in files:

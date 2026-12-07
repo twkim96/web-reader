@@ -30,6 +30,7 @@
   );
   const isStaticAssetPath = (pathname) => (
     STATIC_PATHS.has(pathname)
+    || /^\/catalog\/shelf\/[0-9a-f]{64}\.json$/.test(pathname)
     || STATIC_PREFIXES.some((prefix) => pathname.startsWith(prefix))
   );
   const isCacheableResponse = (response) => {

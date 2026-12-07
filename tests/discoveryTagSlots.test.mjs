@@ -297,12 +297,16 @@ const sharedDiscoveryPayload = {
     ['related-diff', '크툴루 탑등반작', null, [['series', 'https://books.example/2']], 0, [2], 8000, 100],
     ['legacy-seed', '예전 무태그 위시작', null, [['series', 'https://series.naver.com/novel/detail.series?productNo=1']], 0, [], 7000, 100],
     ['ai-recommended', 'AI 슬롯 추천작', null, [['series', 'https://series.naver.com/novel/detail.series?productNo=2']], 0, [], 6500, 100],
+    ['ai-direct', 'AI 단독 공포작', null, [['series', 'https://books.example/5']], 0, [], 8800, 400],
+    ['platform-direct', '플랫폼 단독 공포작', null, [['series', 'https://books.example/6']], 0, [0], 8600, 200],
   ],
   aiSlots: [
     [3, 1], // 분위기: 공포, 무대: 오컬트·괴담물
     [0],    // 무대: 정통 판타지 (AI 분류 다름 -> Group 5 for #공포)
     [4],    // 분위기: 코믹 (무태그 위시리스트 씨드)
     [4],    // 분위기: 코믹 (AI 슬롯 추천 후보)
+    [3],
+    null,
   ],
 };
 
@@ -524,7 +528,14 @@ test('MyPage renders AI tag dropdown, deduplicated #공포 autocomplete, accent 
       await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
     }
 
-    assert.equal(window.document.querySelectorAll('article').length, 1);
+    const resultTitles = () => [...window.document.querySelectorAll('article h3')].map((title) => title.textContent);
+    assert.deepEqual(resultTitles(), ['완전 일치 공포작', 'AI 단독 공포작', '플랫폼 단독 공포작']);
+    const sort = window.document.querySelector('select[aria-label="도서 정렬"]');
+    await act(async () => {
+      const selectPropsKey = Object.keys(sort).find((k) => k.startsWith('__reactProps$'));
+      sort[selectPropsKey].onChange({ currentTarget: { value: 'views' } });
+    });
+    assert.deepEqual(resultTitles(), ['AI 단독 공포작', '플랫폼 단독 공포작', '완전 일치 공포작']);
     const toggle = window.document.querySelector('[data-demoted-results-toggle="true"]');
     assert.ok(toggle);
     assert.equal(toggle.getAttribute('aria-expanded'), 'false');
@@ -532,7 +543,7 @@ test('MyPage renders AI tag dropdown, deduplicated #공포 autocomplete, accent 
 
     await act(async () => toggle.dispatchEvent(new window.Event('click', { bubbles: true })));
     assert.equal(toggle.getAttribute('aria-expanded'), 'true');
-    assert.equal(window.document.querySelectorAll('article').length, 2);
+    assert.equal(window.document.querySelectorAll('article').length, 4);
 
     // Changing search collapses Group 5 again
     await setSearchInput('완전');

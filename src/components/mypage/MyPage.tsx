@@ -15,6 +15,7 @@ import {
   rankBookSlotTagSearch,
   rankUnifiedDisplayTagsForSearch,
   SEARCH_GROUP_DEMOTED,
+  slotSearchVisualOrder,
   slotSearchVisualSection,
   type DiscoveryTagSlotGroup,
   type SlotSearchMatch,
@@ -553,11 +554,10 @@ export function MyPage(props: Props) {
       else filtered.push(book);
     }
     if (slotSearch) {
-      filtered.sort((a, b) => {
-        const ma = matches.get(a)!;
-        const mb = matches.get(b)!;
-        return ma.group - mb.group || ma.subrank - mb.subrank;
-      });
+      // Sort the visible sections stably so each section keeps the selected book order.
+      filtered.sort((a, b) => (
+        slotSearchVisualOrder(matches.get(a)!.group) - slotSearchVisualOrder(matches.get(b)!.group)
+      ));
     }
     finishDiscoveryTiming('filter', started);
     return {

@@ -26,6 +26,7 @@ __pycache__/
 
 # production
 /build
+/public/catalog/shelf/
 
 # misc
 .DS_Store

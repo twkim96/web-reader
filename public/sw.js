@@ -141,7 +141,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   if (policy.isStaticAssetPath(url.pathname)) {
-    const refreshDiscovery = url.pathname === '/catalog/discovery.v1.json' && event.request.cache === 'reload';
-    event.respondWith(cacheFirst(event, refreshDiscovery));
+    const refreshCatalog = url.pathname.startsWith('/catalog/') && event.request.cache === 'reload';
+    event.respondWith(cacheFirst(event, refreshCatalog));
   }
 });

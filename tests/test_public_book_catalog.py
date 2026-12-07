@@ -82,6 +82,8 @@ class DiscoveryPreviewPublishTests(unittest.TestCase):
             index = repo / PREVIEW.INDEX
             index.parent.mkdir(parents=True)
             index.write_text("old")
+            shelf_manifest = repo / PREVIEW.SHELF_MANIFEST
+            shelf_manifest.write_text("old")
             old_shard = repo / PREVIEW.SYNOPSES / ("a" * 64 + ".json")
             old_shard.parent.mkdir()
             old_shard.write_text("{}")
@@ -109,19 +111,23 @@ class DiscoveryPreviewPublishTests(unittest.TestCase):
             publisher.write_text(
                 "from pathlib import Path\n"
                 "import os, sys\n"
-                "assert sys.argv[3:] == ['--apply', '--project', 'web-novel-viewer']\n"
+                "assert sys.argv[3] == '--shelf-manifest-output'\n"
+                "assert sys.argv[5:] == ['--apply', '--project', 'web-novel-viewer']\n"
                 "assert os.environ['GOOGLE_APPLICATION_CREDENTIALS'] == 'fixture-credentials'\n"
                 "index = Path(sys.argv[2])\n"
                 "index.parent.mkdir(parents=True)\n"
                 "index.write_bytes(Path('source.txt').read_bytes())\n"
+                "Path(sys.argv[4]).write_bytes(Path('shelf-source.txt').read_bytes())\n"
                 "shards = index.parent / 'synopses'\n"
                 "shards.mkdir()\n"
                 "(shards / ('b' * 64 + '.json')).write_text('published synopsis')\n"
                 "raise SystemExit(1 if Path('reject-publish').exists() else 0)\n"
             )
             source = repo / "source.txt"
-            published_index = json.dumps({"synopsisShards": ["b" * 64]})
+            published_index = json.dumps({"generation": "fixture-generation", "synopsisShards": ["b" * 64]})
+            published_shelf_manifest = json.dumps({"discoveryGeneration": "fixture-generation"})
             source.write_text(published_index)
+            (repo / "shelf-source.txt").write_text(published_shelf_manifest)
             reject_publish = repo / "reject-publish"
             reject_publish.touch()
             pending = repo / ".git/book-metadata-preview-pending"
@@ -143,6 +149,7 @@ class DiscoveryPreviewPublishTests(unittest.TestCase):
                 with self.assertRaises(subprocess.CalledProcessError):
                     PREVIEW.run(preview_only=False)
                 self.assertEqual((pending / "discovery.json").read_text(), published_index)
+                self.assertEqual((pending / shelf_manifest.name).read_text(), published_shelf_manifest)
                 self.assertEqual(tip(PREVIEW.BRANCH), original)
                 verify.assert_not_called()
                 source.write_text("changed after Firestore publish")
@@ -161,11 +168,15 @@ class DiscoveryPreviewPublishTests(unittest.TestCase):
             self.assertEqual(tip("refs/heads/main"), original)
             published = PREVIEW.git("show", f"{commit}:{PREVIEW.INDEX}", cwd=remote, capture=True)
             self.assertEqual(published.stdout, published_index)
+            pinned = PREVIEW.git("show", f"{commit}:{PREVIEW.SHELF_MANIFEST}", cwd=remote, capture=True)
+            self.assertEqual(pinned.stdout, published_shelf_manifest)
             new_shard_path = f"{PREVIEW.SYNOPSES}/{'b' * 64}.json"
             synopsis = PREVIEW.git("show", f"{commit}:{new_shard_path}", cwd=remote, capture=True)
             self.assertEqual(synopsis.stdout, "published synopsis")
             committed = PREVIEW.git("diff-tree", "--no-commit-id", "--name-only", "-r", commit, cwd=remote, capture=True)
-            self.assertCountEqual(committed.stdout.splitlines(), [PREVIEW.INDEX, new_shard_path, str(old_shard.relative_to(repo))])
+            self.assertCountEqual(committed.stdout.splitlines(), [
+                PREVIEW.INDEX, PREVIEW.SHELF_MANIFEST, new_shard_path, str(old_shard.relative_to(repo)),
+            ])
             self.assertEqual(index.read_text(), "old")
 
     def test_retries_status_errors_and_rejects_a_stale_preview_commit(self):
@@ -499,9 +510,11 @@ class PublicBookCatalogPublisherTests(unittest.TestCase):
         self.connection.commit()
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "index.json"
+            shelf_manifest = Path(directory) / "shelf-manifest.v1.json"
             output.write_text("old", encoding="utf-8")
             stdout = io.StringIO()
-            with patch.object(sys, "argv", ["publisher", "--discovery-output", str(output)]), \
+            with patch.object(sys, "argv", ["publisher", "--discovery-output", str(output),
+                                           "--shelf-manifest-output", str(shelf_manifest)]), \
                  patch.object(PUBLISHER, "open_readonly", return_value=self.connection), \
                  patch.object(PUBLISHER, "require_schema"), \
                  patch.object(PUBLISHER, "build_documents", return_value=(self.aliases, 0)), \
@@ -513,7 +526,8 @@ class PublicBookCatalogPublisherTests(unittest.TestCase):
                 self.assertEqual(PUBLISHER.main(), 0)
             data = output.read_bytes()
             result = json.loads(data)
-            summary = json.loads(stdout.getvalue())["discoveryOutput"]
+            report = json.loads(stdout.getvalue())
+            summary = report["discoveryOutput"]
             self.assertEqual(summary["books"], 2)
             self.assertEqual(result["tagGraph"]["version"], "v1")
             self.assertEqual(summary["tagGraphVersion"], "v1")
@@ -521,7 +535,12 @@ class PublicBookCatalogPublisherTests(unittest.TestCase):
             self.assertEqual(summary["aiJudgedBooks"], 1)
             self.assertEqual(summary["bytes"], len(data))
             self.assertEqual(summary["generation"], result["generation"])
-            self.assertEqual(list(Path(directory).iterdir()), [output])
+            pinned = json.loads(shelf_manifest.read_bytes())
+            self.assertEqual(pinned["discoveryGeneration"], result["generation"])
+            self.assertEqual(pinned["manifest"]["generation"], report["catalog"]["generation"])
+            self.assertEqual(len(pinned["manifest"]["checksums"]), 24)
+            self.assertNotIn("aliasEntries", pinned["manifest"])
+            self.assertEqual(set(Path(directory).iterdir()), {output, shelf_manifest})
 
     def test_decodes_firestore_readback_with_omitted_empty_containers(self) -> None:
         document = {

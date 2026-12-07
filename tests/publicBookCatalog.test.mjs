@@ -74,6 +74,36 @@ const rawManifest = {
 
 const snapshot = (value) => ({ exists: () => value !== undefined, data: () => value });
 
+test('loads the shelf base in a single static request and keeps the Firestore delta', async (t) => {
+  resetPublicBookCatalogMemoryForTests();
+  const previousPath = process.env.NEXT_PUBLIC_SHELF_CATALOG_PATH;
+  const catalogPath = `/catalog/shelf/${'a'.repeat(64)}.json`;
+  process.env.NEXT_PUBLIC_SHELF_CATALOG_PATH = catalogPath;
+  const fetchCatalog = t.mock.method(globalThis, 'fetch', async (path) => {
+    assert.equal(path, catalogPath);
+    return Response.json({ manifest: rawManifest, documents: Object.fromEntries(rawDocuments) });
+  });
+  t.after(() => {
+    if (previousPath === undefined) delete process.env.NEXT_PUBLIC_SHELF_CATALOG_PATH;
+    else process.env.NEXT_PUBLIC_SHELF_CATALOG_PATH = previousPath;
+    resetPublicBookCatalogMemoryForTests();
+  });
+  const deltaCalls = [];
+  const deltaApi = {
+    getFromServer: async (id) => { deltaCalls.push(id); return snapshot(undefined); },
+  };
+  const first = await loadPublicBookCatalog(undefined, { deltaApi });
+  const refreshed = await loadPublicBookCatalog(undefined, { deltaApi, force: true });
+  assert.equal(fetchCatalog.mock.callCount(), 1);
+  assert.deepEqual(deltaCalls, ['manifest', 'manifest']);
+  assert.equal(refreshed, first);
+  const joined = await joinBooksToPublicCatalog(
+    [{ id: 'book-1', name: '테스트 작품 1-231 완.epub', mimeType: 'application/epub+zip' }],
+    first,
+  );
+  assert.equal(joined.get('book-1')?.genreLabel, '판타지');
+});
+
 test('parses the bounded manifest and compact shard records', () => {
   const manifest = parsePublicBookCatalogManifest(rawManifest);
   assert.ok(manifest);

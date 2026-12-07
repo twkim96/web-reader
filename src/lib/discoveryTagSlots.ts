@@ -492,6 +492,12 @@ export function slotSearchVisualSection(group: SlotSearchGroup | undefined): Slo
   return undefined;
 }
 
+export function slotSearchVisualOrder(group: SlotSearchGroup): number {
+  if (group <= SEARCH_GROUP_AI_EXACT) return 0;
+  if (group <= SEARCH_GROUP_NARROWER) return 1;
+  return group === SEARCH_GROUP_RELATED ? 2 : 3;
+}
+
 export type UnifiedDisplayTag = {
   key: string;
   label: string;

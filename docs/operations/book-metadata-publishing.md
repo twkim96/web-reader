@@ -6,8 +6,8 @@
   `/Users/twkim/Documents/GitHub/python/test/file_check/.dedup_state/dedup_decisions.sqlite3`이다.
 - Web Reader 게시기는 이 SQLite를 `mode=ro`로 열어 SELECT만 수행한다.
 - 게시기는 `file_check` 크롤러, backfill, schema migration을 실행하지 않는다.
-- Firestore에는 상세 정보용 `publicBookMetadataV1`과 책장 필터·정렬용
-  `publicBookCatalogIndexV1` projection만 게시한다.
+- Firestore에는 상세 정보용 `publicBookMetadataV1`과 서재 기본 카탈로그의 게시 원본인
+  `publicBookCatalogIndexV1`을 게시한다.
 - 요청형 `publicBookMetadataOnDemandV1`과 `publicBookCatalogDeltaV1`은 삭제하거나 덮어쓰지 않는다.
 
 ## 미리보기와 게시
@@ -19,7 +19,9 @@
 로컬에서 공개 탐색 인덱스를 생성합니다.
 
 ```bash
-python3 scripts/publish-book-metadata.py --discovery-output public/catalog/discovery.v1.json
+python3 scripts/publish-book-metadata.py \
+  --discovery-output public/catalog/discovery.v1.json \
+  --shelf-manifest-output public/catalog/shelf-manifest.v1.json
 ```
 
 게시기는 같은 SQLite 읽기 스냅샷에서 공개 작품 키·제목·작가명·표지 URL·플랫폼 링크·장르·태그·정렬 수치를 뽑습니다. 로컬 파일명 별칭과 독서 기록은 출력 범위 밖입니다.
@@ -30,16 +32,16 @@ python3 scripts/publish-book-metadata.py --discovery-output public/catalog/disco
 
 탐색 인덱스를 다시 생성할 때 소개글 파일도 같은 읽기 스냅샷에서 갱신합니다. 파일명은 내용 해시로 정하며, 인기 순서나 내용이 바뀌어 묶음 구성이 달라지면 해당 파일의 주소도 바뀝니다. 인덱스와 파일을 함께 배포하며 참조가 사라진 파일은 새 산출물에서 제거합니다. 이전 주소가 404를 반환하면 플랫폼 작품 키가 최신 인덱스의 작품 하나로 연결될 때 그 작품의 소개글 주소를 사용합니다. 연결이 없거나 여러 작품으로 갈라지면 소개글을 생략합니다. 정적 파일과 게시 브랜치는 공개 범위에 있으므로 배포 대상에는 공개·재게시할 수 있는 소개글을 사용합니다.
 
-Firestore 게시와 탐색 갱신을 함께 할 때는 승인된 기존 `--apply` 명령에 `--discovery-output public/catalog/discovery.v1.json`을 추가해 한 번 실행합니다. Firestore 게시 성공과 생성 파일을 확인한 뒤, 탐색 인덱스와 소개글 파일을 포함한 앱을 Vercel에 배포합니다. 탐색 인덱스는 새로 배포된 앱 버전이 제공하며, PWA는 해당 버전에서 처음 받아온 뒤 정적 캐시에 보관할 수 있습니다. Firebase 상세 문서와 책장용 compact catalog는 기존 경로를 사용합니다.
+실제 배포용 데이터 갱신은 위 명령에 `--apply --project web-novel-viewer`를 더해 실행합니다. Firestore 게시 성공 후 탐색 인덱스, 소개글 파일, `shelf-manifest.v1.json`을 함께 커밋합니다. `npm run build`는 고정된 Firestore shard 24개를 공개 읽기 API로 가져와 체크섬과 탐색 세대를 대조하고, 서재용 정적 파일 하나를 생성합니다. 브라우저는 그 파일을 읽고 요청형 변경분을 Firestore에서 합칩니다. 생성된 서재 파일에는 기존 공개 Firestore의 별칭 해시가 들어 있어 Git에서 제외합니다. 고정한 Firestore 세대 문서는 이전 커밋을 재빌드할 때도 필요합니다. PWA는 탐색·서재 파일을 처음 받아 해당 배포의 정적 캐시에 보관합니다.
 
 ## Control Server 경로
 
 `http://127.0.0.1:9000`의 `Services` 탭에서 `Web Reader` Action Group을 엽니다.
 
 1. **도서 메타데이터 게시 미리보기**로 문서 수, 충돌 수, generation과 최대 문서 크기를 확인합니다.
-2. **도서 메타데이터 게시 + 프리뷰 배포**를 실행합니다. [프리뷰 게시 스크립트](../../scripts/publish-book-metadata-preview.py)가 Firestore의 `web-novel-viewer` 프로젝트에 게시하고, 같은 SQLite 읽기 스냅샷으로 탐색 인덱스와 소개글 파일을 생성합니다.
-3. Firestore 게시가 성공하면 인덱스와 소개글 파일을 로컬에 보관하고, 별도 작업 공간에서 두 산출물만 `preview/mypage`에 커밋·푸시합니다. 파일이 동일하면 새 커밋을 만들지 않습니다. Vercel 빌드가 성공하고 대상 커밋이 여전히 프리뷰 브랜치의 최신이면 완료를 기록합니다.
-4. 서재는 새 Firestore manifest를 읽고, 마이페이지 도서목록은 [프리뷰](https://twreader-git-preview-mypage-twkims-projects-b9c7f5a3.vercel.app/#mypage)의 새 인덱스를 읽습니다.
+2. **도서 메타데이터 게시 + 프리뷰 배포**를 실행합니다. [프리뷰 게시 스크립트](../../scripts/publish-book-metadata-preview.py)가 Firestore의 `web-novel-viewer` 프로젝트에 게시하고, 같은 SQLite 읽기 스냅샷으로 탐색 인덱스·소개글·서재 카탈로그 manifest를 생성합니다.
+3. Firestore 게시가 성공하면 산출물을 로컬에 보관하고, 별도 작업 공간에서 `preview/mypage`에 커밋·푸시합니다. 서재 카탈로그 manifest를 사용하는 프리뷰에는 같은 세대의 manifest도 포함합니다. 파일이 동일하면 새 커밋을 만들지 않습니다. Vercel 빌드가 성공하고 대상 커밋이 여전히 프리뷰 브랜치의 최신이면 완료를 기록합니다.
+4. 정적 서재 카탈로그를 지원하는 프리뷰에서는 지정한 세대를 빌드에 포함합니다. 마이페이지 도서목록은 [프리뷰](https://twreader-git-preview-mypage-twkims-projects-b9c7f5a3.vercel.app/#mypage)의 새 인덱스를 읽습니다.
 
 Action은 로컬 `/Users/twkim/Documents/web_reader`의 게시 스크립트를 실행합니다. Firestore 인증 환경변수는 실제 게시 프로세스에 전달하며 Git·GitHub CLI에서는 제외합니다. `FIREBASE_ADMIN_SERVICE_ACCOUNT_JSON`에 서비스 계정 JSON을 넣거나 `GOOGLE_APPLICATION_CREDENTIALS`에 로컬 서비스 계정 JSON의 절대 경로를 설정합니다. 실행 계정에는 GitHub 프리뷰 브랜치 푸시 권한과 `gh` 로그인이 필요합니다.
 

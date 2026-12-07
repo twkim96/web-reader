@@ -1,4 +1,6 @@
 import type { NextConfig } from "next";
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { computeAppBuildId, computeReaderFontRevision } from './scripts/app-build-id.mjs';
 import { configuredAdminHash } from './src/server/adminAccess';
 
@@ -14,6 +16,9 @@ const previewAuthHost = isPreview && approvedPreviewAuthHosts.has(branchHost)
 const finiteSyncLeases = process.env.NEXT_PUBLIC_ENABLE_FINITE_SYNC_LEASES
   ?? (process.env.VERCEL_ENV === 'production' ? '1' : '0');
 const adminMenuHash = configuredAdminHash();
+const shelfCatalogHash = createHash('sha256')
+  .update(readFileSync('public/catalog/shelf-manifest.v1.json')).digest('hex');
+const shelfCatalogPath = `/catalog/shelf/${shelfCatalogHash}.json`;
 const appBuildId: string = computeAppBuildId(process.cwd(), {
   ...process.env,
   NEXT_PUBLIC_ENABLE_FINITE_SYNC_LEASES: finiteSyncLeases,
@@ -43,10 +48,14 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_WEB_READER_PREVIEW_AUTH_HOST: previewAuthHost,
     NEXT_PUBLIC_WEB_READER_TAILSCALE_DEV_HOST: allowedDevOrigins?.[0] ?? '',
     NEXT_PUBLIC_WEB_READER_ADMIN_MENU_HASH: adminMenuHash,
+    NEXT_PUBLIC_SHELF_CATALOG_PATH: shelfCatalogPath,
   },
   async headers() {
     return [
       { source: '/sw.js', headers: [{ key: 'Cache-Control', value: 'no-cache' }] },
+      { source: shelfCatalogPath, headers: [
+        { key: 'Cache-Control', value: 'public, max-age=31536000, immutable' },
+      ] },
       { source: '/catalog/synopses/:file([0-9a-f]{64}\\.json)', headers: [
         { key: 'Cache-Control', value: 'public, max-age=86400, immutable' },
       ] },

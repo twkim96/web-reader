@@ -80,6 +80,29 @@ const defaultDeltaFirestoreApi = {
   },
 };
 
+async function getStaticBaseApi(reload: boolean): Promise<PublicBookCatalogFirestoreApi | undefined> {
+  const path = process.env.NEXT_PUBLIC_SHELF_CATALOG_PATH;
+  if (!path) return;
+  try {
+    const response = await fetch(path, {
+      cache: reload ? 'reload' : 'default',
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!response.ok) throw new Error(`Static shelf catalog unavailable: ${response.status}`);
+    const { manifest, documents } = await response.json();
+    if (!parsePublicBookCatalogManifest(manifest) || !documents || typeof documents !== 'object') {
+      throw new Error('Invalid static shelf catalog');
+    }
+    const read = async (id: string) => {
+      const value = id === 'manifest' ? manifest : documents[id];
+      return { exists: () => value !== undefined, data: () => value } as CatalogDocumentSnapshot;
+    };
+    return { getFromServer: read, getFromCache: read };
+  } catch {
+    return undefined;
+  }
+}
+
 const toHex = (bytes: ArrayBuffer) => [...new Uint8Array(bytes)]
   .map((byte) => byte.toString(16).padStart(2, '0'))
   .join('');
@@ -141,6 +164,8 @@ const loadGenerationDocument = async (
 
 let memorySnapshot: PublicBookCatalogSnapshot | null = null;
 let baseMemorySnapshot: PublicBookCatalogSnapshot | null = null;
+let baseIsStatic = false;
+let reloadStaticCatalog = false;
 let loadPromise: Promise<PublicBookCatalogSnapshot> | null = null;
 let verifiedAt = 0;
 let revision = 0;
@@ -162,10 +187,12 @@ export const resetPublicBookCatalogMemoryForTests = () => {
   snapshotApi = null;
   previousDelta = null;
   loadPromise = null;
+  baseIsStatic = false;
+  reloadStaticCatalog = false;
 };
 
 export const loadPublicBookCatalog = async (
-  api: PublicBookCatalogFirestoreApi = defaultFirestoreApi,
+  api?: PublicBookCatalogFirestoreApi,
   options: { force?: boolean; deltaApi?: PublicBookCatalogFirestoreApi } = {},
 ): Promise<PublicBookCatalogSnapshot> => {
   if (options.force) invalidatePublicBookCatalog();
@@ -175,25 +202,27 @@ export const loadPublicBookCatalog = async (
     try { await pending; } catch { /* Retry after the older request settles. */ }
     return loadPublicBookCatalog(api, { ...options, force: false });
   }
-  if (snapshotApi !== api) {
+  if (snapshotApi !== (api ?? null)) {
     memorySnapshot = null;
     baseMemorySnapshot = null;
+    baseIsStatic = false;
     previousDelta = null;
     verifiedAt = 0;
-    snapshotApi = api;
+    snapshotApi = api ?? null;
   }
   if (memorySnapshot && verifiedAt && Date.now() >= verifiedAt && Date.now() - verifiedAt < FRESHNESS_MS) return memorySnapshot;
   const startedRevision = revision;
   const startedAt = Date.now();
   let online = true;
   let complete = true;
-  const deltaApi = options.deltaApi ?? (api === defaultFirestoreApi ? defaultDeltaFirestoreApi : null);
+  const deltaApi = options.deltaApi ?? (api ? null : defaultDeltaFirestoreApi);
   const refreshDelta = async (base: PublicBookCatalogSnapshot) => {
     if (!deltaApi) return base;
     try {
       const delta = await loadPublicBookCatalogDelta(deltaApi, previousDelta, () => { online = false; });
       if (!online && memorySnapshot) { complete = false; return memorySnapshot; }
-      const merged = base === baseMemorySnapshot && delta === previousDelta && memorySnapshot
+      const merged = base === baseMemorySnapshot && delta === previousDelta
+        && memorySnapshot?.manifest.generation === base.manifest.generation
         ? memorySnapshot : mergePublicBookCatalogDelta(base, delta);
       previousDelta = delta;
       return merged;
@@ -204,8 +233,17 @@ export const loadPublicBookCatalog = async (
     }
   };
   const task = (async () => {
-    const manifest = await loadManifest(api, () => { online = false; });
+    if (!api && baseIsStatic && baseMemorySnapshot) {
+      memorySnapshot = await refreshDelta(baseMemorySnapshot);
+      return memorySnapshot;
+    }
+    const staticApi = api ? undefined : await getStaticBaseApi(reloadStaticCatalog);
+    const baseApi = api ?? staticApi ?? defaultFirestoreApi;
+    // The static body can be discarded once the generation has been parsed.
+    reloadStaticCatalog = Boolean(staticApi);
+    const manifest = await loadManifest(baseApi, () => { online = false; });
     if (baseMemorySnapshot?.manifest.generation === manifest.generation) {
+      if (staticApi) baseIsStatic = true;
       memorySnapshot = await refreshDelta(baseMemorySnapshot);
       return memorySnapshot;
     }
@@ -215,7 +253,7 @@ export const loadPublicBookCatalog = async (
     ];
     const rawDocuments = await Promise.all(documentIds.map(async (documentId) => {
       const data = await loadGenerationDocument(
-        api,
+        baseApi,
         documentId,
         manifest.checksums[documentId],
       );
@@ -299,6 +337,10 @@ export const loadPublicBookCatalog = async (
       ...(tagSlots ? { tagSlots } : {}),
     };
     const merged = await refreshDelta(baseSnapshot);
+    if (staticApi) {
+      baseMemorySnapshot = baseSnapshot;
+      baseIsStatic = true;
+    }
     if (complete) {
       baseMemorySnapshot = baseSnapshot;
       memorySnapshot = merged;
