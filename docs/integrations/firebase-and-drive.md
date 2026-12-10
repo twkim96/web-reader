@@ -25,6 +25,8 @@ OAuth 동의 화면에 `drive.file`, `drive.readonly`, `drive.appdata`를 등록
 
 `useDriveOAuthRedirect`는 같은 창에서 Google 계정 선택 페이지로 이동해 access token을 요청합니다. 최초 연결·만료/401 뒤 재연결 모두 이 redirect 경로를 사용합니다. callback의 state를 검증한 뒤 인증 정보가 들어간 hash를 복귀 주소로 교체합니다. 현재 계정의 로컬 서재가 준비되면 Drive 연결 전의 마이페이지 탭이나 작품 상세로 돌아갑니다. Drive 목록은 백그라운드에서 불러오며 열린 화면과 리더를 유지합니다. 마지막으로 읽던 책이 Drive에만 있으면 목록을 확인한 뒤 자동으로 엽니다.
 
+Drive 연결은 Google이 콜백으로 반환한 권한에 위 세 범위가 모두 포함되어야 완료됩니다. 일부 권한만 허용하면 화면을 복원하고 **권한 다시 요청**을 표시합니다. 이 버튼을 선택하면 Google 동의 화면을 다시 엽니다. **나중에**를 선택하면 앱을 계속 사용할 수 있습니다. 기존 연결에서 업로드가 권한 오류로 실패하면 클라우드 연결만 해제한 뒤 같은 Drive 계정으로 다시 연결해 권한을 확인합니다.
+
 access token·만료 시각·session ID는 메모리와 현재 탭의 `sessionStorage`(`google_drive_session_v2`)에만 저장합니다. 같은 탭 새로고침에서는 유효한 token을 복원하지만 탭 종료·만료 후에는 다시 연결해야 합니다. token을 localStorage/IndexedDB에 저장하지 않습니다.
 
 OAuth **state**와 복귀 주소는 `google_drive_oauth_state_v2`의 session 값과 PWA 재진입을 위한 localStorage의 `google_drive_oauth_pending_states_v1`에 함께 저장합니다. 공유 저장소에는 10분 이내의 state를 최대 4건 보관합니다. callback에서 해당 state를 소비하고 연결 해제·로그아웃 때도 정리합니다.

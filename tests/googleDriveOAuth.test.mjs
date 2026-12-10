@@ -36,6 +36,7 @@ test('builds a same-page Drive redirect without GIS popup parameters', () => {
   assert.equal(url.searchParams.get('response_type'), 'token');
   assert.equal(url.searchParams.get('state'), 'state-1');
   assert.equal(url.searchParams.get('display'), null);
+  assert.equal(url.searchParams.get('prompt'), 'select_account');
   assert.match(url.searchParams.get('scope'), /drive\.readonly/);
   assert.match(url.searchParams.get('scope'), /drive\.appdata/);
 });
@@ -145,6 +146,7 @@ test('parses a Drive redirect fragment and ignores ordinary reader hashes', () =
     expiresIn: 3600,
     state: 'state-1',
     error: null,
+    hasRequiredScopes: false,
   });
   assert.equal(parseGoogleDriveOAuthResult('#chapter-3'), null);
   assert.equal(parseGoogleDriveOAuthResult('#mypage/discover?q=story&error=fiction'), null);

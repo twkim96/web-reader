@@ -12,12 +12,14 @@ interface UseDriveOAuthRedirectOptions {
   saveToken: (token: string, expiresIn: number) => string;
   setView: Dispatch<SetStateAction<ViewState>>;
   setAuthErrorMessage: Dispatch<SetStateAction<string | null>>;
+  setDriveConsentRequired: (required: boolean) => void;
 }
 
 export const useDriveOAuthRedirect = ({
   saveToken,
   setView,
   setAuthErrorMessage,
+  setDriveConsentRequired,
 }: UseDriveOAuthRedirectOptions) => {
   useEffect(() => {
     const result = parseGoogleDriveOAuthResult(window.location.hash);
@@ -45,17 +47,21 @@ export const useDriveOAuthRedirect = ({
       return;
     }
 
-    saveToken(result.accessToken, result.expiresIn);
+    if (result.hasRequiredScopes) {
+      saveToken(result.accessToken, result.expiresIn);
+    } else {
+      setDriveConsentRequired(true);
+    }
     setView((current) => current === 'loading' ? libraryLandingView() : current);
-  }, [saveToken, setAuthErrorMessage, setView]);
+  }, [saveToken, setAuthErrorMessage, setDriveConsentRequired, setView]);
 
-  return useCallback((clientId: string) => {
+  return useCallback((clientId: string, requestConsent = false) => {
     const state = crypto.randomUUID();
     if (!rememberGoogleDriveOAuthState(sessionStorage, localStorage, state, window.location.hash)) {
       setAuthErrorMessage('Google Drive 연결 상태를 저장하지 못했습니다. 다시 시도해 주세요.');
       return;
     }
     const redirectUri = `${window.location.origin}${window.location.pathname}`;
-    window.location.assign(buildGoogleDriveOAuthUrl(clientId, redirectUri, state));
+    window.location.assign(buildGoogleDriveOAuthUrl(clientId, redirectUri, state, requestConsent));
   }, [setAuthErrorMessage]);
 };

@@ -90,7 +90,7 @@ test('Firebase uses the registered branch host only on the matching preview orig
   assert.equal(readAuthDomain('development', '', tailnet + ':8443', 'development'), hostedAuth);
 });
 
-test('shows privacy disclosure before both Firebase login and Drive OAuth', async () => {
+test('shows privacy disclosure before Firebase login and the initial Drive request', async () => {
   const [page, modal] = await Promise.all([
     readFile(new URL('../src/app/page.tsx', import.meta.url), 'utf8'),
     readFile(new URL('../src/components/LoginDisclosureModal.tsx', import.meta.url), 'utf8'),
@@ -99,13 +99,13 @@ test('shows privacy disclosure before both Firebase login and Drive OAuth', asyn
     /const handleConnect = \(\) => \{([\s\S]*?)\n  \};/,
   )?.[1] ?? '';
   const driveConfirmHandler = page.match(
-    /const handleDriveConnectTrigger = \(\) => \{([\s\S]*?)\n  \};/,
+    /const handleDriveConnectTrigger = \(requestConsent = false\) => \{([\s\S]*?)\n  \};/,
   )?.[1] ?? '';
 
   assert.match(connectHandler, /setLoginDisclosureMode\('firebase'\)/);
   assert.match(connectHandler, /setLoginDisclosureMode\('drive'\)/);
   assert.doesNotMatch(connectHandler, /startDriveOAuth/);
-  assert.match(driveConfirmHandler, /startDriveOAuth\(clientId\)/);
+  assert.match(driveConfirmHandler, /startDriveOAuth\(clientId, requestConsent\)/);
   assert.match(page, /onConfirm=\{loginDisclosureMode === 'firebase' \? handleLoginTrigger : handleDriveConnectTrigger\}/);
   assert.match(modal, /data-login-disclosure-mode=\{mode\}/);
   assert.match(modal, /mode === 'firebase'/);

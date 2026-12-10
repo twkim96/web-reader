@@ -29,6 +29,8 @@ const noop = () => {};
 const yes = () => true;
 const no = () => false;
 const asyncYes = async () => true;
+const driveScopes = ['drive.file', 'drive.readonly', 'drive.appdata']
+  .map(scope => `https://www.googleapis.com/auth/${scope}`);
 
 test('cancelling a popup ignores its late account and accepts a new login independently', async () => {
   const paths = ['../src/lib/firebase.ts', 'firebase/auth', '../src/hooks/useGoogleLogin.ts']
@@ -172,7 +174,8 @@ test('Drive callback restores the detail before refresh finishes and preserves n
     const state = 'drive-fixture-state';
     const getCurrentDriveSessionId = () => state;
     rememberGoogleDriveOAuthState(storage(), localStorage, state, detail);
-    window.location = { pathname: '/', search: '', hash: `#access_token=${token}&expires_in=3600&state=${state}` };
+    window.location = { pathname: '/', search: '',
+      hash: `#${new URLSearchParams({ access_token: token, expires_in: '3600', state, scope: driveScopes.join(' ') })}` };
     window.history = { replaceState: (_state, _title, url) => { window.location.hash = new URL(url, 'https://reader.test').hash; } };
     const user = { uid: 'drive-redirect-account' };
     let resolveCloud, navigate;
@@ -182,7 +185,7 @@ test('Drive callback restores the detail before refresh finishes and preserves n
       const [googleToken, setToken] = React.useState(null);
       const saveToken = React.useCallback(value => { setToken(value); return state; }, []);
       navigate = setView;
-      useDriveOAuthRedirect({ saveToken, setView, setAuthErrorMessage: error => assert.fail(error) });
+      useDriveOAuthRedirect({ saveToken, setView, setAuthErrorMessage: assert.fail, setDriveConsentRequired: assert.fail });
       useNetworkLibrarySync({ user, googleToken, driveSessionId: googleToken ? state : null,
         isAuthenticatedLibraryReady: true, getCurrentDriveSessionId, setIsOfflineMode: noop, loadLibraryFromDrive });
       return React.createElement('output', null, view);
@@ -193,6 +196,51 @@ test('Drive callback restores the detail before refresh finishes and preserves n
     await React.act(async () => navigate('reader'));
     await React.act(async () => resolveCloud(true));
     assert.equal(document.querySelector('output').textContent, 'reader');
+  });
+});
+
+test('Drive callback offers renewed consent before saving a token with missing scopes', async () => {
+  const { useDriveOAuthRedirect } = require('../src/hooks/useDriveOAuthRedirect.ts');
+  const { rememberGoogleDriveOAuthState } = require('../src/lib/googleDriveOAuth.ts');
+  await withDom(async root => {
+    const origin = 'https://reader.test';
+    const detail = '#mypage/book/fixture';
+    const savedTokens = [];
+    const saveToken = token => savedTokens.push(token);
+    const redirects = [];
+    window.location = { origin, pathname: '/', search: '', hash: '', assign: url => redirects.push(new URL(url)) };
+    window.history = { replaceState: (_state, _title, url) => { window.location.hash = new URL(url, origin).hash; } };
+
+    function Harness() {
+      const [, setView] = React.useState('loading');
+      const [consentRequired, setDriveConsentRequired] = React.useState(false);
+      const start = useDriveOAuthRedirect({ saveToken, setView, setAuthErrorMessage: assert.fail, setDriveConsentRequired });
+      return consentRequired && React.createElement('button', { onClick: () => start('fixture-client', true) }, '권한 다시 요청');
+    }
+
+    rememberGoogleDriveOAuthState(sessionStorage, localStorage, 'partial', detail);
+    window.location.hash = `#${new URLSearchParams({
+      access_token: 'partial-token', expires_in: '3600', state: 'partial', scope: driveScopes.slice(1).join(' '),
+    })}`;
+    await React.act(async () => root.render(React.createElement(Harness)));
+    assert.equal(window.location.hash, detail);
+    assert.deepEqual(savedTokens, []);
+    assert.deepEqual(redirects, []);
+    const retry = document.querySelector('button');
+    assert.equal(retry?.textContent, '권한 다시 요청');
+
+    await React.act(async () => retry.click());
+    assert.equal(redirects.length, 1);
+    assert.ok(redirects[0].searchParams.get('prompt').split(' ').includes('consent'));
+    assert.ok(redirects[0].searchParams.get('scope').split(' ').includes(driveScopes[0]));
+    window.location.hash = `#${new URLSearchParams({
+      access_token: 'complete-token', expires_in: '3600', state: redirects[0].searchParams.get('state'),
+      scope: driveScopes.join(' '),
+    })}`;
+    await React.act(async () => root.render(React.createElement(Harness, { key: 'retry-callback' })));
+    assert.equal(window.location.hash, detail);
+    assert.deepEqual(savedTokens, ['complete-token']);
+    assert.equal(document.querySelector('button'), null);
   });
 });
 

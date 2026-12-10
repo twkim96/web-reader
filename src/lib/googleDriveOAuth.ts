@@ -4,7 +4,7 @@ const DRIVE_SCOPES = [
   'https://www.googleapis.com/auth/drive.file',
   'https://www.googleapis.com/auth/drive.readonly',
   'https://www.googleapis.com/auth/drive.appdata',
-].join(' ');
+];
 
 export const GOOGLE_DRIVE_OAUTH_STATE_KEY = 'google_drive_oauth_state_v2';
 export const GOOGLE_DRIVE_OAUTH_PENDING_STATES_KEY = 'google_drive_oauth_pending_states_v1';
@@ -159,13 +159,14 @@ export const buildGoogleDriveOAuthUrl = (
   clientId: string,
   redirectUri: string,
   state: string,
+  requestConsent = false,
 ) => {
   const params = new URLSearchParams({
     client_id: clientId,
     redirect_uri: redirectUri,
     response_type: 'token',
-    scope: DRIVE_SCOPES,
-    prompt: 'select_account',
+    scope: DRIVE_SCOPES.join(' '),
+    prompt: requestConsent ? 'select_account consent' : 'select_account',
     include_granted_scopes: 'true',
     state,
   });
@@ -178,10 +179,12 @@ export const parseGoogleDriveOAuthResult = (hash: string) => {
   const params = new URLSearchParams(value);
   if (!params.has('access_token') && !params.has('error')) return null;
   const expiresIn = Number(params.get('expires_in'));
+  const grantedScopes = new Set((params.get('scope') ?? '').split(/\s+/));
   return {
     accessToken: params.get('access_token'),
     expiresIn: Number.isFinite(expiresIn) ? expiresIn : 0,
     state: params.get('state'),
     error: params.get('error'),
+    hasRequiredScopes: DRIVE_SCOPES.every((scope) => grantedScopes.has(scope)),
   };
 };

@@ -129,6 +129,7 @@ export default function Page() {
   const [cloudAuthExpiredMessage, setCloudAuthExpiredMessage] = useState<React.ReactNode | null>(null);
   const [cloudPermissionMessage, setCloudPermissionMessage] = useState<React.ReactNode | null>(null);
   const [authErrorMessage, setAuthErrorMessage] = useState<string | null>(null);
+  const [driveConsentRequired, setDriveConsentRequired] = useState(false);
   const [loginDisclosureMode, setLoginDisclosureMode] = useState<LoginDisclosureMode | null>(null);
   const googleLogin = useGoogleLogin((error) => {
     console.error('[Auth] Google sign-in failed:', error);
@@ -497,6 +498,7 @@ export default function Page() {
     || cloudAuthExpiredMessage !== null
     || cloudPermissionMessage !== null
     || authErrorMessage !== null
+    || driveConsentRequired
     || progressPersistenceError !== null
     || localDBLifecycleEvent !== null
     || showInstallPrompt;
@@ -514,6 +516,7 @@ export default function Page() {
     saveToken,
     setView,
     setAuthErrorMessage,
+    setDriveConsentRequired,
   });
 
   const handleLocalMode = async () => {
@@ -607,9 +610,10 @@ export default function Page() {
     setLoginDisclosureMode('drive');
   };
 
-  const handleDriveConnectTrigger = () => {
+  const handleDriveConnectTrigger = (requestConsent = false) => {
     setLoginDisclosureMode(null);
     setAuthErrorMessage(null);
+    setDriveConsentRequired(false);
 
     const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '';
     if (!clientId) {
@@ -617,7 +621,7 @@ export default function Page() {
       return;
     }
 
-    startDriveOAuth(clientId);
+    startDriveOAuth(clientId, requestConsent);
   };
 
   const handleLoginTrigger = () => {
@@ -1150,7 +1154,20 @@ export default function Page() {
         />
       )}
 
-      {authErrorMessage && (
+      {driveConsentRequired && (
+        <ConfirmDialog
+          message="Google Drive 권한이 필요합니다."
+          subMessage="클라우드 서재에 파일을 불러오고 저장하려면 다시 요청한 뒤 Google 동의 화면에서 필요한 Drive 권한을 허용해 주세요."
+          confirmLabel="권한 다시 요청"
+          cancelLabel="나중에"
+          variant="info"
+          theme={theme}
+          onConfirm={() => handleDriveConnectTrigger(true)}
+          onCancel={() => setDriveConsentRequired(false)}
+        />
+      )}
+
+      {authErrorMessage && !driveConsentRequired && (
         <ConfirmDialog
           message="Google 연결에 문제가 있습니다."
           subMessage={authErrorMessage}
