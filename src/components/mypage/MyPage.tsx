@@ -317,7 +317,11 @@ export function MyPage(props: Props) {
   const groupedCatalog = catalog ? getGroupedBookDiscovery(catalog) : null;
   const recommendationRanker = useMemo(() => catalog ? { ownerKey, rank: createRecommendationRanker(catalog, (recommendationSeed + Math.imul(draw, 0x9e3779b1)) >>> 0) } : null,
     [catalog, ownerKey, recommendationSeed, draw]);
-  const previousRecommendations = recommended?.ownerKey === ownerKey && recommended.catalog === catalog && recommended.draw === draw ? recommended.books : undefined;
+  // A redraw is deferred on slower devices. Keep the last row visible until its
+  // replacement is ready, but never let that old draw freeze the new ranker.
+  const matchingRecommendations = recommended?.ownerKey === ownerKey && recommended.catalog === catalog ? recommended : undefined;
+  const redrawing = Boolean(matchingRecommendations && matchingRecommendations.draw !== draw);
+  const previousRecommendations = redrawing ? undefined : matchingRecommendations?.books;
   const keepRecommendations = !bookId && (previousRecommendations?.some(({ id }) => wishlist.savedIds.has(id)
     || groupedCatalog?.equivalents.get(id)?.some((alias) => wishlist.savedIds.has(alias))) ?? false);
   const rememberRecommendations = useCallback((books: readonly DiscoveryBook[]) => {
@@ -754,7 +758,7 @@ export function MyPage(props: Props) {
 
   const redrawButton = (books: readonly DiscoveryBook[] | undefined) => (
     <button type="button" aria-label="추천 도서 다시 뽑기" title="추천 도서 다시 뽑기"
-      disabled={!books?.length || (books.length === 1 && !keepRecommendations)}
+      disabled={redrawing || !books?.length || (books.length === 1 && !keepRecommendations)}
       onClick={() => setDraw(value => value + 1)}
       className="inline-flex min-h-10 items-center gap-1 rounded-lg px-2 text-xs opacity-70 hover:text-accent-500 disabled:opacity-35">
       <RefreshCw size={15} aria-hidden="true" />다시 뽑기
@@ -855,7 +859,7 @@ export function MyPage(props: Props) {
                 hidePreview={showRecommendationList || !signedIn} active={!bookId}
                 renderBeforePreview={(readBooks) => <>
                   {!bookId && props.showRecommendedBooks && recommendationRanker && <RecommendedBooks rank={recommendationRanker.rank} wishlist={dashboardWishlist} readBooks={readBooks}
-                    previousBooks={previousRecommendations} keepPrevious={keepRecommendations}
+                    previousBooks={matchingRecommendations?.books} keepPrevious={keepRecommendations}
                     headerAction={redrawButton(previousRecommendations)} onRemember={rememberRecommendations} onOpenBook={openBook} onShowAll={() => openTab('recommendations')}
                     renderList={showRecommendationList ? renderRecommendationList : undefined} />}
                   {showOverview && <MyReviews key={ownerKey} owner={ownerKey} paused={Boolean(bookId)} onShowAll={() => openTab('reviews')} onOpenBook={openBookById} />}

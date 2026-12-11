@@ -1064,9 +1064,14 @@ test('recommendation redraw samples the existing pool, excludes saved books and 
   const ids = (scope: Locator) => scope.getByRole('link').evaluateAll(links => links.map(a => a.getAttribute('href')));
   await expect(row.getByRole('link')).toHaveCount(12);
   const first = await ids(row);
+  const originalRow = await row.elementHandle();
   await page.getByRole('button', { name: '추천 도서 다시 뽑기' }).click();
-  await expect.poll(() => ids(row)).not.toEqual(first);
+  await expect.poll(async () => {
+    const next = await ids(row);
+    return next.length === 12 && next.some((id, i) => id !== first[i]);
+  }).toBe(true);
   const second = await ids(row);
+  expect(await originalRow!.evaluate(el => el.isConnected)).toBe(true);
   await page.getByRole('button', { name: '추천 도서 전체 보기' }).click();
   const full = page.getByRole('region', { name: '추천 도서 목록' });
   await expect(full.getByRole('link')).toHaveCount(50);
