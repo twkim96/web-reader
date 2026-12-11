@@ -671,7 +671,11 @@ test('My Page brings its desktop back button, menu and shortcuts together on scr
   await expect(page.locator('[data-mypage-menu]').getByRole('heading')).toHaveCount(0);
   await page.getByRole('button', { name: '도서 목록으로 돌아가기' }).click();
   await expect(page).toHaveURL(/#mypage\/discover$/);
-  await page.evaluate(() => window.scrollTo(0, 500));
+  await expect(firstBook).toBeVisible();
+  // A person scrolls after returning. URL changes can precede list layout on
+  // WebKit; an immediate script scroll against the outgoing detail is not input.
+  await page.mouse.move(320, 520);
+  await page.mouse.wheel(0, 500);
   await expect.poll(geometry).toMatchObject({ pinned: true, inline: true });
   const collection = menu.getByRole('button', { name: '보관' });
   const collectionTabs = page.getByRole('navigation', { name: '보관 메뉴', exact: true });

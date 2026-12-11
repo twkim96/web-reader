@@ -32,7 +32,6 @@ export function restoreMyPageList(owner: string) {
 export function restoreListViewport(target: () => { y: number; ready: boolean } | null) {
   let frame = 0;
   let stopped = false;
-  let stable = 0;
   const stop = () => {
     stopped = true;
     cancelAnimationFrame(frame);
@@ -47,12 +46,9 @@ export function restoreListViewport(target: () => { y: number; ready: boolean } 
     if (!next) return stop();
     const { y, ready } = next;
     window.scrollTo({ top: Math.max(0, y), behavior: 'instant' });
-    // Wait a frame beyond native Back restoration. If data is not ready, the
-    // resize observer retries when the paged/async list regains its height.
-    if (ready && Math.abs(window.scrollY - Math.max(0, y)) < 2) {
-      if (++stable >= 2) return stop();
-      schedule();
-    } else stable = 0;
+    // As soon as the populated list can reach the target, relinquish control.
+    // A later scroll (including keyboard, focus or script) belongs to the caller.
+    if (ready && Math.abs(window.scrollY - Math.max(0, y)) < 2) stop();
   };
   const schedule = () => {
     cancelAnimationFrame(frame);
@@ -65,6 +61,7 @@ export function restoreListViewport(target: () => { y: number; ready: boolean } 
   mutations?.observe(document.body, { childList: true, subtree: true });
   const expiry = setTimeout(stop, 5000);
   for (const event of inputs) window.addEventListener(event, stop, { capture: true, passive: true });
+  // Let the reader release its fixed-body layout before restoring the list.
   schedule();
   return stop;
 }
