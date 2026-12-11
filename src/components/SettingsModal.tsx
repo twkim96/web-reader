@@ -112,6 +112,22 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     </div>
   );
 
+  const textChoice = <K extends 'firstLineIndent' | 'koreanWordWrap',>(
+    label: string, key: K, options: ReadonlyArray<readonly [NonNullable<ViewerSettings[K]>, string]>,
+  ) => (
+    <div role="group" aria-label={label}>
+      <span className={labelStyle}>{label}</span>
+      <div className="flex flex-wrap gap-1.5">
+        {options.map(([value, name]) => {
+          const selected = (settings[key] ?? 'book') === value;
+          return <button type="button" key={value} aria-pressed={selected}
+            onClick={() => onUpdateSettings({ [key]: value })}
+            className={`${optionBtnStyle} ${selected ? 'bg-accent-600 text-white' : ''}`}>{name}</button>;
+        })}
+      </div>
+    </div>
+  );
+
   const tapAreaControls = (
     <>
       {renderStepperRow({
@@ -293,6 +309,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     onIncrease: () => onUpdateSettings({ verticalMarginStep: clampReaderMarginStep(verticalMarginStep + 1) }),
                   })}
 
+                  {textChoice('첫 줄 들여쓰기', 'firstLineIndent', [['book', '책 기본'], ['none', '없음'], ['one-em', '한 글자']])}
+                  {textChoice('한글 줄바꿈', 'koreanWordWrap', [['book', '책 기본'], ['syllable', '글자 단위'], ['word', '단어 유지']])}
                   {tapAreaControls}
                 </div>
               )}

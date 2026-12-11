@@ -57,6 +57,19 @@ const withStorage = async (initialValue, callback, continuousDefaultsApplied = f
   }
 };
 
+test('paragraph preferences use book defaults independently for old or invalid settings', async () => {
+  for (const saved of [undefined, '{}', '{"firstLineIndent":false,"koreanWordWrap":42}']) {
+    await withStorage(saved, () => {
+      assert.equal(getStoredViewerSettings().firstLineIndent, 'book');
+      assert.equal(getStoredViewerSettings().koreanWordWrap, 'book');
+    });
+  }
+  await withStorage('{"firstLineIndent":"one-em","koreanWordWrap":null}', () => {
+    assert.equal(getStoredViewerSettings().firstLineIndent, 'one-em');
+    assert.equal(getStoredViewerSettings().koreanWordWrap, 'book');
+  });
+});
+
 test('summarized titles default on for new and existing users while an explicit opt-out survives reload', async () => {
   for (const saved of [undefined, JSON.stringify({ fontSize: 18 }), JSON.stringify({ summarizeBookTitles: true })]) {
     await withStorage(saved, () => assert.equal(getStoredViewerSettings().summarizeBookTitles, true));

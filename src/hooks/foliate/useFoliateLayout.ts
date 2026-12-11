@@ -62,6 +62,11 @@ const loadSelectedFontFace = (fontKey: string | undefined) => {
 const buildReaderStyle = (styles: ReaderStyle) => {
   const fontStack = styles.fontFamily ? READER_FONT_FAMILIES[styles.fontFamily] || styles.fontFamily : '';
   const paragraphSpacing = styles.paragraphSpacing ?? 1;
+  const indent = styles.firstLineIndent === 'one-em' ? '1em' : styles.firstLineIndent === 'none' ? '0' : '';
+  const wordBreak = styles.koreanWordWrap === 'word' ? 'keep-all' : styles.koreanWordWrap === 'syllable' ? 'normal' : '';
+  // Some EPUBs use a div with only text/phrasing children as a paragraph.
+  // Never indent structural wrappers, illustrations, or preformatted material.
+  const prose = ':is(p, div:not(:empty):not(:has(> :not(span, a, em, strong, b, i, u, s, small, ruby, br, mark, sup, sub)))):not(:is(pre, figure, nav, table) *)';
 
   return `
     html, body {
@@ -112,6 +117,12 @@ const buildReaderStyle = (styles: ReaderStyle) => {
       margin: 0 auto !important;
       object-fit: contain !important;
     }
+    ${indent ? `${prose}:not(:has(img, svg, video, code, math)) { text-indent: ${indent} !important; }` : ''}
+    ${wordBreak ? `${prose}, ${prose} :is(span, a, em, strong, b, i, u, s, small, mark, sup, sub):not(pre *, code *, ruby *) {
+      word-break: ${wordBreak} !important;
+      line-break: auto !important;
+      overflow-wrap: anywhere !important;
+    }` : ''}
     a { color: inherit !important; }
   `;
 };

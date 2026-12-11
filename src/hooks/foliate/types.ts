@@ -1,5 +1,7 @@
 'use client';
 
+import type { ViewerSettings } from '../../types';
+
 export interface RelocateDetail {
   cfi: string;
   reason?: string;
@@ -191,7 +193,7 @@ export type FoliateCreateOverlayDetail = {
   index: number;
 };
 
-export type ReaderStyle = {
+export type ReaderStyle = Pick<ViewerSettings, 'firstLineIndent' | 'koreanWordWrap'> & {
   fontSize?: number;
   lineHeight?: number;
   paragraphSpacing?: number;

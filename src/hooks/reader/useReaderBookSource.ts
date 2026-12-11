@@ -20,7 +20,7 @@ import {
   getBookFingerprint,
   shouldUseCachedBookContent,
 } from '../../lib/bookFingerprint';
-import type { FoliateBook, FoliateRenderer, FoliateViewElement } from '../foliate/types';
+import type { FoliateBook, FoliateRenderer, FoliateViewElement, ReaderStyle } from '../foliate/types';
 import {
   destroyPreparedBookSource,
   isAbortError,
@@ -63,17 +63,7 @@ type ReaderLayoutSetter = (
 ) => void;
 
 type ReaderStyleSetter = (
-  styles: {
-    fontSize?: number;
-    lineHeight?: number;
-    paragraphSpacing?: number;
-    fontFamily?: string;
-    textAlign?: string;
-    bgColor?: string;
-    textColor?: string;
-    bgImage?: string;
-    bgSize?: string;
-  },
+  styles: ReaderStyle,
   targetRenderer?: FoliateRenderer,
 ) => Promise<void>;
 
@@ -123,6 +113,8 @@ const getReaderStyle = (
   fontSize: settings.fontSize,
   lineHeight: settings.lineHeight,
   paragraphSpacing: settings.paragraphSpacing ?? 1,
+  firstLineIndent: settings.firstLineIndent,
+  koreanWordWrap: settings.koreanWordWrap,
   fontFamily: settings.fontFamily,
   textAlign: settings.textAlign,
   bgColor: themeColors.bg,

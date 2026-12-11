@@ -47,6 +47,8 @@ export interface ViewerSettings {
   fontSize: number;
   lineHeight: number;
   paragraphSpacing: number;
+  firstLineIndent?: 'book' | 'none' | 'one-em';
+  koreanWordWrap?: 'book' | 'syllable' | 'word';
   padding: number;
   horizontalMarginStep?: number;
   verticalMarginStep?: number;

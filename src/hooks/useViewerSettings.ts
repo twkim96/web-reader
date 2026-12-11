@@ -27,6 +27,8 @@ export const defaultSettings: ViewerSettings = {
   fontSize: 20,
   lineHeight: 1.9,
   paragraphSpacing: 1,
+  firstLineIndent: 'book',
+  koreanWordWrap: 'book',
   padding: 24,
   horizontalMarginStep: 4,
   verticalMarginStep: 4,
@@ -78,6 +80,8 @@ export const getStoredViewerSettings = () => {
     }
     return {
       ...merged,
+      firstLineIndent: merged.firstLineIndent === 'none' || merged.firstLineIndent === 'one-em' ? merged.firstLineIndent : 'book' as const,
+      koreanWordWrap: merged.koreanWordWrap === 'syllable' || merged.koreanWordWrap === 'word' ? merged.koreanWordWrap : 'book' as const,
       horizontalMarginStep: clampReaderMarginStep(merged.horizontalMarginStep),
       verticalMarginStep: clampReaderMarginStep(merged.verticalMarginStep),
       landscapeTwoPage: merged.landscapeTwoPage === true,
