@@ -21,7 +21,7 @@ export function createRecommendationRanker(catalog: readonly DiscoveryBook[], ro
   };
 }
 
-export function RecommendedBooks({ rank, wishlist, readBooks, previousBooks, keepPrevious, onRemember, onOpenBook, onShowAll, renderList }: {
+export function RecommendedBooks({ rank, wishlist, readBooks, previousBooks, keepPrevious, onRemember, onOpenBook, onShowAll, headerAction, renderList }: {
   rank: ReturnType<typeof createRecommendationRanker>;
   wishlist?: readonly DiscoveryBook[];
   readBooks: readonly ReadBook[] | null;
@@ -30,6 +30,7 @@ export function RecommendedBooks({ rank, wishlist, readBooks, previousBooks, kee
   onRemember: (books: readonly DiscoveryBook[]) => void;
   onOpenBook: (book: DiscoveryBook) => void;
   onShowAll: () => void;
+  headerAction?: ReactNode;
   renderList?: (books: readonly DiscoveryBook[] | undefined) => ReactNode;
 }) {
   const readyRank = useDeferredValue(rank, null);
@@ -44,5 +45,5 @@ export function RecommendedBooks({ rank, wishlist, readBooks, previousBooks, kee
   if (!books?.length) return null;
 
   return <DashboardBookRow title="추천 도서" books={books} onOpenBook={onOpenBook} onShowAll={onShowAll}
-    coverLoading="direct-with-proxy-fallback" />;
+    headerAction={headerAction} coverLoading="direct-with-proxy-fallback" />;
 }

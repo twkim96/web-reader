@@ -3,7 +3,7 @@
 import type { SharedDriveConnection } from './SharedDriveImport';
 
 import { useCallback, useDeferredValue, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Archive, AtSign, BookCopy, BookOpen, ChartNoAxesColumn, Check, Cloud, Compass, Hash, House, Library, LockKeyhole, Plus, Search, Settings2, X } from 'lucide-react';
+import { ArrowLeft, Archive, AtSign, BookCopy, BookOpen, ChartNoAxesColumn, Check, Cloud, Compass, Hash, House, Library, LockKeyhole, Plus, RefreshCw, Search, Settings2, X } from 'lucide-react';
 import type { Book, ThemeClasses, UserProgress } from '../../types';
 import { isGuestOwner, type OwnerKey } from '../../lib/ownerIdentity';
 import { getDiscoveryAuthorBooks, getDiscoveryTagGraph, getDiscoveryTagSlots, getGroupedBookDiscovery, loadBookDiscovery, resolveReadBookDiscovery, searchDiscoveryAuthors, type DiscoveryBook } from '../../lib/bookDiscovery';
@@ -30,6 +30,7 @@ import { useAccountWishlist } from '../../hooks/useAccountWishlist';
 import { useMouseDragScroll } from '../../hooks/useMouseDragScroll';
 import { useMyPageReviews } from '../../hooks/useMyPageReviews';
 import { useMyPageSort } from '../../hooks/useMyPageSort';
+import { rememberMyPageList, restoreMyPageList } from '../../lib/myPageListScroll';
 import { ReadingDashboard } from './ReadingDashboard';
 import { AdminSettingsLink } from './AdminSettingsLink';
 import { ReadBooks } from './ReadBooks';
@@ -274,12 +275,11 @@ export function MyPage(props: Props) {
   const [compactMenu, setCompactMenu] = useState(false);
   const titleRow = useRef<HTMLElement>(null);
   const [openedBook, setOpenedBook] = useState<{ id: string; book: DiscoveryBook | ReadBook }>();
-  const readListScroll = useRef<number | null>(null);
   const discoveryStarted = useRef<number | undefined>(undefined);
-  const restoreReadListScroll = useRef(false);
   const [catalog, setCatalog] = useState<DiscoveryBook[] | null>(null);
   const [recommendationSeed] = useState(() => Math.floor(Math.random() * 0x1_0000_0000));
-  const [recommended, setRecommended] = useState<{ ownerKey: OwnerKey; catalog: readonly DiscoveryBook[]; books: readonly DiscoveryBook[] }>();
+  const [draw, setDraw] = useState(0);
+  const [recommended, setRecommended] = useState<{ ownerKey: OwnerKey; draw: number; catalog: readonly DiscoveryBook[]; books: readonly DiscoveryBook[] }>();
   const [catalogError, setCatalogError] = useState(false);
   const [retry, setRetry] = useState(0);
   const [initialSearch] = useState(() => readSavedDiscoverySearch(ownerKey) ?? emptyDiscoverySearch(readDiscoveryPreset()));
@@ -315,14 +315,14 @@ export function MyPage(props: Props) {
   const { entries: wishlistEntries, loading: wishlistLoading } = wishlist;
   const dashboardWishlist = useMemo(() => wishlistLoading ? undefined : wishlistEntries.map(({ book }) => book), [wishlistEntries, wishlistLoading]);
   const groupedCatalog = catalog ? getGroupedBookDiscovery(catalog) : null;
-  const recommendationRanker = useMemo(() => catalog ? { ownerKey, rank: createRecommendationRanker(catalog, recommendationSeed) } : null,
-    [catalog, ownerKey, recommendationSeed]);
-  const previousRecommendations = recommended?.ownerKey === ownerKey && recommended.catalog === catalog ? recommended.books : undefined;
+  const recommendationRanker = useMemo(() => catalog ? { ownerKey, rank: createRecommendationRanker(catalog, (recommendationSeed + Math.imul(draw, 0x9e3779b1)) >>> 0) } : null,
+    [catalog, ownerKey, recommendationSeed, draw]);
+  const previousRecommendations = recommended?.ownerKey === ownerKey && recommended.catalog === catalog && recommended.draw === draw ? recommended.books : undefined;
   const keepRecommendations = !bookId && (previousRecommendations?.some(({ id }) => wishlist.savedIds.has(id)
     || groupedCatalog?.equivalents.get(id)?.some((alias) => wishlist.savedIds.has(alias))) ?? false);
   const rememberRecommendations = useCallback((books: readonly DiscoveryBook[]) => {
-    if (catalog) setRecommended({ ownerKey, catalog, books });
-  }, [catalog, ownerKey]);
+    if (catalog) setRecommended({ ownerKey, draw, catalog, books });
+  }, [catalog, ownerKey, draw]);
   const readBookDetailId = (book: ReadBook) =>
     groupedCatalog && book.platformWorkKeys?.length ? resolveReadBookDiscovery(groupedCatalog, book).book?.id ?? null : null;
   const reviews = useMyPageReviews(ownerKey, signedIn && tab === 'read' && !bookId);
@@ -373,7 +373,6 @@ export function MyPage(props: Props) {
     }
     saveDiscoverySearch();
     if (next === 'discover') discoveryStarted.current = startDiscoveryTiming();
-    readListScroll.current = null;
     discoveryPreset.current = preset;
     window.history.pushState(
       nextSearch ? { myPageDiscoverySearch: { ownerKey, search: nextSearch } }
@@ -394,7 +393,7 @@ export function MyPage(props: Props) {
     }
   };
   const openBookById = (id: string, book?: DiscoveryBook | ReadBook, reviewTarget = false) => {
-    if (tab === 'read' && !bookId) readListScroll.current = window.scrollY;
+    if (!bookId) rememberMyPageList(ownerKey, bookDetailHref(id, reviewTarget));
     saveDiscoverySearch();
     window.history.pushState({
       ...window.history.state, myPageBookFrom: tab, myPageDiscoveryPreset: discoveryPreset.current,
@@ -421,7 +420,6 @@ export function MyPage(props: Props) {
         applyDiscoverySearch(readSavedDiscoverySearch(ownerKey) ?? emptyDiscoverySearch(preset));
       }
       discoveryPreset.current = preset;
-      restoreReadListScroll.current = nextTab === 'read' && nextBook === null;
       setTab(nextTab);
       if (nextTab !== 'browse') setFeedSection('reviews');
       setBookId(nextBook);
@@ -435,10 +433,12 @@ export function MyPage(props: Props) {
     };
   }, [applyDiscoverySearch, ownerKey]);
   useLayoutEffect(() => {
-    if (!restoreReadListScroll.current || bookId || tab !== 'read') return;
-    restoreReadListScroll.current = false;
-    if (readListScroll.current !== null) window.scrollTo({ top: readListScroll.current, behavior: 'instant' });
-  }, [bookId, tab]);
+    if (!bookId) return restoreMyPageList(ownerKey);
+  }, [bookId, ownerKey, tab]);
+  const openDeviceBook = (book: Book) => {
+    rememberMyPageList(ownerKey);
+    props.onOpenDeviceBook(book);
+  };
   const matchingSource = openedBook?.id === bookId ? openedBook?.book : undefined;
   const readSource = matchingSource && !('platforms' in matchingSource) ? matchingSource : undefined;
   const discoverySource = matchingSource && 'platforms' in matchingSource ? matchingSource : undefined;
@@ -752,6 +752,14 @@ export function MyPage(props: Props) {
     </article>;
   };
 
+  const redrawButton = (books: readonly DiscoveryBook[] | undefined) => (
+    <button type="button" aria-label="추천 도서 다시 뽑기" title="추천 도서 다시 뽑기"
+      disabled={!books?.length || (books.length === 1 && !keepRecommendations)}
+      onClick={() => setDraw(value => value + 1)}
+      className="inline-flex min-h-10 items-center gap-1 rounded-lg px-2 text-xs opacity-70 hover:text-accent-500 disabled:opacity-35">
+      <RefreshCw size={15} aria-hidden="true" />다시 뽑기
+    </button>
+  );
   const renderRecommendationList = (books: readonly DiscoveryBook[] | undefined) => {
     if (!books && wishlist.error) return null;
     if (!books) return <p role="status" className="py-10 text-center text-sm opacity-65">추천 도서를 불러오는 중…</p>;
@@ -760,6 +768,7 @@ export function MyPage(props: Props) {
     return <section aria-label="추천 도서 목록" className="space-y-3">
       <div className="flex items-center justify-between gap-3">
         <p className="text-xs opacity-55">{books.length.toLocaleString()}권</p>
+        <div className="ml-auto">{redrawButton(books)}</div>
         <ListSort label="추천 도서 정렬" value={recommendationSort} options={recommendationSorts} onChange={setRecommendationSort} />
       </div>
       <div className="mypage-divided-list">{sorted.map((book) => renderBookRow(book, true))}</div>
@@ -819,7 +828,7 @@ export function MyPage(props: Props) {
                 {deviceReadBooks.length ? <ul className="mypage-divided-list">
                   {deviceReadBooks.map(({ id, book, title, position }) => (
                     <li key={id} className="mypage-book-list-item">
-                      <button type="button" onClick={() => props.onOpenDeviceBook(book)}
+                      <button type="button" onClick={() => openDeviceBook(book)}
                         className="flex min-h-11 w-full items-center gap-3 px-1 text-left hover:text-accent-500">
                         <span className="min-w-0 grow break-words text-sm font-semibold">{title}</span>
                         <span className="shrink-0 text-xs opacity-65">{position.progressPercent.toFixed(1)}%</span>
@@ -847,13 +856,13 @@ export function MyPage(props: Props) {
                 renderBeforePreview={(readBooks) => <>
                   {!bookId && props.showRecommendedBooks && recommendationRanker && <RecommendedBooks rank={recommendationRanker.rank} wishlist={dashboardWishlist} readBooks={readBooks}
                     previousBooks={previousRecommendations} keepPrevious={keepRecommendations}
-                    onRemember={rememberRecommendations} onOpenBook={openBook} onShowAll={() => openTab('recommendations')}
+                    headerAction={redrawButton(previousRecommendations)} onRemember={rememberRecommendations} onOpenBook={openBook} onShowAll={() => openTab('recommendations')}
                     renderList={showRecommendationList ? renderRecommendationList : undefined} />}
                   {showOverview && <MyReviews key={ownerKey} owner={ownerKey} paused={Boolean(bookId)} onShowAll={() => openTab('reviews')} onOpenBook={openBookById} />}
                 </>} />
             )}
             {showOverview && !signedIn && <DashboardBookRow title="이 기기에서 읽은 책" books={deviceReadBooks}
-              onShowAll={() => openTab('read')} onOpenBook={({ book }) => props.onOpenDeviceBook(book)} openInReader>
+              onShowAll={() => openTab('read')} onOpenBook={({ book }) => openDeviceBook(book)} openInReader>
               {!deviceReadBooks.length && <p className="text-sm opacity-60">이 기기에 저장된 읽기 위치가 없습니다.</p>}
             </DashboardBookRow>}
             {showRecommendationList && (!props.showRecommendedBooks

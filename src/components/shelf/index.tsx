@@ -1,4 +1,4 @@
-import React, { useCallback, useState, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import React, { useCallback, useState, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { Book, UserProgress, ViewerSettings } from '../../types';
 import { ManageModal } from '../ManageModal';
 import { ShelfSearchModal } from '../ShelfSearchModal';
@@ -32,6 +32,7 @@ import {
   SHELF_PAGE_SIZE,
 } from './progressiveBooks';
 import { useShelfBookCovers } from './useShelfBookCovers';
+import { restoreListViewport } from '../../lib/myPageListScroll';
 import { installSampleBooks } from '../../lib/sampleBook';
 
 const desktopTagLayout = '(min-width: 640px)';
@@ -43,7 +44,9 @@ const subscribeTagLayout = (onChange: () => void) => {
   return () => query.removeEventListener('change', onChange);
 };
 
+export type ShelfListReturn = { ownerKey: OwnerKey; y: number; count: number; keyword: string; filters: ShelfFilters };
 interface ShelfProps {
+  listReturn?: ShelfListReturn;
   books: Book[];
   ownerKey: OwnerKey;
   progress: Record<string, UserProgress>;
@@ -51,7 +54,7 @@ interface ShelfProps {
   driveCacheKey: string | null;
   settings: ViewerSettings;
   onUpdateSettings: (s: Partial<ViewerSettings>) => void;
-  onOpen: (book: Book) => void;
+  onOpen: (book: Book, position?: ShelfListReturn) => void;
   onRefresh: () => void;
   onLogout: () => void;
   onLogin: () => void; 
@@ -74,6 +77,7 @@ interface ShelfProps {
 export const Shelf: React.FC<ShelfProps> = ({ 
   books, 
   ownerKey,
+  listReturn,
   progress, 
   googleToken,
   driveCacheKey,
@@ -98,11 +102,12 @@ export const Shelf: React.FC<ShelfProps> = ({
   onShowMyPage,
   onShowStatistics,
 }) => {
+  const [resume] = useState(() => listReturn?.ownerKey === ownerKey ? listReturn : undefined);
   const [showManage, setShowManage] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
   const [showFilter, setShowFilter] = useState(false);
-  const [searchKeyword, setSearchKeyword] = useState("");
-  const [filters, setFilters] = useState<ShelfFilters>(() => ({
+  const [searchKeyword, setSearchKeyword] = useState(resume?.keyword ?? "");
+  const [filters, setFilters] = useState<ShelfFilters>(() => resume?.filters ?? ({
     formats: [...EMPTY_SHELF_FILTERS.formats],
     sources: [...EMPTY_SHELF_FILTERS.sources],
     genreIds: [...EMPTY_SHELF_FILTERS.genreIds],
@@ -115,7 +120,7 @@ export const Shelf: React.FC<ShelfProps> = ({
   const [showImportConfirm, setShowImportConfirm] = useState(false);
   const [syncStatus, setSyncStatus] = useState<CloudSyncStatus>(null);
   const [isDeletingBook, setIsDeletingBook] = useState(false);
-  const [visibleBookCount, setVisibleBookCount] = useState(SHELF_PAGE_SIZE);
+  const [visibleBookCount, setVisibleBookCount] = useState(resume?.count ?? SHELF_PAGE_SIZE);
   const [needsLoadMoreButton, setNeedsLoadMoreButton] = useState(false);
   const [isAddingSampleBook, setIsAddingSampleBook] = useState(false);
   const [sampleBookFeedback, setSampleBookFeedback] = useState('');
@@ -123,7 +128,7 @@ export const Shelf: React.FC<ShelfProps> = ({
   const fileUploaderRef = useRef<FileUploaderHandle>(null);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
   const loadMorePendingRef = useRef(false);
-  const visibleBookCountRef = useRef(SHELF_PAGE_SIZE);
+  const visibleBookCountRef = useRef(resume?.count ?? SHELF_PAGE_SIZE);
 
   const theme = useMemo(() => getThemeClasses(settings), [settings]);
   const themeBackgroundColor = getThemeColors(settings).bg;
@@ -167,7 +172,19 @@ export const Shelf: React.FC<ShelfProps> = ({
     || previousPaginationInputs.userEmail !== userEmail
     || previousPaginationInputs.viewMode !== viewMode
   );
-  const effectiveVisibleCount = paginationChanged ? SHELF_PAGE_SIZE : visibleBookCount;
+  // Initial catalog hydration must not briefly collapse a restored, expanded list.
+  // A new query, identity, sort or layout still starts from the first page.
+  const sameList = previousPaginationInputs.isOfflineMode === isOfflineMode && previousPaginationInputs.viewMode === viewMode
+    && previousPaginationInputs.searchKeyword === searchKeyword && previousPaginationInputs.sortMode === sortMode
+    && previousPaginationInputs.filterKey === filterKey && previousPaginationInputs.userEmail === userEmail;
+  const resumeWindow = useRef(Boolean(resume));
+  const resetCount = resumeWindow.current && sameList ? (resume?.count ?? SHELF_PAGE_SIZE) : SHELF_PAGE_SIZE;
+  const effectiveVisibleCount = paginationChanged ? resetCount : visibleBookCount;
+  const openFromShelf = useCallback((book: Book) => {
+    onOpen(book, viewMode === 'list' ? {
+      ownerKey, y: window.scrollY, count: effectiveVisibleCount, keyword: searchKeyword, filters,
+    } : undefined);
+  }, [effectiveVisibleCount, filters, onOpen, ownerKey, searchKeyword, viewMode]);
   const visibleBooks = useMemo(
     () => filteredBooks.slice(0, effectiveVisibleCount),
     [effectiveVisibleCount, filteredBooks],
@@ -208,7 +225,13 @@ export const Shelf: React.FC<ShelfProps> = ({
     setVisibleBookCount(next);
   }, [filteredBooks.length]);
 
+  useLayoutEffect(() => {
+    if (!resume || ownerKey !== resume.ownerKey) return;
+    return restoreListViewport(() => ({ y: resume.y, ready: true }));
+  }, [resume, ownerKey]);
+
   useEffect(() => {
+    if (resetCount === SHELF_PAGE_SIZE) resumeWindow.current = false;
     paginationInputsRef.current = {
       books,
       isOfflineMode,
@@ -219,10 +242,10 @@ export const Shelf: React.FC<ShelfProps> = ({
       userEmail,
       viewMode,
     };
-    visibleBookCountRef.current = SHELF_PAGE_SIZE;
+    visibleBookCountRef.current = resetCount;
     loadMorePendingRef.current = false;
-    setVisibleBookCount(SHELF_PAGE_SIZE);
-  }, [books, catalogGeneration, filterKey, isOfflineMode, searchKeyword, sortMode, userEmail, viewMode]);
+    setVisibleBookCount(resetCount);
+  }, [books, catalogGeneration, filterKey, isOfflineMode, resetCount, searchKeyword, sortMode, userEmail, viewMode]);
 
   useEffect(() => {
     visibleBookCountRef.current = visibleBookCount;
@@ -477,7 +500,7 @@ export const Shelf: React.FC<ShelfProps> = ({
                 themeBackgroundColor={themeBackgroundColor}
                 catalog={catalog.booksById.get(book.id)}
                 coverUrl={coverUrls.get(book.id)}
-                onOpen={onOpen}
+                onOpen={openFromShelf}
                 onDeleteProgress={setPendingDeleteProgressId}
                 onRequestBookInfo={handleRequestBookInfo}
               />

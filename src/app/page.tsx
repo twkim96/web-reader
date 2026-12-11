@@ -1,11 +1,11 @@
 // src/app/page.tsx
 'use client';
 
-import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from 'react';
 import { auth } from '../lib/firebase';
 import { signOut, User as FirebaseUser } from 'firebase/auth';
 
-import { Shelf } from '../components/shelf';
+import { Shelf, type ShelfListReturn } from '../components/shelf';
 import { BookTitleDisplayProvider } from '../contexts/BookTitleDisplayContext';
 import dynamic from 'next/dynamic';
 
@@ -103,6 +103,10 @@ const getStoredGuestMode = () => (
 export default function Page() {
   const [user, setUser] = useState<FirebaseUser | null>(null);
   const [view, setView] = useState<ViewState>('loading');
+  const shelfListReturn = useRef<ShelfListReturn | undefined>(undefined);
+  useLayoutEffect(() => {
+    if (view === 'shelf') shelfListReturn.current = undefined;
+  }, [view]);
   const {
     googleToken,
     driveSessionId,
@@ -814,6 +818,10 @@ export default function Page() {
     return true;
   }, [progress, settings.autoOpenLastBook]);
 
+  const handleShelfOpen = useCallback((book: Book, position?: ShelfListReturn) => {
+    if (handleOpenBook(book)) shelfListReturn.current = position;
+  }, [handleOpenBook]);
+
   const handleReaderBack = useCallback(() => {
     const command = stagedRemoteProgressCommand;
     if (command) {
@@ -822,9 +830,15 @@ export default function Page() {
     if (activeBook) {
       clearLastReaderSession(undefined, activeBook.id);
     }
-    setView('shelf');
-    requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-  }, [activeBook, cancelStagedRemoteProgressCommand, stagedRemoteProgressCommand]);
+    if (window.location.hash.startsWith('#mypage')) {
+      setView('mypage'); // The source history entry owns list-scroll restoration.
+    } else {
+      setView('shelf');
+      if (!shelfListReturn.current || shelfListReturn.current.ownerKey !== activeOwnerKey) {
+        requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+      }
+    }
+  }, [activeBook, activeOwnerKey, cancelStagedRemoteProgressCommand, stagedRemoteProgressCommand]);
 
   const { openMyPage, closeMyPage } = useMyPageNavigation({
     view, setView, isLibraryBootstrapReady, autoOpenHandledRef: hasTriedAutoOpenLastBookRef,
@@ -975,7 +989,8 @@ export default function Page() {
           googleToken={googleToken}
           driveCacheKey={driveCacheKey}
           onRefresh={() => !isOfflineMode && googleToken && loadLibraryFromDrive(googleToken)}
-          onOpen={handleOpenBook}
+          listReturn={shelfListReturn.current}
+          onOpen={handleShelfOpen}
           onLogout={handleLogout}
           onLogin={() => setLoginDisclosureMode('firebase')}
           userEmail={user?.email || "Guest User"}

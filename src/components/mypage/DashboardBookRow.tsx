@@ -12,7 +12,7 @@ const showAllClass = '-mr-2 flex min-h-11 shrink-0 items-center gap-1 rounded-lg
 const showAllContent = <>전체 보기 <ChevronRight size={16} aria-hidden="true" /></>;
 
 export function DashboardBookRow<T extends { id: string; title: string; coverUrl: string | null; coverTitle?: string | null }>({
-  title, books, onOpenBook, getDetailId, getBookKey, onShowAll, showAllHref, renderDetail, coverLoading, compact = false, openInReader = false, children,
+  title, books, onOpenBook, getDetailId, getBookKey, onShowAll, showAllHref, renderDetail, coverLoading, compact = false, openInReader = false, headerAction, children,
 }: {
   title: string;
   books: readonly T[];
@@ -25,6 +25,7 @@ export function DashboardBookRow<T extends { id: string; title: string; coverUrl
   coverLoading?: BookCoverLoading;
   compact?: boolean;
   openInReader?: boolean;
+  headerAction?: ReactNode;
   children?: ReactNode;
 }) {
   const drag = useMouseDragScroll();
@@ -33,6 +34,7 @@ export function DashboardBookRow<T extends { id: string; title: string; coverUrl
     <section aria-label={title} className="min-w-0">
       <div className="flex items-center justify-between gap-3">
         <h2 className={compact ? 'text-sm font-semibold' : 'text-lg font-semibold tracking-tight sm:text-xl'}>{title}</h2>
+        {headerAction && <div className="ml-auto">{headerAction}</div>}
         {showAllHref ? <Link href={showAllHref} prefetch={false} aria-label={`${title} 전체 보기`} className={showAllClass}>{showAllContent}</Link>
           : onShowAll && <button type="button" onClick={onShowAll} aria-label={`${title} 전체 보기`} className={showAllClass}>{showAllContent}</button>}
       </div>

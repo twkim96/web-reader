@@ -1017,3 +1017,86 @@ async function assertDashboardCovers(page: Page, dashboard: Locator) {
   expect(compact.height / browse.height).toBeCloseTo(0.7, 2);
   expect(compact.width / compact.height).toBeCloseTo(2 / 3, 2);
 }
+
+test('Back restores the expanded catalog list row with browser and mobile header navigation', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 720 });
+  await page.goto('/#mypage/discover');
+  const list = page.getByRole('region', { name: '도서 목록', exact: true });
+  await expect(list.getByRole('link')).toHaveCount(60);
+  await page.getByRole('button', { name: /^더 보기/ }).click();
+  await expect(list.getByRole('link')).toHaveCount(75);
+  const target = list.getByRole('link').nth(64);
+  await target.evaluate(el => el.scrollIntoView({ block: 'center' }));
+  const top = await target.evaluate(el => el.getBoundingClientRect().top);
+  const expectedY = await page.evaluate(() => window.scrollY);
+  expect(expectedY).toBeGreaterThan(1000);
+  for (const browserBack of [true, false]) {
+    await target.click();
+    await expect(page.getByRole('region', { name: '도서 기본정보' })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeLessThan(3);
+    if (browserBack) await page.goBack();
+    else await page.getByRole('button', { name: '도서 목록으로 돌아가기' }).click();
+    await expect(list.getByRole('link')).toHaveCount(75);
+    await expect.poll(async () => Math.abs((await target.evaluate(el => el.getBoundingClientRect().top)) - top)).toBeLessThan(3);
+  }
+});
+
+test('recommendation redraw samples the existing pool, excludes saved books and shares the new draw with home', async ({ page }) => {
+  const seedId = 'saved-seed-flow';
+  await page.addInitScript(id => {
+    const owner = encodeURIComponent('guest:header-test|library:local');
+    const book = { id, title: '추천 기준 도서', coverUrl: null, platforms: [], genre: null, tags: ['회귀'], popularity: 8000, sourceCount: null };
+    localStorage.setItem(`reader_wishlist_v1:${owner}:${id}`, JSON.stringify({ book, addedAt: Date.now() }));
+  }, seedId);
+  let reads = 0;
+  await page.route('**/catalog/discovery.v1.json', route => {
+    reads++;
+    const row = (id: string, title: string) => [id, title, null, [['series', `https://example.test/recs/${id}`]], null, [0], 10000, null];
+    return route.fulfill({ json: { schemaVersion: 1, generation: 'redraw', genres: [], tags: ['회귀'],
+      books: [row(seedId, '추천 기준 도서'), ...Array.from({length: 90}, (_,i) => row(`candidate-${i}`, `후보 ${i}`))] } });
+  });
+  await page.goto('/#mypage/overview');
+  const row = page.getByRole('list', { name: '추천 도서 가로 목록' });
+  const ids = (scope: Locator) => scope.getByRole('link').evaluateAll(links => links.map(a => a.getAttribute('href')));
+  await expect(row.getByRole('link')).toHaveCount(12);
+  const first = await ids(row);
+  await page.getByRole('button', { name: '추천 도서 다시 뽑기' }).click();
+  await expect.poll(() => ids(row)).not.toEqual(first);
+  const second = await ids(row);
+  await page.getByRole('button', { name: '추천 도서 전체 보기' }).click();
+  const full = page.getByRole('region', { name: '추천 도서 목록' });
+  await expect(full.getByRole('link')).toHaveCount(50);
+  expect((await ids(full)).slice(0, 12)).toEqual(second);
+  const old = await ids(full);
+  await full.getByRole('button', { name: /위시리스트 추가$/ }).first().click();
+  // Inline saves freeze this draw until the user explicitly asks for a new one.
+  expect(await ids(full)).toEqual(old);
+  await full.getByRole('button', { name: '추천 도서 다시 뽑기' }).click();
+  await expect.poll(() => ids(full)).not.toContain(old[0]);
+  await expect(full.getByRole('link')).toHaveCount(50);
+  const latest = await ids(full);
+  expect(new Set(latest).size).toBe(50);
+  expect(latest).not.toContain(`#mypage/book/${seedId}`);
+  await page.getByRole('button', { name: '홈으로 돌아가기' }).click();
+  await expect(row.getByRole('link')).toHaveCount(12);
+  expect(await ids(row)).toEqual(latest.slice(0, 12));
+  expect(reads).toBe(1);
+});
+
+test('recommendation redraw handles one eligible book and an exhausted pool', async ({ page }) => {
+  await page.route('**/catalog/discovery.v1.json', route => route.fulfill({ json: {
+    schemaVersion: 1, generation: 'shortlist', genres: [], tags: ['회귀'],
+    books: [['saved-0', '관심 도서 0'], ['only', '유일한 후보']].map(([id, title]) =>
+      [id, title, null, [['series', `https://example.test/one/${id}`]], null, [0], 10000, null]),
+  } }));
+  await page.goto('/#mypage/recommendations');
+  const full = page.getByRole('region', { name: '추천 도서 목록' });
+  await expect(full.getByRole('link')).toHaveCount(1);
+  const draw = full.getByRole('button', { name: '추천 도서 다시 뽑기' });
+  await expect(draw).toBeDisabled();
+  await full.getByRole('button', { name: /위시리스트 추가$/ }).click();
+  await expect(draw).toBeEnabled();
+  await draw.click();
+  await expect(page.getByText('추천 도서가 아직 없습니다.')).toBeVisible();
+  await expect(page.getByRole('button', { name: '추천 도서 다시 뽑기' })).toHaveCount(0);
+});
