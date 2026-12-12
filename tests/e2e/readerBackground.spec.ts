@@ -16,7 +16,7 @@ test('reader shell paints through the publication canvas and all outer margins',
     }));
   });
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Guest Library', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '서재', exact: true })).toBeVisible();
   // Open a real reader through the existing guest sample-book flow.
   await page.getByRole('button', { name: '샘플 도서를 추가', exact: true }).click();
   const card = page.locator('[data-shelf-book-id]').first();

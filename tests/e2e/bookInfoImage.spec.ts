@@ -16,7 +16,7 @@ for (const offline of [false, true]) {
       localStorage.setItem('viewer_settings', JSON.stringify({ theme: 'midnight', accentColor: 'rose', autoOpenLastBook: false }));
     });
     await page.reload();
-    await expect(page.getByRole('heading', { name: 'Guest Library', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '서재', exact: true })).toBeVisible();
     await page.getByRole('button', { name: '샘플 도서를 추가', exact: true }).click();
     const card = page.locator('[data-shelf-book-id]').first();
     await expect(card).toBeVisible({ timeout: 30000 });

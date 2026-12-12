@@ -4,8 +4,11 @@ import { ExcludedTags } from '../BookTags';
 import type { SharedDriveConnection } from './SharedDriveImport';
 
 import { useCallback, useDeferredValue, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Archive, AtSign, BookCopy, BookOpen, ChartNoAxesColumn, Check, Cloud, Compass, Hash, House, Library, LockKeyhole, Plus, RefreshCw, Search, Settings2, X } from 'lucide-react';
-import type { Book, ThemeClasses, UserProgress } from '../../types';
+import { ArrowLeft, Archive, AtSign, BookCopy, BookOpen, ChartNoAxesColumn, Check, Compass, Hash, House, Library, UserRound, SlidersHorizontal, Plus, RefreshCw, Search, X } from 'lucide-react';
+import { LibraryActions, ResumeBook } from '../LibraryActions';
+import { ManageModal } from '../ManageModal';
+import { ThemeModal } from '../ThemeModal';
+import type { Book, ThemeClasses, UserProgress, ViewerSettings } from '../../types';
 import { isGuestOwner, type OwnerKey } from '../../lib/ownerIdentity';
 import { getDiscoveryAuthorBooks, getDiscoveryTagGraph, getDiscoveryTagSlots, getGroupedBookDiscovery, loadBookDiscovery, resolveReadBookDiscovery, searchDiscoveryAuthors, type DiscoveryBook } from '../../lib/bookDiscovery';
 import { EMPTY_TAG_GRAPH, tagKey, TAG_TIER_EXACT, TAG_TIER_NARROWER } from '../../lib/discoveryTagGraph';
@@ -193,10 +196,6 @@ function getDiscoveryList(rows: readonly DiscoveryBook[], sort: CatalogSort): Di
 }
 
 const desktopQuery = '(min-width: 640px)';
-const headerActions = [
-  { id: 'shelf', label: '내 서재', icon: Library },
-  { id: 'sharing', label: tabLabels.sharing, icon: Settings2 },
-] as const;
 const readTab = (): Tab => {
   if (typeof window === 'undefined') return 'overview';
   const candidate = readBookDetailId(window.location.hash)
@@ -233,6 +232,11 @@ const titleMiddleY = (header: HTMLElement) => {
 type Props = {
   ownerKey: OwnerKey;
   driveConnected: boolean;
+  userEmail: string;
+  onLogout: () => void;
+  onDisconnect: () => void;
+  settings: ViewerSettings;
+  onUpdateSettings: (settings: Partial<ViewerSettings>) => void;
   onConnect: () => void;
   sharedDrive?: SharedDriveConnection;
   onSharedDriveReconnect?: () => void;
@@ -285,6 +289,8 @@ export function MyPage(props: Props) {
   const [recommendationSort, setRecommendationSort] = useMyPageSort(ownerKey, 'recommendations', recommendationSorts, 'recommended');
   const [visibleCount, setVisibleCount] = useState(initialSearch.visibleCount);
   const signedIn = !isGuestOwner(ownerKey);
+  const [panel, setPanel] = useState<'settings' | 'offline' | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const discovering = tab === 'discover';
   const showOverview = tab === 'overview';
   const showRecommendationList = tab === 'recommendations';
@@ -672,9 +678,6 @@ export function MyPage(props: Props) {
   const headerActionPosition = compactMenu ? '' : 'translate-y-[calc(-1.625rem_-_var(--mypage-title-height)/2)]';
   const headerActionMotion = 'motion-safe:transition-[translate,background-color] motion-safe:duration-200';
   const headerButton = 'flex size-11 items-center justify-center rounded-full hover:bg-current/10';
-  const showConnect = !signedIn || !props.driveConnected;
-  const ConnectIcon = signedIn ? Cloud : LockKeyhole;
-  const connectLabel = signedIn ? 'Google Drive 연결' : 'Google 계정으로 로그인';
   const title = bookId ? '도서 상세정보' : showRecommendationList ? tabLabels.recommendations : '마이페이지';
   const closeRecommendations = () => {
     if (window.history.state?.myPageRecommendationsFromHome) window.history.back();
@@ -686,24 +689,43 @@ export function MyPage(props: Props) {
       className={`${headerButton} transition-colors`}><ArrowLeft size={19} /></button>
   );
   const shortcuts = (
-    <div role="group" aria-label="마이페이지 바로가기" className="flex">
-      {showConnect && <button type="button" aria-label={connectLabel} title={connectLabel} onClick={props.onConnect}
-        className={`${headerButton} transition-colors`}><ConnectIcon size={19} aria-hidden="true" /></button>}
-      {headerActions.map(({ id, label, icon: Icon }) => (
-        <button key={id} type="button" aria-label={label} title={label} aria-current={tab === id ? 'page' : undefined}
-          onClick={id === 'shelf' ? onBack : () => openTab(id)}
-          className={`${headerButton} transition-colors ${tab === id ? (compactMenu ? 'text-accent-500' : 'text-accent-500 sm:text-current') : ''}`}>
-          <Icon size={19} aria-hidden="true" />
-        </button>
-      ))}
-    </div>
+    <LibraryActions account={{ isGuest: !signedIn, isOfflineMode: !props.driveConnected, userEmail: props.userEmail,
+      onLogin: props.onConnect, onLogout: props.onLogout, onToggleCloud: props.driveConnected ? props.onDisconnect : props.onConnect }}
+      onProfile={() => navigate('sharing')} onManage={() => setPanel('offline')} onSettings={() => setPanel('settings')} />
   );
+  const personal = activeGroup?.label === '기록' || activeGroup?.label === '보관' || tab === 'sharing';
+  const mobileTitle = bookId ? '도서 상세정보' : personal ? '내 정보' : showOverview ? '홈' : discovering ? '도서' : detailLabel;
+  const showCatalog = () => navigate('discover', '', currentDiscoverySearch);
+  const searchCatalog = () => {
+    if (!discovering || bookId) showCatalog();
+    requestAnimationFrame(() => discoverySearchRef.current?.focus());
+  };
+  type MobileDestination = Tab | 'shelf' | 'search';
+  const mobileItems: [typeof House, string, MobileDestination, boolean?][] = personal ? [
+    [Library, '서재', 'shelf'],
+    [House, '홈', 'overview'],
+    [Archive, '보관', 'read', activeGroup?.label === '보관'],
+    [ChartNoAxesColumn, '기록', 'calendar', activeGroup?.label === '기록'],
+    [UserRound, '내 설정', 'sharing', tab === 'sharing'],
+  ] : [
+    [Library, '서재', 'shelf'],
+    discovering || tab === 'browse' ? [House, '홈', 'overview'] : [BookCopy, '도서', 'discover'],
+    [Compass, '피드', 'browse', tab === 'browse'],
+    [Search, '검색', 'search', discovering],
+    [UserRound, '내 정보', 'calendar'],
+  ];
+  const openDestination = (target: MobileDestination) => {
+    if (target === 'shelf') onBack();
+    else if (target === 'search') searchCatalog();
+    else if (target === 'discover') showCatalog();
+    else navigate(target);
+  };
   const mainItems = primaryMenu.map((group) => {
     const selected = group === activeGroup;
     const { icon: Icon, label, tabs: [firstTab] } = group;
     return (
       <button key={firstTab} type="button" aria-current={selected ? 'page' : undefined}
-        onClick={() => openTab(selected && !showRecommendationList ? tab : firstTab)}
+        onClick={() => firstTab === 'discover' ? showCatalog() : navigate(selected && !showRecommendationList ? tab : firstTab)}
         className={`flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 whitespace-nowrap px-1 text-[11px] transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-500 sm:min-h-11 sm:flex-row sm:gap-1.5 sm:rounded-xl sm:px-2.5 sm:text-sm ${selected ? 'font-semibold text-accent-500 sm:bg-accent-500/10' : 'font-medium opacity-65 hover:bg-current/5 hover:opacity-100'}`}>
         <Icon size={19} aria-hidden="true" className="shrink-0" />
         <span>{label}</span>
@@ -783,7 +805,7 @@ export function MyPage(props: Props) {
   };
 
   return (
-    <div data-my-page="true" className={`min-h-dvh [--mypage-title-height:4.8rem] [--mypage-title-half:calc(var(--mypage-title-height)/2)] ${showConnect ? '[--mypage-connect-width:2.75rem]' : '[--mypage-connect-width:0rem]'}`} style={{ ...themeVariables, backgroundColor: 'var(--viewer-theme-bg)', color: 'var(--viewer-theme-text)' }}>
+    <div data-my-page="true" className={`min-h-dvh [--mypage-title-height:4.8rem] [--mypage-title-half:calc(var(--mypage-title-height)/2)] [--mypage-connect-width:2.75rem]`} style={{ ...themeVariables, backgroundColor: 'var(--viewer-theme-bg)', color: 'var(--viewer-theme-text)' }}>
       <header ref={titleRow} className="hidden sm:block">
         <div className="mx-auto flex h-[var(--mypage-title-height)] max-w-5xl items-center pl-[5.25rem] pr-[calc(8rem+var(--mypage-connect-width))]">
           <h1 className="text-[1.4375rem] leading-8 font-semibold tracking-tight">{title}</h1>
@@ -806,17 +828,26 @@ export function MyPage(props: Props) {
       </div>
       <header data-mypage-mobile-header className="sticky top-0 z-30 bg-[var(--viewer-theme-bg)] pt-[env(safe-area-inset-top)] sm:hidden">
         <div className="flex h-14 items-center justify-between gap-2 px-3">
-          {backButton}
-          <h1 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight">{title}</h1>
+          {(bookId || showRecommendationList) && backButton}
+          <h1 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight">{mobileTitle}</h1>
           {shortcuts}
         </div>
       </header>
-      <footer className="fixed inset-x-0 bottom-0 z-40 border-t border-current/10 bg-[var(--viewer-theme-bg)] pb-[env(safe-area-inset-bottom)] sm:hidden">
-        <nav aria-label="마이페이지 하단 메뉴" className="grid grid-cols-5">
-          {mainItems}
+      {panel === 'settings' && <ThemeModal settings={props.settings} onUpdateSettings={props.onUpdateSettings} onClose={() => setPanel(null)} theme={theme} />}
+      {panel === 'offline' && <ManageModal onClose={() => setPanel(null)} onUpdate={() => setPanel(null)} theme={theme} />}
+      <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 bottom-0 z-30 h-28 bg-linear-to-t from-[var(--viewer-theme-bg)] via-[var(--viewer-theme-bg)]/85 to-transparent sm:hidden" />
+      <footer className="fixed inset-x-0 bottom-0 z-40 mx-auto w-[94%] max-w-sm pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:hidden">
+        {!bookId && !discovering && <ResumeBook books={books} progress={progress} onOpen={openDeviceBook} />}
+        <nav aria-label="마이페이지 하단 메뉴" className="app-menu-dock grid grid-cols-5 rounded-[34px]">
+          {mobileItems.map(([Icon, label, target, selected]) => (
+            <button key={label} type="button" onClick={() => openDestination(target)} aria-current={selected ? 'page' : undefined}
+              className={`flex h-14 flex-col items-center justify-center gap-1 text-[11px] font-medium ${selected ? 'text-accent-500' : ''}`}>
+              <Icon size={20} />{label}
+            </button>
+          ))}
         </nav>
       </footer>
-      <div className={`mx-auto max-w-5xl px-5 pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:px-8 sm:pb-14 ${showSectionTabs ? 'pt-[1.05rem] sm:pt-[1.4rem]' : 'pt-6 sm:pt-8'}`}>
+      <div className={`mx-auto max-w-5xl px-5 ${discovering && !bookId ? 'pb-[calc(45dvh+5rem+env(safe-area-inset-bottom))]' : 'pb-[calc(10rem+env(safe-area-inset-bottom))]'} sm:px-8 sm:pb-14 ${showSectionTabs ? 'pt-[1.05rem] sm:pt-[1.4rem]' : 'pt-6 sm:pt-8'}`}>
         {showSectionTabs && (
           <nav aria-label={`${activeGroup?.label} 메뉴`} className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 mb-6 flex flex-wrap gap-x-5 bg-[var(--viewer-theme-bg)] sm:top-[3.25rem] sm:mb-8 sm:gap-x-7">
             {sectionTabs.map(({ id, label, selected, select }) => (
@@ -918,7 +949,38 @@ export function MyPage(props: Props) {
                 {tab === 'wishlist' && <button type="button" onClick={() => openTab('discover')} className="flex min-h-9 shrink-0 items-center gap-1 px-1 text-xs font-semibold text-accent-500"><Plus size={15} aria-hidden="true" />추가</button>}
               </div>
             </div>
-            {discovering && <section aria-label="도서 검색 및 필터" className="space-y-2.5">
+            {discovering && <section aria-label="도서 검색 및 필터"
+              className="fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 mx-auto max-h-[45dvh] w-[94%] max-w-sm space-y-2 overflow-y-auto overscroll-contain rounded-3xl border border-current/10 bg-[var(--viewer-theme-bg)] p-3 shadow-xl sm:static sm:max-h-none sm:w-full sm:max-w-none sm:overflow-visible sm:rounded-none sm:border-0 sm:p-0 sm:shadow-none">
+              <button type="button" className="flex min-h-9 w-full items-center justify-between gap-2 text-xs sm:hidden"
+                aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}>
+                <span className="truncate opacity-70">{[source && ({ series: '시리즈', kakao: '카카오페이지', novelpia: '노벨피아' }[source]), genre, ...excludedTags.map(label => '제외 #' + label)].filter(Boolean).join(' · ') || '전체 도서'}</span>
+                <span className="flex shrink-0 items-center gap-1 font-semibold"><SlidersHorizontal size={16} />필터</span>
+              </button>
+              <div className={`${filtersOpen ? 'block' : 'hidden'} space-y-2 sm:block`}>
+                <div className={`grid grid-cols-2 gap-2 ${aiTagGroups.length ? 'sm:grid-cols-4' : 'sm:grid-cols-3'}`}>
+                  <select aria-label="도서 플랫폼 필터" value={source} onChange={(event) => { setSource(event.target.value); setVisibleCount(60); }} className={inputClass}><option value="">모든 플랫폼</option><option value="series">네이버 시리즈</option><option value="kakao">카카오페이지</option><option value="novelpia">노벨피아</option></select>
+                  <select aria-label="도서 장르 필터" value={genre} onChange={(event) => { setGenre(event.target.value); setVisibleCount(60); }} className={inputClass}><option value="">모든 장르</option>{genres.map((name) => <option key={name}>{name}</option>)}</select>
+                  <select aria-label="도서 태그 필터" value="" onChange={(event) => addTag(event.target.value)} className={inputClass}><option value="">태그 추가</option>{tags.filter((name) => !selectedTags.includes(name)).map((name) => <option key={name}>{name}</option>)}</select>
+                  {aiTagGroups.length > 0 && (
+                    <select aria-label="AI 태그 필터" value="" onChange={(event) => addTag(event.target.value)} className={inputClass}>
+                      <option value="">AI 태그</option>
+                      {aiTagGroups.map((group) => (
+                        <optgroup key={group.slotName} label={group.slotName}>
+                          {group.values
+                            .filter((value) => !selectedTags.includes(value.label))
+                            .map((value) => <option key={value.id} value={value.label}>{value.label}</option>)}
+                        </optgroup>
+                      ))}
+                    </select>
+                  )}
+                </div>
+                {aiTagGroups.length > 0 && <ExcludedTags groups={aiTagGroups} selected={excludedTags}
+                  onChange={labels => {
+                    setExcludedTags(labels);
+                    setSelectedTags(current => current.filter(label => !labels.includes(label)));
+                    setVisibleCount(60);
+                  }} />}
+              </div>
               <div className="flex min-h-10 flex-wrap items-center gap-x-2 gap-y-1 rounded-lg px-3 py-1 ring-1 ring-inset ring-current/15 focus-within:outline-2 focus-within:outline-accent-500">
                 {tagMode ? <Hash size={17} aria-hidden="true" className="shrink-0 text-accent-500" />
                   : authorMode ? <AtSign size={17} aria-hidden="true" className="shrink-0 text-accent-500" />
@@ -969,29 +1031,6 @@ export function MyPage(props: Props) {
                   )}
                 </div>
               )}
-              <div className={`grid grid-cols-2 gap-2 ${aiTagGroups.length ? 'sm:grid-cols-4' : 'sm:grid-cols-3'}`}>
-                <select aria-label="도서 플랫폼 필터" value={source} onChange={(event) => { setSource(event.target.value); setVisibleCount(60); }} className={inputClass}><option value="">모든 플랫폼</option><option value="series">네이버 시리즈</option><option value="kakao">카카오페이지</option><option value="novelpia">노벨피아</option></select>
-                <select aria-label="도서 장르 필터" value={genre} onChange={(event) => { setGenre(event.target.value); setVisibleCount(60); }} className={inputClass}><option value="">모든 장르</option>{genres.map((name) => <option key={name}>{name}</option>)}</select>
-                <select aria-label="도서 태그 필터" value="" onChange={(event) => addTag(event.target.value)} className={inputClass}><option value="">태그 추가</option>{tags.filter((name) => !selectedTags.includes(name)).map((name) => <option key={name}>{name}</option>)}</select>
-                {aiTagGroups.length > 0 && (
-                  <select aria-label="AI 태그 필터" value="" onChange={(event) => addTag(event.target.value)} className={inputClass}>
-                    <option value="">AI 태그</option>
-                    {aiTagGroups.map((group) => (
-                      <optgroup key={group.slotName} label={group.slotName}>
-                        {group.values
-                          .filter((value) => !selectedTags.includes(value.label))
-                          .map((value) => <option key={value.id} value={value.label}>{value.label}</option>)}
-                      </optgroup>
-                    ))}
-                  </select>
-                )}
-              </div>
-              {aiTagGroups.length > 0 && <ExcludedTags groups={aiTagGroups} selected={excludedTags}
-                onChange={labels => {
-                  setExcludedTags(labels);
-                  setSelectedTags(current => current.filter(label => !labels.includes(label)));
-                  setVisibleCount(60);
-                }} />}
             </section>}
             <section aria-label="도서 목록" aria-busy={discovering && searchPending}>
               {loading ? <div role="status" className="py-10 text-center text-sm opacity-65">{tab === 'discover' ? '도서 정보를 불러오는 중…' : '위시리스트를 불러오는 중…'}</div>

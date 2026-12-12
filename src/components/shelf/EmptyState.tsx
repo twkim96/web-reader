@@ -82,7 +82,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
                     className={linkClass}
                   >
                     샘플 도서를 추가
-                  </button><span className="opacity-65">해주세요</span>
+                  </button><span className="opacity-65">해주세요.</span>
                 </span>
               </>
             ) : isOfflineMode ? (
@@ -97,7 +97,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
                   <span className="opacity-65">하거나 </span>
                   <button type="button" onClick={onShowImportConfirm} data-empty-shelf-action="import" className={linkClass}>
                     파일을 로컬에 업로드
-                  </button><span className="opacity-65">해주세요</span>
+                  </button><span className="opacity-65">해주세요.</span>
                 </span>
               </>
             ) : (
@@ -105,10 +105,9 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
                 <span className="opacity-65">책을 보관함에 추가하려면 </span>
                 <button type="button" onClick={onShowImportConfirm} data-empty-shelf-action="drive" className={linkClass}>
                   파일을 드라이브에 업로드
-                </button><span className="opacity-65">해주세요</span>
+                </button><span className="opacity-65">해주세요.</span>
               </span>
             )}
-            <span className="opacity-65">.</span>
           </p>
           {isGuest && sampleBookFeedback && (
             <p role="status" className="pt-2 text-xs font-bold opacity-80">

@@ -10,7 +10,7 @@ test('mobile sheet headers follow a drag, snap back, and dismiss without draggin
     localStorage.setItem('viewer_settings', JSON.stringify({ autoOpenLastBook: false }));
   });
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Guest Library', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '서재', exact: true })).toBeVisible();
   const open = page.locator('[data-shelf-filter-control]:visible').first();
   const sheet = page.locator('[data-menu-sheet="true"]');
   const header = page.locator('[data-menu-sheet-header]');

@@ -9,9 +9,9 @@ export function useMyPageNavigation({ view, setView, isLibraryBootstrapReady, au
   isLibraryBootstrapReady: boolean;
   autoOpenHandledRef: MutableRefObject<boolean>;
 }) {
-  const openMyPage = useCallback(() => {
+  const openMyPage = useCallback((section?: 'calendar' | 'sharing') => {
     autoOpenHandledRef.current = true;
-    window.history.pushState(null, '', '#mypage');
+    window.history.pushState(null, '', section ? '#mypage/' + section : '#mypage');
     setView('mypage');
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, [autoOpenHandledRef, setView]);

@@ -46,7 +46,7 @@ const setupGuestShelf = async (page: Page, installId: string) => {
     localStorage.setItem('shelf_viewMode_v2', 'grid');
   }, installId);
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Guest Library', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '서재', exact: true })).toBeVisible();
 };
 
 const findCachedCoverBookId = async (page: Page, bookName: string) => (

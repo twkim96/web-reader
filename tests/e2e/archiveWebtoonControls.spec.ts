@@ -36,7 +36,7 @@ test('archive minibar toggles webtoon independently and scrolling continues thro
     context.fillRect(0, 0, 600, 1800);
     return canvas.toDataURL().split(',')[1];
   });
-  await expect(page.getByRole('heading', { name: 'Guest Library', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '서재', exact: true })).toBeVisible();
   const zip = new JSZip();
   zip.file('1.png', image, { base64: true });
   zip.file('2.png', image, { base64: true });

@@ -27,6 +27,8 @@ npm run dev
 
 개발은 기본 `http://localhost:3000`에서 실행합니다. production 모드는 `npm run build` 후 `npm run start`입니다. 개발 Firestore SDK는 메모리 캐시, production은 여러 탭용 persistent cache를 사용하므로 테스트 환경을 기록합니다.
 
+같은 네트워크의 기기에서 화면을 확인할 때는 신뢰하는 네트워크에서만 `npm run build` 후 `npm run start -- --hostname 0.0.0.0 --port 3000`으로 실행하고 `http://<Mac의 LAN IP>:3000`에 접속합니다. HTTP에서 `randomUUID`가 없는 브라우저는 `src/instrumentation-client.ts`가 `getRandomValues`로 UUID v4를 생성합니다. 공개 카탈로그의 체크섬과 별칭 ID는 SubtleCrypto가 없을 때도 동일한 SHA-256으로 계산합니다. LAN HTTP는 게스트 화면 검증에 사용하며 로그인·Drive·PWA·Web Crypto 기능은 등록된 HTTPS 환경에서 확인합니다.
+
 Tailscale Serve로 루프백 개발 서버를 HTTPS 프록시할 때는 `.env.development.local`에 `WEB_READER_TAILSCALE_DEV_HOST=<기기>.<tailnet>.ts.net`을 설정한 뒤 개발 서버를 다시 실행합니다. 호스트 이름만 입력합니다. Next.js 개발 자산은 지정된 주소에서 불러올 수 있으며 브라우저 저장소는 해당 HTTPS 주소에 속합니다.
 
 일반 `next dev`에서는 PWA Service Worker를 등록하지 않습니다. 개발 중 같은 URL의 Next chunk가 바뀌어 이전 오프라인 shell과 섞이는 것을 피하며, 이전 `/sw.js` 등록이 있으면 해제하고 해당 worker가 현재 탭을 제어할 때 한 번 새로고침합니다. IndexedDB·도서·진행률·설정은 지우지 않습니다. 이미 오래된 shell로 초기 실행이 실패했다면 강력 새로고침 후 재확인합니다. 개발 서버에서 PWA 자체를 검증할 때만 `NEXT_PUBLIC_ENABLE_DEV_SERVICE_WORKER=1`로 명시적으로 켭니다. Playwright 기본 설정은 이 옵션을 사용하며 production PWA 등록·업데이트 정책은 유지합니다.

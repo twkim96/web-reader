@@ -1,3 +1,4 @@
+import { ResumeBook } from '../LibraryActions';
 import React, { useCallback, useState, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { Book, UserProgress, ViewerSettings } from '../../types';
 import { ManageModal } from '../ManageModal';
@@ -72,7 +73,7 @@ interface ShelfProps {
   isCloudTokenValid?: () => boolean;
   onCloudAuthExpired?: () => void;
   themeStyle?: React.CSSProperties;
-  onShowMyPage: () => void;
+  onShowMyPage: (section?: 'calendar' | 'sharing') => void;
   onShowStatistics: () => void;
 }
 
@@ -410,7 +411,7 @@ export const Shelf: React.FC<ShelfProps> = ({
 
   return (
     <div
-      className={`min-h-screen ${theme.bg} ${theme.text} font-sans pb-36 transition-colors duration-300`}
+      className={`min-h-screen ${theme.bg} ${theme.text} font-sans pb-[calc(10rem+env(safe-area-inset-bottom))] transition-colors duration-300`}
       style={themeStyle}
     >
       <ShelfMenuEdgeShade />
@@ -434,6 +435,7 @@ export const Shelf: React.FC<ShelfProps> = ({
         setShowThemeModal={setShowThemeModal}
         setShowManage={setShowManage}
         setShowImportConfirm={handleShowImportConfirm}
+        resume={<ResumeBook books={books} progress={progress} onOpen={openFromShelf} />}
         onShowMyPage={onShowMyPage}
         onShowStatistics={onShowStatistics}
       />

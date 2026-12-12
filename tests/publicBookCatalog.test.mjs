@@ -138,7 +138,12 @@ test('rejects malformed source tuples and unexpected manifest checksums', () => 
   }), null);
 });
 
-test('loads generation documents cache-first and joins filename aliases', async () => {
+for (const lan of [false, true]) test('loads verified shards and joins filename aliases ' + (lan ? 'without SubtleCrypto' : 'with Web Crypto'), async (t) => {
+  if (lan) {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
+    Object.defineProperty(globalThis, 'crypto', { value: {}, configurable: true });
+    t.after(() => Object.defineProperty(globalThis, 'crypto', descriptor));
+  }
   resetPublicBookCatalogMemoryForTests();
   const serverCalls = [];
   const cacheCalls = [];

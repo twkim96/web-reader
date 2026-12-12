@@ -20,7 +20,7 @@ const openTwoChapterBook = async (page: Page) => {
     localStorage.setItem('viewer_settings', JSON.stringify({ theme: 'midnight', navMode: 'scroll', fontFamily: 'ridi', autoOpenLastBook: false }));
   });
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Guest Library', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '서재', exact: true })).toBeVisible();
   await page.locator('button[title="Add Local Book"]:visible').first().click();
   await page.locator('input[type="file"]').setInputFiles({ name: 'auto-read.epub', mimeType: 'application/epub+zip', buffer: await makeBook() });
   await page.getByRole('button', { name: '추가', exact: true }).click();

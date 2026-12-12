@@ -1,3 +1,4 @@
+import { catalogHash } from './catalogHash.ts';
 import type { DocumentData, DocumentSnapshot } from 'firebase/firestore';
 import type { Book } from '../types.ts';
 import { getPublicBookMetadataAliasCandidates } from './publicBookMetadataSchema.ts';
@@ -103,26 +104,10 @@ async function getStaticBaseApi(reload: boolean): Promise<PublicBookCatalogFires
   }
 }
 
-const toHex = (bytes: ArrayBuffer) => [...new Uint8Array(bytes)]
-  .map((byte) => byte.toString(16).padStart(2, '0'))
-  .join('');
+const getPublicBookCatalogAliasIds = (fileName: string) =>
+  Promise.all(getPublicBookMetadataAliasCandidates(fileName).map(catalogHash));
 
-const getPublicBookCatalogAliasIds = async (fileName: string) => {
-  const aliases = getPublicBookMetadataAliasCandidates(fileName);
-  if (aliases.length === 0) return [];
-  if (!globalThis.crypto?.subtle) throw new Error('Catalog alias hashing is unavailable');
-  return Promise.all(aliases.map(async (alias) => toHex(await globalThis.crypto.subtle.digest(
-    'SHA-256', new TextEncoder().encode(alias),
-  ))));
-};
-
-const checksum = async (value: unknown) => {
-  if (!globalThis.crypto?.subtle) throw new Error('Catalog checksum is unavailable');
-  return toHex(await globalThis.crypto.subtle.digest(
-    'SHA-256',
-    new TextEncoder().encode(stablePublicBookCatalogJson(value)),
-  ));
-};
+const checksum = (value: unknown) => catalogHash(stablePublicBookCatalogJson(value));
 
 const loadManifest = async (api: PublicBookCatalogFirestoreApi, onCacheFallback: () => void) => {
   let snapshot: CatalogDocumentSnapshot;

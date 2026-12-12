@@ -220,16 +220,6 @@ test('keeps the glass dock low-blur while stabilizing its background and icon co
   assert.doesNotMatch(shelfHeaderSource, /viewer-cime-glass text-\[color:var\(--viewer-theme-text\)\]/);
 });
 
-test('uses light title-cased shelf library labels', async () => {
-  const shelfHeaderSource = await readFile(new URL('../src/components/shelf/ShelfHeader.tsx', import.meta.url), 'utf8');
-
-  assert.match(shelfHeaderSource, /data-shelf-library-label="true"/);
-  assert.match(shelfHeaderSource, /isGuest \? 'Guest Library' : \(isOfflineMode \? 'Local Library' : 'Cloud Library'\)/);
-  const headingSource = shelfHeaderSource.match(/<span[\s\S]*?role="heading"[\s\S]*?data-shelf-library-label="true"[\s\S]*?<\/span>/)?.[0] ?? '';
-  assert.match(headingSource, /\bfont-medium\b/);
-  assert.doesNotMatch(headingSource, /\buppercase\b|\bfont-normal\b|\bfont-black\b/);
-});
-
 test('keeps the shelf header close to the safe area on mobile and desktop', async () => {
   const shelfHeaderSource = await readFile(new URL('../src/components/shelf/ShelfHeader.tsx', import.meta.url), 'utf8');
 
@@ -237,33 +227,19 @@ test('keeps the shelf header close to the safe area on mobile and desktop', asyn
   assert.doesNotMatch(shelfHeaderSource, /md:pt-/);
 });
 
-test('keeps mobile layout and auth controls in the header while tightening the shelf gap', async () => {
+test('keeps the mobile filter and account controls in the header with view switching in the dock', async () => {
   const [shelfHeaderSource, shelfSource] = await Promise.all([
     readFile(new URL('../src/components/shelf/ShelfHeader.tsx', import.meta.url), 'utf8'),
     readFile(new URL('../src/components/shelf/index.tsx', import.meta.url), 'utf8'),
   ]);
-  const mobileControls = shelfHeaderSource.match(/data-shelf-mobile-layout-controls="true"[\s\S]*?<\/div>/)?.[0] ?? '';
   const shelfContent = shelfSource.match(/data-shelf-content="true"[^>]+/)?.[0] ?? '';
 
-  assert.match(mobileControls, /data-shelf-filter-control|renderLayoutControls/);
-  assert.match(mobileControls, /data-shelf-auth-control/);
+  assert.match(shelfHeaderSource, /<header[\s\S]*?control: 'filter'[\s\S]*?<LibraryActions/);
+  assert.match(shelfHeaderSource, /data-shelf-bottom-dock[\s\S]*?control: 'view'/);
   assert.match(shelfHeaderSource, /\bpb-2\b/);
   assert.match(shelfContent, /\bpt-3\b/);
   assert.doesNotMatch(shelfContent, /\bmd:pt-/);
   assert.match(shelfSource, /grid-cols-2 gap-3 sm:grid-cols-3/);
-});
-
-test('keeps the shelf identity control flat and the user label light', async () => {
-  const shelfHeaderSource = await readFile(new URL('../src/components/shelf/ShelfHeader.tsx', import.meta.url), 'utf8');
-  const identityStart = shelfHeaderSource.indexOf('data-shelf-brand-control="true"');
-  const identityEnd = shelfHeaderSource.indexOf('</button>', identityStart);
-  const identityControl = shelfHeaderSource.slice(identityStart, identityEnd);
-
-  assert.match(identityControl, /\bh-full\b/);
-  assert.match(identityControl, /text-\[color:var\(--viewer-theme-text\)\]/);
-  assert.doesNotMatch(identityControl, /bg-accent|bg-slate|shadow|rounded-/);
-  assert.match(identityControl, /\btext-accent-500\b/);
-  assert.match(identityControl, /font-normal tracking-wide opacity-55/);
 });
 
 test('maps non-reader controls to an optical radius scale and keeps exclusions explicit', async () => {
@@ -361,7 +337,7 @@ test('uses distinct flat empty-shelf actions for guest, Firebase-only, and Drive
     ]),
     [
       ['first', '책을 보관함에 추가하려면 Google 계정을 연동'],
-      ['second', '하거나 샘플 도서를 추가해주세요'],
+      ['second', '하거나 샘플 도서를 추가해주세요.'],
     ],
   );
   assert.equal(guest.querySelector('[data-empty-shelf-action="import"]'), null);

@@ -61,7 +61,7 @@ test('rapid page clicks never create a native selection before release, while dr
     localStorage.setItem('viewer_settings', JSON.stringify({ navMode: 'left-right', fontFamily: 'sans', fontSize: 18, tapLeftRightPercent: 40 }));
   });
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Guest Library', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '서재', exact: true })).toBeVisible();
   await page.locator('button[title="Add Local Book"]:visible').first().click();
   await page.locator('input[type="file"]').setInputFiles({ name: 'rapid-selection.epub', mimeType: 'application/epub+zip', buffer: await makeBook() });
   await page.getByRole('button', { name: '추가', exact: true }).click();

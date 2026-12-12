@@ -11,7 +11,7 @@ test('statistics header has icon actions and exports and shares only JSON', asyn
     localStorage.setItem('viewer_settings', JSON.stringify({ autoOpenLastBook: false }));
   });
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Guest Library', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '서재', exact: true })).toBeVisible();
   await page.evaluate(async () => {
     const request = indexedDB.open('web-reader-db');
     const db = await new Promise<IDBDatabase>((resolve, reject) => { request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
@@ -41,6 +41,7 @@ test('statistics header has icon actions and exports and shares only JSON', asyn
       Reflect.set(window, '__sharedStatistics', { name: files[0].name, text: await files[0].text() });
     } });
   });
+  await page.getByRole('button', { name: '계정 정보', exact: true }).click();
   await page.getByRole('button', { name: '독서 통계', exact: true }).click();
   const modal = page.locator('[data-reading-statistics-modal]');
   const header = modal.locator('[data-menu-sheet-header]');

@@ -28,6 +28,7 @@
     "check:full": "npm run check && npm run test:rules && npm run test:e2e && npm run test:browser:ci"
   },
   "dependencies": {
+    "@noble/hashes": "1.8.0",
     "@zip.js/zip.js": "^2.8.26",
     "firebase": "^12.17.1",
     "firebase-admin": "13.10.0",

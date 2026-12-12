@@ -1,3 +1,4 @@
+import { catalogHash } from './catalogHash.ts';
 import { doc, getDoc, type DocumentData, type DocumentReference, type DocumentSnapshot } from 'firebase/firestore';
 import { db } from './firebase';
 import { invalidatePublicBookCatalog } from './publicBookCatalog';
@@ -16,26 +17,13 @@ export type {
 export const PUBLIC_BOOK_METADATA_COLLECTION = 'publicBookMetadataV1';
 export const PUBLIC_BOOK_METADATA_ON_DEMAND_COLLECTION = 'publicBookMetadataOnDemandV1';
 
-const toHex = (bytes: ArrayBuffer) => [...new Uint8Array(bytes)]
-  .map((byte) => byte.toString(16).padStart(2, '0'))
-  .join('');
-
 export const getPublicBookMetadataAliasId = async (fileName: string) => {
   const alias = normalizePublicBookMetadataAlias(fileName);
-  if (!alias) return null;
-  if (!globalThis.crypto?.subtle) throw new Error('Metadata alias hashing is unavailable');
-  return toHex(await globalThis.crypto.subtle.digest(
-    'SHA-256',
-    new TextEncoder().encode(alias),
-  ));
+  return alias ? catalogHash(alias) : null;
 };
 
-const getPublicBookMetadataAliasIds = async (fileName: string) => {
-  if (!globalThis.crypto?.subtle) throw new Error('Metadata alias hashing is unavailable');
-  return Promise.all(getPublicBookMetadataAliasCandidates(fileName).map(async (alias) => toHex(
-    await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(alias)),
-  )));
-};
+const getPublicBookMetadataAliasIds = (fileName: string) =>
+  Promise.all(getPublicBookMetadataAliasCandidates(fileName).map(catalogHash));
 
 export type PublicBookMetadataDocumentReader = (reference: DocumentReference<DocumentData>) => Promise<DocumentSnapshot<DocumentData>>;
 

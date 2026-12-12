@@ -447,8 +447,8 @@ test('home keeps a saved recommendation in place until leaving My Page', async (
   await expect(page.getByRole('list', { name: '위시리스트 가로 목록' }).getByRole('link', { name: '추천 회귀 도서', exact: true })).toBeVisible();
   await expect(cards).toHaveCount(2);
   expect(await cardLinks()).toEqual(originalOrder);
-  await page.getByRole('button', { name: '내 서재', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Guest Library', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '서재로 돌아가기', exact: true }).click();
+  await expect(page.getByRole('heading', { name: '서재', exact: true })).toBeVisible();
   await page.evaluate(() => { window.location.hash = '#mypage/overview'; });
   await expect(cards).toHaveCount(1);
   await expect(cards.first()).toHaveAccessibleName('다른 회귀 도서');
@@ -459,12 +459,14 @@ test('home keeps a saved recommendation in place until leaving My Page', async (
 
   const settings = page.getByRole('button', { name: '마이페이지 설정', exact: true });
   const toggle = page.getByRole('checkbox', { name: '추천 도서 보기', exact: true });
+  await page.getByRole('button', { name: '계정 정보' }).click();
   await settings.click();
   await expect(toggle).toBeChecked();
   await toggle.uncheck();
   await menu.getByRole('button', { name: '홈', exact: true }).click();
   await expect(row).toHaveCount(0);
   await page.reload();
+  await page.getByRole('button', { name: '계정 정보' }).click();
   await settings.click();
   await expect(toggle).not.toBeChecked();
   await toggle.check();
@@ -582,8 +584,8 @@ test('a deep-linked book prepares catalog search only when the list opens', asyn
   expect(phases).toEqual(expect.arrayContaining(
     ['json', 'validation', 'grouping', 'search', 'sort', 'filter', 'first-rows'].map((phase) => `mypage:catalog:${phase}`),
   ));
-  await page.getByRole('button', { name: '내 서재', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Guest Library', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '서재로 돌아가기', exact: true }).click();
+  await expect(page.getByRole('heading', { name: '서재', exact: true })).toBeVisible();
   await page.evaluate(() => { window.location.hash = '#mypage/discover'; });
   await openList();
   expect(await preparations()).toBe(1);
@@ -594,16 +596,17 @@ test('My Page brings its desktop back button, menu and shortcuts together on scr
   await page.goto('/#mypage/discover');
   const back = page.getByRole('button', { name: '서재로 돌아가기' });
   const menu = page.getByRole('navigation', { name: '마이페이지 메뉴' });
-  const shortcuts = page.getByRole('group', { name: '마이페이지 바로가기' });
+  const shortcuts = page.getByRole('group', { name: '서재 바로가기' });
   await expect(shortcuts.getByRole('button')).toHaveCount(3);
-  await shortcuts.getByRole('button', { name: 'Google 계정으로 로그인' }).click();
+  await shortcuts.getByRole('button', { name: '계정 정보' }).click();
+  await page.getByRole('button', { name: 'Google 계정으로 로그인' }).click();
   const login = page.getByRole('dialog', { name: '개인정보 처리방침' });
   await expect(login.getByRole('button', { name: 'Google 계정으로 로그인' })).toBeVisible();
   await login.getByRole('button', { name: '취소', exact: true }).click();
   await expect(login).toBeHidden();
-  await expect(shortcuts.getByRole('button', { name: '내 서재' })).toBeVisible();
-  await expect(shortcuts.getByRole('button', { name: '마이페이지 설정' })).toBeVisible();
-  await expect(shortcuts).toHaveCSS('backdrop-filter', 'none');
+  await expect(shortcuts.getByRole('button', { name: '오프라인 도서' })).toBeVisible();
+  await expect(shortcuts.getByRole('button', { name: '사이트 설정' })).toBeVisible();
+  await expect(shortcuts).toHaveClass(/shelf-mobile-header-pill/);
   const dividers = page.locator('[data-mypage-header-divider]');
   const catalog = menu.getByRole('button', { name: '도서', exact: true });
   await expect(catalog).toHaveAttribute('aria-current', 'page');
@@ -636,9 +639,9 @@ test('My Page brings its desktop back button, menu and shortcuts together on scr
     await page.evaluate(() => window.scrollTo(0, 0));
     await expect.poll(geometry).toMatchObject({ pinned: false, twoRows: true });
     await expect(dividers).toHaveCount(0);
-    const backColor = await back.evaluate(button => getComputedStyle(button).color);
-    await expect(shortcuts.getByRole('button', { name: '내 서재' })).toHaveCSS('color', backColor);
-    await expect(shortcuts.getByRole('button', { name: '마이페이지 설정' })).toHaveCSS('color', backColor);
+    const menuColor = await shortcuts.evaluate(group => getComputedStyle(group).color);
+    await expect(shortcuts.getByRole('button', { name: '오프라인 도서' })).toHaveCSS('color', menuColor);
+    await expect(shortcuts.getByRole('button', { name: '사이트 설정' })).toHaveCSS('color', menuColor);
     await assertDivider(firstBook.locator('..'));
     await expect(menu.getByText('홈')).toHaveCSS('position', 'static');
     await expect(catalog.getByText('도서')).toHaveCSS('position', 'static');
@@ -701,7 +704,8 @@ test('My Page brings its desktop back button, menu and shortcuts together on scr
   await expect.poll(geometry).toMatchObject({ pinned: true, inline: true });
   await expect(collection).toHaveAttribute('aria-current', 'page');
   await expect(collectionTabs.getByRole('button', { name: '위시리스트' })).toHaveAttribute('aria-current', 'page');
-  await shortcuts.getByRole('button', { name: '마이페이지 설정' }).click();
+  await shortcuts.getByRole('button', { name: '계정 정보' }).click();
+  await page.getByRole('button', { name: '마이페이지 설정' }).click();
   await expect(page).toHaveURL(/#mypage\/sharing$/);
   await catalog.click();
   const search = page.getByRole('textbox', { name: '도서 제목, 작가 또는 태그 검색' });
@@ -712,8 +716,8 @@ test('My Page brings its desktop back button, menu and shortcuts together on scr
   await expect(match).toBeVisible();
   await expect(firstBook).toHaveCount(0);
   await assertDashboardCovers(page, menu.getByRole('button', { name: '홈', exact: true }));
-  await shortcuts.getByRole('button', { name: '내 서재' }).click();
-  await expect(page.getByRole('heading', { name: 'Guest Library', exact: true })).toBeVisible();
+  await back.click();
+  await expect(page.getByRole('heading', { name: '서재', exact: true })).toBeVisible();
   await page.goto('/#mypage/book/menu-test-0/review');
   const reviewEditor = page.getByRole('region', { name: '내 평가', exact: true });
   await expect(reviewEditor).toBeFocused();
@@ -844,36 +848,37 @@ test('My Page keeps all five mobile labels visible and opens its grouped tabs', 
     // The Next.js development indicator occupies the footer's leftmost tap target.
     await page.addStyleTag({ content: 'nextjs-portal { display: none; }' });
     const header = page.locator('[data-mypage-mobile-header]');
-    const title = header.getByRole('heading', { name: '마이페이지' });
+    const title = header.getByRole('heading');
     const desktopMenu = page.getByRole('navigation', { name: '마이페이지 메뉴', includeHidden: true });
     const footer = page.getByRole('navigation', { name: '마이페이지 하단 메뉴' });
     const buttons = footer.getByRole('button');
     await expect(title).toBeInViewport();
-    await expect(header.getByRole('button')).toHaveCount(4);
-    await expect(header.getByRole('button', { name: 'Google 계정으로 로그인' })).toBeVisible();
+    await expect(header.getByRole('button')).toHaveCount(3);
+    await expect(header.getByRole('button', { name: '계정 정보' })).toBeVisible();
     await expect(desktopMenu).toBeHidden();
     await expect(page.getByRole('link', { name: '테스트 도서 0', exact: true })).toBeVisible();
-    await expect(buttons).toHaveText(['홈', '도서', '피드', '보관', '기록']);
+    await expect(buttons).toHaveText(['서재', '홈', '피드', '검색', '내 정보']);
     const layout = await footer.evaluate(nav => ({
       width: nav.clientWidth,
       scrollWidth: nav.scrollWidth,
       columns: Array.from(nav.children, child => child.getBoundingClientRect().width),
     }));
-    expect(layout.width).toBe(width);
+    expect(layout.width).toBeGreaterThan(width * 0.9);
     expect(layout.scrollWidth).toBe(layout.width);
     expect(layout.columns).toHaveLength(5);
-    for (const column of layout.columns) expect(Math.abs(column - width / 5)).toBeLessThan(1);
+    for (const column of layout.columns) expect(Math.abs(column - layout.width / 5)).toBeLessThan(1);
     const footerBox = (await footer.boundingBox())!;
-    expect(footerBox.y + footerBox.height).toBe(700);
+    expect(footerBox.y + footerBox.height).toBe(688);
 
     await page.evaluate(() => window.scrollTo(0, 400));
     await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
     await expect(title).toBeInViewport();
-    await expect(header.getByRole('button')).toHaveCount(4);
+    await expect(header.getByRole('button')).toHaveCount(3);
     expect((await header.boundingBox())!.y).toBe(0);
     expect(await footer.boundingBox()).toEqual(footerBox);
     await expect(page.locator('[data-mypage-menu]')).toHaveAttribute('data-mypage-menu', 'expanded');
 
+    await footer.getByRole('button', { name: '내 정보' }).click();
     const collection = footer.getByRole('button', { name: '보관' });
     await collection.click();
     await expect(page).toHaveURL(/#mypage\/read$/);
@@ -901,7 +906,7 @@ test('My Page keeps all five mobile labels visible and opens its grouped tabs', 
     await page.goBack();
     await expect(collectionTabs.getByRole('button', { name: '읽은 책' })).toHaveAttribute('aria-current', 'page');
     await page.goBack();
-    await expect(footer.getByRole('button', { name: '도서' })).toHaveAttribute('aria-current', 'page');
+    await expect(page).toHaveURL(/#mypage\/calendar$/);
 
     const records = footer.getByRole('button', { name: '기록' });
     await records.click();
@@ -915,6 +920,7 @@ test('My Page keeps all five mobile labels visible and opens its grouped tabs', 
     await expect(page).toHaveURL(/#mypage\/annotations$/);
     await expect(records).toHaveAttribute('aria-current', 'page');
 
+    await footer.getByRole('button', { name: '홈' }).click();
     await footer.getByRole('button', { name: '피드' }).click();
     await expect(page).toHaveURL(/#mypage\/browse$/);
     const feedTabs = page.getByRole('navigation', { name: '피드 메뉴', exact: true });
@@ -927,7 +933,7 @@ test('My Page keeps all five mobile labels visible and opens its grouped tabs', 
     await page.goto('/#mypage/reviews');
     await expect(collection).toHaveAttribute('aria-current', 'page');
     await expect(collectionTabs.getByRole('button', { name: '내 평가' })).toHaveAttribute('aria-current', 'page');
-    await expect(buttons).toHaveText(['홈', '도서', '피드', '보관', '기록']);
+    await expect(buttons).toHaveText(['서재', '홈', '보관', '기록', '내 설정']);
     await expect(page.getByText('내 평가는 로그인 후 이용할 수 있습니다.')).toBeVisible();
   }
 });
@@ -1118,4 +1124,41 @@ test('recommendation redraw handles one eligible book and an exhausted pool', as
   await draw.click();
   await expect(page.getByText('추천 도서가 아직 없습니다.')).toBeVisible();
   await expect(page.getByRole('button', { name: '추천 도서 다시 뽑기' })).toHaveCount(0);
+});
+
+test('mobile shelf opens home, catalog keeps filters, and account actions stay available over HTTP', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    Object.defineProperty(crypto, 'randomUUID', { configurable: true, writable: true, value: undefined });
+  });
+  await page.goto('/');
+  await page.addStyleTag({ content: 'nextjs-portal { display: none; }' });
+  const tap = (name: string) => page.getByRole('button', { name, exact: true }).click();
+  await tap('탐색');
+  await expect(page.getByRole('heading', { name: '홈', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '위시리스트' })).toBeVisible();
+  const uuid = await page.evaluate(() => crypto.randomUUID());
+  expect(uuid).toMatch(/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/);
+  await tap('도서');
+  const search = page.getByRole('textbox', { name: '도서 제목, 작가 또는 태그 검색' });
+  await page.getByRole('button', { name: /전체 도서.*필터/ }).click();
+  const platform = page.getByRole('combobox', { name: '도서 플랫폼 필터' });
+  await platform.selectOption('series');
+  expect((await platform.boundingBox())!.y).toBeLessThan((await search.boundingBox())!.y);
+  await search.fill('테스트 도서 12');
+  await tap('홈');
+  await tap('도서');
+  await expect(search).toHaveValue('테스트 도서 12');
+  await expect(platform).toHaveValue('series');
+  await page.getByRole('link', { name: '테스트 도서 12', exact: true }).click();
+  await tap('도서 목록으로 돌아가기');
+  await expect(search).toHaveValue('테스트 도서 12');
+  await tap('계정 정보');
+  await expect(page.getByRole('dialog', { name: '계정 정보' })).toContainText('게스트');
+  await tap('계정 정보 닫기');
+  await tap('오프라인 도서');
+  await tap('오프라인 저장소 닫기');
+  await tap('서재');
+  await tap('내 정보');
+  await expect(page).toHaveURL(/#mypage\/calendar$/);
 });

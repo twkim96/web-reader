@@ -266,7 +266,7 @@ try {
 
   await command('Page.reload', { ignoreCache: true });
   await waitFor(
-    'document.querySelector("[data-shelf-library-label]")?.textContent?.trim() === "Guest Library"',
+    'document.querySelector("[data-shelf-top-dock] h1")?.textContent?.trim() === "서재"',
     'empty guest shelf',
   );
 
@@ -631,7 +631,7 @@ try {
 
   await command('Page.reload', { ignoreCache: true });
   await waitFor(
-    'document.querySelector("[data-shelf-library-label]")?.textContent?.trim() === "Guest Library"',
+    'document.querySelector("[data-shelf-top-dock] h1")?.textContent?.trim() === "서재"',
     'guest shelf',
   );
   await waitFor(
@@ -1326,8 +1326,8 @@ try {
   await sleep(250);
   const mobileShelfControls = await evaluate(`(() => {
     const mobileControls = document.querySelector('[data-shelf-mobile-layout-controls="true"]');
-    const filterButton = mobileControls?.querySelector('[data-shelf-filter-control="true"]');
-    const viewButton = mobileControls?.querySelector('[data-shelf-view-control="true"]');
+    const filterButton = document.querySelector('[data-shelf-filter-control="true"]');
+    const viewButton = document.querySelector('[data-shelf-view-control="true"]');
     const authButton = document.querySelector('header [data-shelf-auth-control="true"]');
     const topDock = document.querySelector('[data-shelf-top-dock="true"]');
     const bottomDock = document.querySelector('[data-shelf-bottom-dock="true"]');
@@ -1353,12 +1353,12 @@ try {
       horizontalOverflow: Math.max(0, document.documentElement.scrollWidth - innerWidth),
       filterRect: rect(filterButton),
       viewRect: rect(viewButton),
-      searchIsLast: bottomDock?.querySelector('button:last-child')?.title === 'Search Books',
+      searchBeforeProfile: bottomDock?.querySelector('button:nth-last-child(2)')?.title === 'Search Books',
       authRect: rect(authButton),
       viewportWidth: innerWidth,
     };
   })()`);
-  assert.equal(mobileShelfControls.searchIsLast, true, JSON.stringify(mobileShelfControls));
+  assert.equal(mobileShelfControls.searchBeforeProfile, true, JSON.stringify(mobileShelfControls));
   assert.equal(mobileShelfControls.mobileControlCount, 3, JSON.stringify(mobileShelfControls));
   assert.equal(mobileShelfControls.bottomUsesMuzioStyle, true, JSON.stringify(mobileShelfControls));
   assert.equal(mobileShelfControls.bottomSurfaceColor, 'rgba(39, 39, 40, 0.88)', JSON.stringify(mobileShelfControls));
@@ -1366,14 +1366,14 @@ try {
   assert.equal(mobileShelfControls.bottomBorderRadius, 34, JSON.stringify(mobileShelfControls));
   assert.notEqual(mobileShelfControls.bottomBoxShadow, 'none', JSON.stringify(mobileShelfControls));
   assert.ok(mobileShelfControls.bottomButtonOpacity >= 0.8, JSON.stringify(mobileShelfControls));
-  assert.equal(mobileShelfControls.bottomLayoutControlCount, 0, JSON.stringify(mobileShelfControls));
+  assert.equal(mobileShelfControls.bottomLayoutControlCount, 1, JSON.stringify(mobileShelfControls));
   assert.ok(
     mobileShelfControls.bottomScrollWidth <= mobileShelfControls.bottomClientWidth,
     JSON.stringify(mobileShelfControls),
   );
   assert.equal(mobileShelfControls.horizontalOverflow, 0, JSON.stringify(mobileShelfControls));
   assert.ok(
-    mobileShelfControls.viewRect?.right <= mobileShelfControls.filterRect?.left
+    mobileShelfControls.filterRect?.right <= mobileShelfControls.authRect?.left
       && mobileShelfControls.viewRect?.right <= mobileShelfControls.viewportWidth
       && mobileShelfControls.authRect?.right <= mobileShelfControls.viewportWidth,
     JSON.stringify(mobileShelfControls),
@@ -1392,10 +1392,10 @@ try {
   })()`);
   await command('Page.reload', { ignoreCache: true });
   await waitFor(
-    'Boolean(document.querySelector(\'[data-shelf-bottom-dock="true"] button[title="Change Theme"]\'))',
+    'Boolean(document.querySelector(\'[data-shelf-top-dock] button[title="Change Theme"]\'))',
     'shelf after custom theme fixture reload',
   );
-  await evaluate(`document.querySelector('[data-shelf-bottom-dock="true"] button[title="Change Theme"]')?.click()`);
+  await evaluate(`document.querySelector('[data-shelf-top-dock] button[title="Change Theme"]')?.click()`);
   await waitFor(
     'Boolean(document.querySelector(\'[data-shelf-dock-style-option="glass"]\'))',
     'shelf dock style controls',
@@ -1691,7 +1691,7 @@ try {
   assert.equal(await evaluate('window.__themeBackdropClickThrough'), false);
   await evaluate(`document.querySelector('[data-backdrop-click-probe="true"]')?.remove()`);
   await evaluate(`document.querySelector(
-    '[data-shelf-mobile-layout-controls="true"] [data-shelf-filter-control="true"]',
+    '[data-shelf-top-dock] [data-shelf-filter-control="true"]',
   )?.click()`);
   await waitFor(
     'Boolean(document.querySelector(\'[data-shelf-filter-modal="true"]\'))',
@@ -2151,7 +2151,7 @@ try {
   })()`);
   await command('Page.reload', { ignoreCache: true });
   await waitFor(
-    `document.querySelector("[data-shelf-library-label]")?.textContent?.trim() === "Guest Library"
+    `document.querySelector("[data-shelf-top-dock] h1")?.textContent?.trim() === "서재"
       && !document.querySelector('foliate-view')`,
     'selection TXT shelf reload',
   );
@@ -4976,7 +4976,7 @@ try {
     document.querySelector('button[aria-label="Close reader"]')?.click();
   })()`);
   await waitFor(
-    `document.querySelector("[data-shelf-library-label]")?.textContent?.trim() === "Guest Library"`,
+    `document.querySelector("[data-shelf-top-dock] h1")?.textContent?.trim() === "서재"`,
     'shelf after selection TXT reader',
   );
   await evaluate(`(() => {
@@ -5321,7 +5321,7 @@ try {
   await evaluate(`document.querySelector('[data-modal-header="bookmarks"] [data-menu-sheet-close]')?.click()`);
   await clickReaderToolbar('Close reader');
   await waitFor(
-    `document.querySelector("[data-shelf-library-label]")?.textContent?.trim() === "Guest Library"`,
+    `document.querySelector("[data-shelf-top-dock] h1")?.textContent?.trim() === "서재"`,
     'shelf after highlight reopen',
   );
   await evaluate(`(async () => {
@@ -5401,7 +5401,7 @@ try {
   assert.equal(highlightResolution.anchorState, 'active');
   await clickReaderToolbar('Close reader');
   await waitFor(
-    `document.querySelector("[data-shelf-library-label]")?.textContent?.trim() === "Guest Library"`,
+    `document.querySelector("[data-shelf-top-dock] h1")?.textContent?.trim() === "서재"`,
     'shelf after annotation section reconciliation',
   );
   await evaluate(`(async () => {
@@ -5504,7 +5504,7 @@ try {
   assert.equal(invalidCfiResolution.normalAnchorState, 'active');
   await clickReaderToolbar('Close reader');
   await waitFor(
-    `document.querySelector("[data-shelf-library-label]")?.textContent?.trim() === "Guest Library"`,
+    `document.querySelector("[data-shelf-top-dock] h1")?.textContent?.trim() === "서재"`,
     'shelf after invalid CFI check',
   );
   await evaluate(`(async () => {
@@ -5638,7 +5638,7 @@ try {
   assert.equal(highlightRepair.quote, selectionActions.selectedText);
   await clickReaderToolbar('Close reader');
   await waitFor(
-    `document.querySelector("[data-shelf-library-label]")?.textContent?.trim() === "Guest Library"`,
+    `document.querySelector("[data-shelf-top-dock] h1")?.textContent?.trim() === "서재"`,
     'shelf after unresolved highlight check',
   );
   await evaluate(`(() => {
@@ -5675,14 +5675,14 @@ try {
         });
       },
     });
-    document.querySelector('button[aria-label="마이페이지"]')?.click();
+    document.querySelector('[data-shelf-bottom-dock] button:first-child')?.click();
   })()`);
   await waitFor(
     'Boolean(document.querySelector("[data-my-page]"))',
     'MyPage from shelf',
   );
   await evaluate(`Array.from(document.querySelectorAll('[data-my-page] nav button'))
-    .find((button) => button.textContent.trim() === '기록' && button.getClientRects().length > 0)?.click()`);
+    .find((button) => ['기록', '내 정보'].includes(button.textContent.trim()) && button.getClientRects().length > 0)?.click()`);
   await waitFor(
     `Boolean(document.querySelector('[data-my-page] nav[aria-label="기록 메뉴"]'))`,
     'MyPage reading records menu',
@@ -5920,7 +5920,7 @@ try {
   );
   await clickReaderToolbar('Close reader');
   await waitFor(
-    'document.querySelector("[data-shelf-library-label]")?.textContent?.trim() === "Guest Library"',
+    'document.querySelector("[data-shelf-top-dock] h1")?.textContent?.trim() === "서재"',
     'shelf after auto-open close',
   );
   await waitFor(
@@ -5929,7 +5929,7 @@ try {
   );
   await command('Page.reload', { ignoreCache: true });
   await waitFor(
-    `document.querySelector("[data-shelf-library-label]")?.textContent?.trim() === "Guest Library"
+    `document.querySelector("[data-shelf-top-dock] h1")?.textContent?.trim() === "서재"
       && !document.querySelector('foliate-view')`,
     'shelf remains after reader close reload',
   );
@@ -6444,7 +6444,7 @@ try {
   // The decoder probe has already closed the publication view.
   await evaluate('history.back()');
   await waitFor(
-    'document.querySelector("[data-shelf-library-label]")?.textContent?.trim() === "Guest Library"',
+    'document.querySelector("[data-shelf-top-dock] h1")?.textContent?.trim() === "서재"',
     'shelf after themed reader close',
   );
   const shelfThemeAfterReaderClose = await evaluate(`(() => {
@@ -6575,6 +6575,7 @@ try {
     deviceScaleFactor: 1,
     mobile: true,
   });
+  await evaluate(`document.querySelector('[data-shelf-auth-control]')?.click()`);
   await evaluate(`document.querySelector('button[aria-label="독서 통계"]')?.click()`);
   await waitFor(
     'Boolean(document.querySelector(\'[data-reading-statistics-modal="true"]\'))',

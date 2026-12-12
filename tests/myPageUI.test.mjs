@@ -129,20 +129,27 @@ test('My Page offers the next login step in the header until both accounts are c
   const render = (ownerKey, driveConnected) => act(async () => root.render(React.createElement(MyPage, {
     ...props, key: ownerKey, ownerKey, driveConnected, onConnect: () => { loginRequests++; },
   })));
-  const shortcuts = () => [...window.document.querySelector('[aria-label="마이페이지 바로가기"]').querySelectorAll('button')];
-  const labels = () => shortcuts().map((button) => button.getAttribute('aria-label'));
+  const actions = () => window.document.querySelector('[aria-label="서재 바로가기"]');
+  const status = () => actions().querySelector('button').getAttribute('title');
+  const accountAction = label => actions().nextElementSibling.querySelector('button[aria-label="' + label + '"]');
+  const dialog = () => actions().nextElementSibling;
   try {
     await render(owner, false);
-    assert.deepEqual(labels(), ['Google 계정으로 로그인', '내 서재', '마이페이지 설정']);
-    await click(window, shortcuts()[0]);
+    assert.deepEqual([...actions().querySelectorAll('button')].map(b => b.getAttribute('aria-label')), ['계정 정보', '오프라인 도서', '사이트 설정']);
+    assert.equal(status(), '게스트');
+    dialog().close = () => {};
+    await click(window, accountAction('Google 계정으로 로그인'));
     await render(signedInOwner, false);
-    assert.deepEqual(labels(), ['Google Drive 연결', '내 서재', '마이페이지 설정']);
-    await click(window, shortcuts()[0]);
+    assert.equal(status(), '로그인 · 로컬 서재');
+    dialog().close = () => {};
+    await click(window, accountAction('Google Drive 연결'));
     assert.equal(loginRequests, 2);
     await render(signedInOwner, true);
-    assert.deepEqual(labels(), ['내 서재', '마이페이지 설정']);
+    assert.equal(status(), '로그인 · Drive 연결됨');
+    assert.ok(accountAction('Google Drive 연결 해제'));
+    assert.equal(accountAction('Google Drive 연결'), null);
     await render(signedInOwner, false);
-    assert.deepEqual(labels(), ['Google Drive 연결', '내 서재', '마이페이지 설정']);
+    assert.ok(accountAction('Google Drive 연결'));
   } finally {
     await act(async () => root.unmount());
   }
@@ -721,7 +728,9 @@ test('stars navigate to the detail editor, preserving the draft across failed sa
     await select(window, reviewSort, 'rating-asc');
     assert.deepEqual([...allReviews().querySelectorAll('h3')].map(({ textContent }) => textContent), [unread.id, title]);
     assert.equal(allReviews().querySelector('img')?.getAttribute('src'), reviewCover);
-    await click(window, visible('button[aria-label="마이페이지 설정"]'));
+    const profileSettings = visible('button[aria-label="마이페이지 설정"]');
+    profileSettings.closest('dialog').close = () => {};
+    await click(window, profileSettings);
     assert.equal(visible('section[aria-label="프로필 및 공개 설정"] .mypage-divided-list').children.length, 2);
     await openMenu('보관');
     await openCollectionTab('내 평가');

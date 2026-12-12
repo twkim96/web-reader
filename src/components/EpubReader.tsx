@@ -87,7 +87,7 @@ interface EpubReaderProps {
   settings: ViewerSettings;
   onUpdateSettings: (settings: Partial<ViewerSettings>) => void;
   onOpenStatistics: () => void;
-  onBack: () => void;
+  onBack: (destination?: 'shelf' | 'mypage') => void;
   onSaveProgress: (cfi: string, pct: number, bookmarks?: Bookmark[], options?: SaveProgressOptions) => Promise<boolean>;
   onSaveBookmarkMutation: (bookId: string, mutation: ManualBookmarkMutation) => Promise<boolean>;
   onAdoptRemoteProgress: (
@@ -359,9 +359,10 @@ const EpubReaderInner: React.FC<EpubReaderProps> = ({
     };
   }, [effectiveNavMode]);
 
+  const exitDestination = useRef<'shelf' | 'mypage' | undefined>(undefined);
   const handleReaderBack = useCallback(() => {
     suppressLastReaderSessionOnExitRef.current = true;
-    onBack();
+    onBack(exitDestination.current);
   }, [onBack]);
 
   const chrome = useReaderChrome({ onBack: handleReaderBack });
@@ -1920,6 +1921,10 @@ const EpubReaderInner: React.FC<EpubReaderProps> = ({
         onToggleWebtoonMode={book.readerFormat === 'archive' ? () => onUpdateSettings({ archiveWebtoonMode: !isWebtoonMode }) : undefined}
         landscapeTwoPage={effectiveNavMode !== 'scroll' && settings.landscapeTwoPage}
         onBack={chrome.handleUIBack}
+        onNavigate={destination => {
+          exitDestination.current = destination;
+          chrome.handleUIBack();
+        }}
         onOpenSearch={() => chrome.setShowSearchModal(true)}
         onOpenSettings={() => chrome.setShowSettings(true)}
         onOpenTheme={() => chrome.setShowThemeModal(true)}

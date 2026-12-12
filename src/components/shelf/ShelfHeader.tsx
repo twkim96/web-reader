@@ -1,21 +1,6 @@
 import React from 'react';
-import { 
-  Library, 
-  Search, 
-  LogOut,
-  KeyRound,
-  HardDrive,
-  WifiOff,
-  User as UserIcon,
-  LayoutGrid,
-  List,
-  SlidersHorizontal,
-  Palette,
-  FilePlus,
-  CloudLightning,
-  BarChart3,
-  X
-} from 'lucide-react';
+import { LibraryActions } from '../LibraryActions';
+import { Library, Search, Compass, UserRound, LayoutGrid, List, SlidersHorizontal, FilePlus, CloudLightning, X } from 'lucide-react';
 import type { CloudSyncStatus } from './FileUploader';
 import type { ShelfSortMode, ShelfViewMode } from './bookUtils';
 import type { ShelfDockStyle } from '../../types';
@@ -39,7 +24,8 @@ interface ShelfHeaderProps {
   setShowThemeModal: (show: boolean) => void;
   setShowManage: (show: boolean) => void;
   setShowImportConfirm: (show: boolean) => void;
-  onShowMyPage: () => void;
+  onShowMyPage: (section?: 'calendar' | 'sharing') => void;
+  resume: React.ReactNode;
   onShowStatistics: () => void;
   onCancelSync: () => void;
 }
@@ -64,6 +50,7 @@ export const ShelfHeader: React.FC<ShelfHeaderProps> = ({
   setShowManage,
   setShowImportConfirm,
   onShowMyPage,
+  resume,
   onShowStatistics,
   onCancelSync
 }) => {
@@ -77,7 +64,7 @@ export const ShelfHeader: React.FC<ShelfHeaderProps> = ({
     activeFilterCount > 0 ? `, 필터 ${activeFilterCount}개` : ''
   }`;
 
-  const bottomDockIconSize = 26;
+  const bottomDockIconSize = 20;
   const mobileHeaderIconSize = 23;
   const modernDock = dockStyle === 'modern';
   const standardDock = dockStyle === 'standard';
@@ -86,8 +73,8 @@ export const ShelfHeader: React.FC<ShelfHeaderProps> = ({
     : standardDock
       ? "text-[color:var(--viewer-theme-text)]"
       : "viewer-cime-glass text-[color:var(--viewer-shelf-glass-ink)]";
-  const bottomDockClass = `app-menu-dock relative flex h-[3.6125rem] w-[calc(90vw-0.9rem)] max-w-[21.6rem] items-center justify-center rounded-[34px] ${dockSurfaceClass} px-1 [&_svg]:size-[24.7px] md:[&_svg]:size-[26px] md:h-16 md:w-auto md:max-w-[calc(100vw-1rem)] md:px-2`;
-  const bottomDockButtonBaseClass = "flex h-10 w-10 min-w-0 flex-1 items-center justify-center rounded-full opacity-[0.84] transition-[transform,opacity,background-color] duration-150 hover:bg-current/10 hover:opacity-100 active:scale-90 md:h-12 md:w-12 md:flex-none md:shrink-0";
+  const bottomDockClass = `app-menu-dock relative flex h-[3.6125rem] w-full items-center justify-center rounded-[34px] ${dockSurfaceClass} px-1 md:h-16`;
+  const bottomDockButtonBaseClass = "flex h-12 min-w-0 flex-1 flex-col gap-1 text-[11px] font-medium items-center justify-center rounded-full opacity-[0.84] transition-[transform,opacity,background-color] duration-150 hover:bg-current/10 hover:opacity-100 active:scale-90";
   const bottomDockButtonClass = `${bottomDockButtonBaseClass} shelf-glass-contrast-icon`;
 
   const accentBottomDockButtonClass = `${bottomDockButtonBaseClass} text-accent-500`;
@@ -145,95 +132,22 @@ export const ShelfHeader: React.FC<ShelfHeaderProps> = ({
           : viewMode === 'grid'
             ? <List size={iconSize} />
             : <Library size={iconSize} />}
+        보기
       </button>}
       </>
     );
   };
 
-  const renderDockActions = ({
-    iconSize,
-    buttonClass,
-    accentButtonClass,
-  }: {
-    iconSize: number;
-    buttonClass: string;
-    accentButtonClass: string;
-  }) => {
-    const runAction = (action: () => void) => {
-      action();
-    };
-
-    return (
-      <>
-        <button
-          onClick={() => runAction(onShowMyPage)}
-          className={buttonClass}
-          title="마이페이지"
-          aria-label="마이페이지"
-        >
-          <UserIcon size={iconSize} />
-        </button>
-
-        <button
-          onClick={() => runAction(onShowStatistics)}
-          className={buttonClass}
-          title="독서 통계"
-          aria-label="독서 통계"
-        >
-          <BarChart3 size={iconSize} />
-        </button>
-
-        <button
-          onClick={() => runAction(() => setShowImportConfirm(true))}
-          className={accentButtonClass}
-          title="Add Local Book"
-        >
-          <FilePlus size={iconSize} />
-        </button>
-
-
-
-        <button
-          onClick={() => runAction(() => setShowThemeModal(true))}
-          className={buttonClass}
-          title="Change Theme"
-        >
-          <Palette size={iconSize} />
-        </button>
-
-        <button
-          onClick={() => runAction(() => setShowManage(true))}
-          className={buttonClass}
-          title="Manage Offline Books"
-        >
-          <HardDrive size={iconSize} />
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setShowSearch(true)}
-          className={`${buttonClass} ${searchKeyword ? 'text-accent-500 opacity-100' : ''}`}
-          title="Search Books"
-          aria-label="Search Books"
-        >
-          <Search size={iconSize} />
-        </button>
-
-      </>
-    );
-  };
-
   const bottomDock = (
-    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+1.25rem)] z-[80] flex justify-center px-2 md:bottom-[calc(env(safe-area-inset-bottom)+1.5rem)]">
-      <div data-shelf-bottom-dock="true" data-shelf-dock-style={dockStyle} className={`${bottomDockClass} pointer-events-auto overflow-x-hidden animate-in fade-in slide-in-from-bottom-3 duration-200 ease-out md:overflow-x-auto`}>
-        <div className="flex w-full min-w-0 items-center justify-evenly gap-0.5 md:w-auto md:min-w-max md:justify-start md:gap-1.5">
-          {renderDockActions({
-            iconSize: bottomDockIconSize,
-            buttonClass: bottomDockButtonClass,
-            accentButtonClass: accentBottomDockButtonClass,
-          })}
-        </div>
-      </div>
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-[80] mx-auto w-[94%] max-w-sm">
+      {resume}
+      <nav aria-label="서재 하단 메뉴" data-shelf-bottom-dock="true" data-shelf-dock-style={dockStyle} className={`${bottomDockClass} pointer-events-auto`}>
+        <button type="button" onClick={() => onShowMyPage()} className={bottomDockButtonClass}><Compass size={20} />탐색</button>
+        {renderLayoutControls({ control: 'view', iconSize: bottomDockIconSize, buttonClass: bottomDockButtonClass })}
+        <button type="button" onClick={() => setShowImportConfirm(true)} className={accentBottomDockButtonClass} title="Add Local Book"><FilePlus size={20} />책 추가</button>
+        <button type="button" onClick={() => setShowSearch(true)} className={`${bottomDockButtonClass} ${searchKeyword ? 'text-accent-500' : ''}`} title="Search Books" aria-label="Search Books"><Search size={20} />검색</button>
+        <button type="button" onClick={() => onShowMyPage('calendar')} className={bottomDockButtonClass}><UserRound size={20} />내 정보</button>
+      </nav>
     </div>
   );
 
@@ -242,39 +156,8 @@ export const ShelfHeader: React.FC<ShelfHeaderProps> = ({
       <header data-shelf-top-dock="true" className="pointer-events-none sticky top-0 z-[80] pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2 transition-colors duration-300">
         <div className="max-w-7xl mx-auto flex h-12 md:h-14 items-center justify-between gap-2 px-2 md:gap-0 md:px-6">
           <div className="pointer-events-auto relative flex h-full min-w-0 flex-1 items-center gap-2">
-            <button
-              type="button"
-              data-shelf-brand-control="true"
-              onClick={isGuest ? onLogin : onToggleCloud}
-              className="shelf-mobile-header-pill group px-4 md:px-5 flex h-full min-w-0 max-w-full items-center gap-1.5 md:gap-2.5 text-left text-[color:var(--viewer-theme-text)] transition-opacity active:opacity-70"
-              title={isGuest ? "Sign in" : isOfflineMode ? "Connect to Cloud" : "Disconnect Cloud"}
-              aria-label={isGuest ? "Sign in" : isOfflineMode ? "Connect to Cloud" : "Disconnect Cloud"}
-            >
-              <span className="flex size-6 md:size-7 shrink-0 items-center justify-center text-accent-500 opacity-90 transition-opacity group-hover:opacity-100">
-                {isGuest ? (
-                  <KeyRound className="size-[24px] md:size-[28px]" />
-                ) : isOfflineMode ? (
-                  <WifiOff className="size-[24px] md:size-[28px]" />
-                ) : (
-                  <Library className="size-[24px] md:size-[28px]" />
-                )}
-              </span>
-              <span className="flex h-full min-w-0 flex-1 flex-col justify-center md:h-auto md:flex-none">
-                <span
-                  role="heading"
-                  aria-level={1}
-                  data-shelf-library-label="true"
-                  className="block truncate whitespace-nowrap text-[13px] leading-tight font-medium tracking-tight md:text-[16px]"
-                >
-                  {isGuest ? 'Guest Library' : (isOfflineMode ? 'Local Library' : 'Cloud Library')}
-                </span>
-                <span className="flex min-w-0 items-center gap-1 text-[9px] leading-tight font-normal tracking-wide opacity-55 md:gap-1.5 md:text-[11px]">
-                  {isGuest && <UserIcon size={10} />}
-                  <span className="truncate">{userEmail}</span>
-                </span>
-              </span>
-            </button>
-
+            <h1 className="pl-2 text-lg font-semibold tracking-tight">서재</h1>
+            {renderLayoutControls({ control: 'filter', iconSize: mobileHeaderIconSize, buttonClass: mobileHeaderButtonClass })}
             {syncStatus && (
               <div className="absolute right-0 top-[calc(100%+0.5rem)] flex shrink-0 items-center gap-1.5 px-3 py-1.5 md:static bg-accent-500/10 border border-accent-500/20 rounded-xl text-accent-500 animate-in fade-in zoom-in duration-300">
                 <CloudLightning size={14} className="animate-bounce" />
@@ -294,36 +177,10 @@ export const ShelfHeader: React.FC<ShelfHeaderProps> = ({
             )}
           </div>
 
-          <div
-            data-shelf-mobile-layout-controls="true"
-            className="shelf-mobile-header-pill pointer-events-auto flex h-full shrink-0 items-center gap-0.5 px-1 md:ml-1 md:gap-1 md:px-2"
-          >
-            {renderLayoutControls({
-              control: 'view',
-              iconSize: mobileHeaderIconSize,
-              buttonClass: mobileHeaderButtonClass,
-            })}
-            <span className="flex items-center gap-0.5 md:gap-1">
-              {renderLayoutControls({
-                control: 'filter',
-                iconSize: mobileHeaderIconSize,
-                buttonClass: mobileHeaderButtonClass,
-              })}
-            </span>
-            <button
-              type="button"
-              data-shelf-auth-control="true"
-              onClick={isGuest ? onLogin : onLogout}
-              className={`${mobileHeaderButtonClass} ${isGuest ? 'text-accent-500' : 'text-red-400'}`}
-              title={isGuest ? "Sign In" : "Sign Out"}
-              aria-label={isGuest ? "Sign In" : "Sign Out"}
-            >
-              {isGuest
-                ? <KeyRound size={mobileHeaderIconSize} />
-                : <LogOut size={mobileHeaderIconSize} />}
-            </button>
-          </div>
-      </div>
+          <LibraryActions account={{ isOfflineMode, isGuest, userEmail, onLogin, onLogout, onToggleCloud }}
+            onManage={() => setShowManage(true)} onSettings={() => setShowThemeModal(true)}
+            onProfile={() => onShowMyPage('sharing')} onStatistics={onShowStatistics} />
+        </div>
       </header>
       {bottomDock}
     </>
