@@ -1493,7 +1493,7 @@ try {
   assert.ok(shelfDockStyleLayout.previewClasses.every((value) => /app-menu-style-preview/.test(value)));
   assert.equal(
     shelfDockStyleLayout.previewBlur[1],
-    'blur(1.5px) saturate(0.9) contrast(0.82)',
+    'blur(7px) saturate(1.45)',
   );
   assert.equal(shelfDockStyleLayout.selectedBoxes.filter(Boolean).length, 1);
   assert.equal(
@@ -1511,7 +1511,7 @@ try {
       if (!dock) return false;
       const style = getComputedStyle(dock);
       const radius = Number.parseFloat(style.borderRadius || '0');
-      return style.backdropFilter === 'blur(1.5px) saturate(0.9) contrast(0.82)'
+      return style.backdropFilter === 'blur(7px) saturate(1.45)'
         && radius === 34;
     })()`,
     'settled glass shelf dock style',
@@ -1525,20 +1525,20 @@ try {
       usesCimeGlassClass: dock?.classList.contains('viewer-cime-glass') ?? false,
       backgroundColor: style?.backgroundColor ?? '',
       backdropFilter: style?.backdropFilter ?? '',
-      rimBackground: dock ? getComputedStyle(dock, '::before').backgroundImage : '',
+      rimBackground: style?.backgroundImage ?? '',
       borderRadius: Number.parseFloat(style?.borderRadius || '0'),
     };
   })()`);
   assert.equal(glassShelfDock.storedStyle, 'glass', JSON.stringify(glassShelfDock));
   assert.equal(glassShelfDock.usesModernClass, false, JSON.stringify(glassShelfDock));
   assert.equal(glassShelfDock.usesCimeGlassClass, true, JSON.stringify(glassShelfDock));
-  assert.equal(glassShelfDock.backgroundColor, 'rgba(39, 39, 40, 0.24)', JSON.stringify(glassShelfDock));
+  assert.equal(glassShelfDock.backgroundColor, 'rgba(40, 40, 46, 0.48)', JSON.stringify(glassShelfDock));
   assert.equal(
     glassShelfDock.backdropFilter,
-    'blur(1.5px) saturate(0.9) contrast(0.82)',
+    'blur(7px) saturate(1.45)',
     JSON.stringify(glassShelfDock),
   );
-  assert.match(glassShelfDock.rimBackground, /linear-gradient\(164deg/, JSON.stringify(glassShelfDock));
+  assert.match(glassShelfDock.rimBackground, /linear-gradient\(157deg/, JSON.stringify(glassShelfDock));
   assert.equal(glassShelfDock.borderRadius, 34, JSON.stringify(glassShelfDock));
   assert.equal(
     await evaluate(`Boolean(document.querySelector(

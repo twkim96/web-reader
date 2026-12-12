@@ -184,6 +184,9 @@ html[data-viewer-menu-style='glass'] {
   --app-menu-surface: var(--viewer-shelf-glass-surface, rgba(20, 21, 23, 0.24));
   --app-menu-border: color-mix(in srgb, var(--viewer-shelf-glass-ink, var(--viewer-theme-text)) 18%, transparent);
   --app-menu-ink: var(--viewer-shelf-glass-ink, var(--viewer-theme-text));
+  --library-filter: blur(7px) saturate(145%);
+  --library-rim: #ffffff29;
+  --library-shadow: inset 0 1px 0 #ffffff49, inset 0 -1px 0 #ffffff12, 0 6px 20px #0003;
   --app-menu-filter: blur(1.5px) saturate(90%) contrast(82%);
   --app-menu-panel-shadow:
     0 18px 44px var(--viewer-shelf-glass-shadow, rgba(20, 21, 23, 0.18)),
@@ -521,6 +524,12 @@ html[data-viewer-menu-style] .app-modal-close {
 .app-control-radius-xl { border-radius: var(--app-radius-xl); }
 .app-control-radius-2xl { border-radius: var(--app-radius-2xl); }
 
+/* Resolve the theme color on the surface, inside the active theme provider. */
+html[data-viewer-menu-style='glass'] :is(.catalog-search, .app-menu-dock, .shelf-mobile-header-pill, [data-shelf-filter-modal]),
+.app-menu-style-preview[data-menu-style-material='glass'] {
+  --library-glass: linear-gradient(157deg, #ffffff14, transparent 42%, #ffffff05), var(--viewer-library-glass, #28282e7a);
+}
+
 .app-menu-dock {
   border: 1px solid var(--app-menu-dock-border, var(--viewer-theme-border));
   background-color: var(--app-menu-dock-surface, var(--viewer-reader-surface));
@@ -560,9 +569,12 @@ html[data-viewer-menu-style] .app-modal-close {
     display: none;
   }
 
-  html[data-viewer-menu-style='glass'] .catalog-search {
-    --app-menu-reader-filter: blur(5px) saturate(90%) contrast(82%);
-    --app-menu-reader-surface: color-mix(in srgb, var(--viewer-theme-bg) 25%, var(--app-menu-dock-surface));
+  html[data-viewer-menu-style='glass'] .catalog-search :is(.catalog-filters, .catalog-suggestions) {
+    border: 1px solid var(--library-rim);
+    background: var(--library-glass);
+    box-shadow: var(--library-shadow);
+    -webkit-backdrop-filter: var(--library-filter);
+    backdrop-filter: var(--library-filter);
   }
 }
 
@@ -756,6 +768,20 @@ body.reader-paged-navigation {
   backdrop-filter: var(--app-menu-dock-filter, blur(24px));
 }
 
+/* Library chrome and filters share one finish without changing reader controls. */
+html[data-viewer-menu-style='glass'] :is(.app-menu-dock, .shelf-mobile-header-pill, [data-shelf-filter-modal], .catalog-search .app-reader-menu-surface),
+.app-menu-style-preview[data-menu-style-material='glass'] {
+  border-color: var(--library-rim) !important;
+  background: var(--library-glass) !important;
+  box-shadow: var(--library-shadow);
+  -webkit-backdrop-filter: var(--library-filter);
+  backdrop-filter: var(--library-filter);
+}
+
+html[data-viewer-menu-style='glass'] :is(.app-menu-dock, .shelf-mobile-header-pill, [data-shelf-filter-modal], .catalog-search .app-reader-menu-surface)::before {
+  content: none;
+}
+
 /* Shade the shelf edges behind the floating glass menus. */
 .shelf-menu-edge-shade {
   display: none;
@@ -780,8 +806,8 @@ html[data-viewer-menu-style='glass'] .shelf-menu-edge-shade {
 
 .shelf-menu-edge-shade[data-edge='bottom'] {
   bottom: 0;
-  height: calc(env(safe-area-inset-bottom) + 100px);
-  background: linear-gradient(to top, rgb(0 0 0 / 50%), transparent 80%);
+  height: calc(env(safe-area-inset-bottom) + 10rem);
+  background: linear-gradient(transparent, #09090d96);
 }
 
 html[data-viewer-menu-style='glass'] .shelf-menu-edge-shade[data-visible='true'] {

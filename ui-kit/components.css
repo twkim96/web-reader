@@ -149,6 +149,14 @@ button.wr-chip { min-height: 44px; }
 .wr-skeleton { height: 12px; border-radius: 5px; background: var(--viewer-theme-secondary); animation: wr-pulse 1.5s ease-in-out infinite alternate; }
 @keyframes wr-pulse { to { opacity: 0.4; } }
 .wr-dock, .wr-reader-bar { display: flex; align-items: center; gap: 8px; padding: 8px; border: 1px solid var(--app-menu-dock-border); border-radius: var(--wr-radius-2xl); background: var(--app-menu-dock-surface); box-shadow: var(--app-menu-dock-shadow); -webkit-backdrop-filter: var(--app-menu-dock-filter); backdrop-filter: var(--app-menu-dock-filter); }
+.wr-kit[data-material='glass'] .wr-dock {
+  --wr-surface-ring-opacity: 0;
+  background: linear-gradient(157deg, #ffffff14, transparent 42%, #ffffff05), var(--viewer-library-glass);
+  border-color: var(--library-rim);
+  box-shadow: var(--library-shadow);
+  -webkit-backdrop-filter: var(--library-filter);
+  backdrop-filter: var(--library-filter);
+}
 .wr-reader-bar { background: var(--app-menu-reader-surface); border-color: var(--app-menu-reader-border); -webkit-backdrop-filter: var(--app-menu-reader-filter); backdrop-filter: var(--app-menu-reader-filter); }
 .wr-menu { width: min(260px, 100%); padding: 6px; }
 .wr-menu .wr-list-button { border: 0; border-radius: var(--wr-radius-md); }
