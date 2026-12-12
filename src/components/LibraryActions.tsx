@@ -29,7 +29,7 @@ export function LibraryActions({ account, onManage, onSettings, onProfile, onSta
   );
   return <>
     <div role="group" aria-label="서재 바로가기" data-shelf-mobile-layout-controls="true"
-      className="shelf-mobile-header-pill pointer-events-auto flex h-12 shrink-0 items-center gap-0.5 px-1 md:h-14 md:gap-1 md:px-2 md:[&>button]:size-11 md:[&>button>svg:first-child]:size-[26px] [&>button]:relative [&>button]:grid [&>button]:size-10 [&>button]:place-items-center [&>button]:rounded-full [&>button:hover]:bg-current/10">
+      className="shelf-mobile-header-pill pointer-events-auto flex h-12 shrink-0 items-center gap-0.5 px-1 md:h-14 md:gap-1 md:px-2 md:[&>button]:size-11 md:[&>button>svg:first-child]:size-[26px] [&>button]:relative [&>button]:grid [&>button]:size-10 [&>button]:place-items-center [&>button]:rounded-full [&>button]:opacity-75 [&>button:hover]:bg-current/10 [&>button:hover]:opacity-100 [&>button:focus-visible]:opacity-100">
       <button type="button" data-shelf-auth-control="true" aria-label="계정 정보" title={status}
         onClick={() => dialog.current?.showModal()}>
         <UserRound size={23} className={isGuest ? '' : 'text-accent-500'} />

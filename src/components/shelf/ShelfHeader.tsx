@@ -70,24 +70,26 @@ export const ShelfHeader: React.FC<ShelfHeaderProps> = ({
       <header data-shelf-top-dock="true" className="pointer-events-none sticky top-0 z-[80] pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2 transition-colors duration-300">
         <div className="max-w-7xl mx-auto flex h-12 md:h-14 items-center justify-between gap-2 px-2 md:gap-0 md:px-6">
           <div className="pointer-events-auto relative flex h-full min-w-0 flex-1 items-center gap-2">
-            <h1 className="pl-2 text-lg font-semibold tracking-tight">서재</h1>
-            <button
-              type="button"
-              data-shelf-filter-control="true"
-              onClick={onShowFilters}
-              className={`${mobileHeaderButtonClass} ${filterActive ? 'text-accent-500 opacity-100' : ''}`}
-              title={filterTitle}
-              aria-label={filterTitle}
-            >
-              <div className="relative flex items-center justify-center">
-                <SlidersHorizontal size={23} />
-                {activeFilterCount > 0 && (
-                  <span className="pointer-events-none absolute -bottom-1.5 -right-2 min-w-3.5 rounded-full bg-accent-500 px-1 text-center text-[8px] font-bold leading-3.5 text-white">
-                    {activeFilterCount > 9 ? '9+' : activeFilterCount}
-                  </span>
-                )}
-              </div>
-            </button>
+            <div className="shelf-mobile-header-pill flex h-full min-w-0 items-center gap-1 pl-4 pr-1 md:gap-2 md:pl-5 md:pr-2">
+              <h1 className="truncate text-lg font-semibold tracking-tight">서재</h1>
+              <button
+                type="button"
+                data-shelf-filter-control="true"
+                onClick={onShowFilters}
+                className={`${mobileHeaderButtonClass} ${filterActive ? 'text-accent-500 opacity-100' : ''}`}
+                title={filterTitle}
+                aria-label={filterTitle}
+              >
+                <div className="relative flex items-center justify-center">
+                  <SlidersHorizontal size={23} />
+                  {activeFilterCount > 0 && (
+                    <span className="pointer-events-none absolute -bottom-1.5 -right-2 min-w-3.5 rounded-full bg-accent-500 px-1 text-center text-[8px] font-bold leading-3.5 text-white">
+                      {activeFilterCount > 9 ? '9+' : activeFilterCount}
+                    </span>
+                  )}
+                </div>
+              </button>
+            </div>
             {syncStatus && (
               <div className="absolute right-0 top-[calc(100%+0.5rem)] flex shrink-0 items-center gap-1.5 px-3 py-1.5 md:static bg-accent-500/10 border border-accent-500/20 rounded-xl text-accent-500 animate-in fade-in zoom-in duration-300">
                 <CloudLightning size={14} className="animate-bounce" />
