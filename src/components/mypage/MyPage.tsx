@@ -113,7 +113,8 @@ type DiscoveryList = {
 const discoveryListCache = new WeakMap<readonly DiscoveryBook[], Map<CatalogSort, DiscoveryList>>();
 const SUGGESTION_PAGE_SIZE = 40;
 
-function DiscoverySuggestions({ suggestions, tagMode, pending, onSelect }: {
+function DiscoverySuggestions({ chipClass, suggestions, tagMode, pending, onSelect }: {
+  chipClass: string;
   suggestions: readonly { label: string; titleCount: number }[];
   tagMode: boolean;
   pending: boolean;
@@ -129,16 +130,16 @@ function DiscoverySuggestions({ suggestions, tagMode, pending, onSelect }: {
         const { scrollWidth, scrollLeft, clientWidth } = event.currentTarget;
         if (hasMore && scrollWidth - scrollLeft <= clientWidth * 2) showMore();
       }}
-      className="flex max-w-full gap-1.5 overflow-x-auto overscroll-x-contain pb-1 data-[mouse-dragging=true]:cursor-grabbing data-[mouse-dragging=true]:select-none">
+      className="flex max-w-full gap-1.5 overflow-x-auto overscroll-x-contain py-1 [scrollbar-width:none] data-[mouse-dragging=true]:cursor-grabbing data-[mouse-dragging=true]:select-none">
       {suggestions.slice(0, visibleCount).map(({ label, titleCount }) => (
         <button key={label} type="button" disabled={pending} onClick={() => onSelect(label)}
-          className="min-h-8 shrink-0 whitespace-nowrap rounded-md bg-current/5 px-2.5 text-xs font-semibold ring-1 ring-inset ring-current/15 enabled:hover:text-accent-500 disabled:opacity-60">
-          {tagMode ? '#' : '@'}{label} <span className="opacity-55">{titleCount.toLocaleString('ko-KR')}권</span>
+          className={`${chipClass} whitespace-nowrap enabled:hover:text-accent-500 disabled:opacity-60`}>
+          <span className="truncate">{tagMode ? '#' : '@'}{label}</span> <span className="shrink-0 opacity-70">{titleCount.toLocaleString('ko-KR')}권</span>
         </button>
       ))}
       {hasMore && (
         <button type="button" disabled={pending} onClick={showMore} aria-label="자동완성 더 보기"
-          className="min-h-8 shrink-0 whitespace-nowrap rounded-md px-2.5 text-xs font-semibold text-accent-500">더 보기</button>
+          className={`${chipClass} whitespace-nowrap`}>더 보기</button>
       )}
     </div>
   );
@@ -736,6 +737,7 @@ export function MyPage(props: Props) {
   const showCatalog = () => navigate('discover', '', currentDiscoverySearch);
   const dockStyle = props.settings?.shelfDockStyle ?? 'glass';
   const searchSurface = `app-reader-menu-surface relative rounded-full border shadow-lg ${theme.border} ${dockStyle === 'glass' ? 'viewer-cime-glass' : ''}`;
+  const chipClass = `${searchSurface} flex h-9 max-w-full shrink-0 items-center gap-1.5 px-3 text-xs font-semibold`;
   const platformName = { series: '네이버 시리즈', kakao: '카카오페이지', novelpia: '노벨피아' }[source];
   const chips: { label: string; clear: () => void; accessibleName?: string }[] = [
     ...(platformName ? [{ label: platformName, clear: () => setSource('') }] : []),
@@ -1030,7 +1032,7 @@ export function MyPage(props: Props) {
                 {(chips.length > 0 || (!searchOpen && query)) && <div role="group" aria-label="선택한 필터"
                   className="pointer-events-auto flex min-w-0 flex-1 gap-1.5 overflow-x-auto overscroll-x-contain py-1 [scrollbar-width:none] sm:flex-wrap">
                   {!searchOpen && query && (
-                    <button type="button" aria-label="검색어 지우기" className={`${searchSurface} flex h-9 max-w-full shrink-0 items-center gap-1.5 px-3 text-xs font-semibold sm:hidden`}
+                    <button type="button" aria-label="검색어 지우기" className={`${chipClass} sm:hidden`}
                       onClick={() => { setQuery(''); setExactAuthor(false); setVisibleCount(60); }}>
                       <span className="truncate">{query}</span><X size={14} className="shrink-0" />
                     </button>
@@ -1039,21 +1041,21 @@ export function MyPage(props: Props) {
                     <button key={chip.label} type="button"
                       aria-label={chip.accessibleName ?? chip.label + ' 제거'}
                       onClick={() => { chip.clear(); setVisibleCount(60); }}
-                      className={`${searchSurface} flex h-9 max-w-full shrink-0 items-center gap-1.5 px-3 text-xs font-semibold`}>
+                      className={chipClass}>
                       <span className="truncate">{chip.label}</span><X size={14} aria-hidden="true" className="shrink-0" />
                     </button>
                   ))}
                 </div>}
                 <button type="button" aria-label="필터" aria-expanded={filtersOpen}
                   onClick={() => setFiltersOpen(!filtersOpen)}
-                  className={`${searchSurface} pointer-events-auto grid size-11 shrink-0 place-items-center sm:hidden`}>
-                  <SlidersHorizontal size={19} className={filtersOpen ? 'text-accent-500' : ''} />
+                  className={`${searchSurface} pointer-events-auto flex h-11 shrink-0 items-center gap-1.5 px-4 text-sm font-semibold sm:hidden`}>
+                  <SlidersHorizontal size={18} className={filtersOpen ? 'text-accent-500' : ''} />필터
                 </button>
               </div>
               {(showSuggestions || reserveSuggestionRow) && (
-                <div className="catalog-suggestions pointer-events-auto min-h-9 max-sm:rounded-2xl max-sm:bg-[var(--viewer-theme-bg)]/90 max-sm:p-1 max-sm:backdrop-blur-md">
+                <div className="catalog-suggestions pointer-events-auto min-h-11">
                   {showSuggestions && (
-                    <DiscoverySuggestions key={searchByTag ? `#${tagQuery}` : deferredSearch.query} suggestions={suggestions}
+                    <DiscoverySuggestions chipClass={chipClass} key={searchByTag ? `#${tagQuery}` : deferredSearch.query} suggestions={suggestions}
                       tagMode={tagMode} pending={searchPending} onSelect={selectSuggestion} />
                   )}
                 </div>

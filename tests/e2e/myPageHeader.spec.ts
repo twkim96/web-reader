@@ -90,6 +90,7 @@ test('discovery completes Korean tag initials by title count in a horizontal row
   } }));
 
   await page.goto('/#mypage/discover');
+  await page.getByRole('button', { name: '검색', exact: true }).click();
   const search = page.getByRole('textbox', { name: '도서 제목, 작가 또는 태그 검색' });
   const suggestions = page.getByRole('group', { name: '태그 자동완성' });
   const buttons = suggestions.getByRole('button');
@@ -198,6 +199,7 @@ test('long tag autocomplete stays selectable past its first batch', async ({ pag
   } }));
 
   await page.goto('/#mypage/discover');
+  await page.getByRole('button', { name: '검색', exact: true }).click();
   const search = page.getByRole('textbox', { name: '도서 제목, 작가 또는 태그 검색' });
   const suggestions = page.getByRole('group', { name: '태그 자동완성' });
   const matches = suggestions.getByRole('button', { name: /^#가나다/ });

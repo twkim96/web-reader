@@ -569,7 +569,7 @@ html[data-viewer-menu-style='glass'] :is(.catalog-search, .app-menu-dock, .shelf
     display: none;
   }
 
-  html[data-viewer-menu-style='glass'] .catalog-search :is(.catalog-filters, .catalog-suggestions) {
+  html[data-viewer-menu-style='glass'] .catalog-search .catalog-filters {
     border: 1px solid var(--library-rim);
     background: var(--library-glass);
     box-shadow: var(--library-shadow);
