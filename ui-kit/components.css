@@ -192,8 +192,8 @@ html:has(.wr-kit .wr-dialog[open]) { overflow: hidden; }
     width: 32px; height: 32px; min-height: 32px; border: 0; background: transparent; box-shadow: none;
   }
   .wr-sheet .wr-dialog-header .wr-close::before { content: none; }
-  .wr-sheet .wr-dialog-header > .wr-close + div:last-child {
-    flex: 1; min-width: 0; text-align: center; padding-right: 40px;
+  .wr-sheet .wr-dialog-header > .wr-close + div {
+    flex: 1; min-width: 0; text-align: left;
   }
   .wr-sheet .wr-dialog-header h2 { font-size: 15px; }
   .wr-dialog-header h2 { font-size: 16px; }

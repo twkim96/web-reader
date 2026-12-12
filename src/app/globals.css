@@ -480,10 +480,7 @@ html[data-viewer-menu-style] .app-modal-close {
     background: currentColor;
     opacity: 0.28;
   }
-  .app-menu-sheet .app-menu-sheet-header:not(:has(.app-menu-sheet-header-actions)) h2 {
-    text-align: center;
-    padding-inline: 0 40px;
-  }
+  .app-menu-sheet .app-menu-sheet-header h2 { text-align: left; }
   html[data-viewer-menu-style] .app-menu-sheet .app-menu-sheet-header .app-modal-close {
     border: 0;
     background: transparent !important;
