@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { Timestamp } from 'firebase-admin/firestore';
-import { loadSocialCatalog, resolveLegacyReviewWork, resolveSocialWork } from '../src/server/mypage/catalog.ts';
+import { loadSocialCatalog, resolveLegacyReviewWork, resolveSocialReadingTitle, resolveSocialWork } from '../src/server/mypage/catalog.ts';
 import { getSocialReadingEvidence } from '../src/server/mypage/reading.ts';
+import { getPublicBookMetadataAliasCandidates } from '../src/lib/publicBookMetadataSchema.ts';
 import { platformWorkKey } from '../src/lib/readBooks.ts';
 import { encodeReadingDayMember, identifyReadingDaySession, readingDayBucketFromSessionId } from '../src/lib/readingStatisticsDay.ts';
 import { computeReadingFileRollups } from '../src/lib/readingStatisticsRollup.ts';
@@ -485,4 +486,24 @@ test('published aliases prove reading while private titles and unrelated file hi
   );
   assert.deepEqual(await getSocialReadingEvidence(db, 'conflicted', book.id, ['private-file']), { totalMs: null, progressPercent: null });
   assert.deepEqual(await getSocialReadingEvidence(db, 'conflicted', unrelated.id, ['unrelated-file']), { totalMs: 2000, progressPercent: 10 });
+});
+
+test('file aliases must converge on one published work for reading credit', async () => {
+  const [first, second] = (await loadSocialCatalog()).values();
+  const file = '가상작품 1-703화 完.epub';
+  const aliases = getPublicBookMetadataAliasCandidates(file).map(hash);
+  assert.equal(aliases.length, 2);
+  for (const other of [first, second]) {
+    const entries = Object.fromEntries(aliases.map((id, i) => [id, {
+      schemaVersion: 1, titleKey: (i ? other : first).id, displayTitle: '가상작품',
+      normalizerVersion: '1.3.4', publishedAt: '2026-08-14T00:00:00+00:00', platforms: [],
+    }]));
+    const db = { collection: () => ({ doc: () => ({
+      get: async () => ({ data: () => ({ schemaVersion: 1, entries }) }),
+    }) }) };
+    const result = await resolveSocialReadingTitle(db, file);
+    assert.equal(result.uncertain, other !== first);
+    assert.deepEqual(result.roots, new Set([first.id, other.id]));
+    assert.equal((await resolveSocialWork(db, file))?.book.id, other === first ? first.id : undefined);
+  }
 });

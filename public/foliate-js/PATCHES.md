@@ -3,6 +3,10 @@
 The files in this directory are vendored runtime code. Keep these patches and
 their regression tests when updating from upstream.
 
+## Reader shutdown
+
+- In `paginator.js`, disconnect the section resize observer on teardown and skip expansion if the frame document is gone. WebKit can deliver a late resize or font callback after closing a resumed book. Covered by `tests/e2e/myPageReaderReturn.spec.ts`.
+
 ## 1.8.37 archive webtoon layout
 
 - `fixed-layout.js` observes the `webtoon` attribute and composes `archive-webtoon.js` for archive image books. One sandboxed iframe holds width-fit, aspect-preserving image blocks in a continuous scroll, including across short images; no page turns are used.

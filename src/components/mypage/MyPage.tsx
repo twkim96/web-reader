@@ -7,8 +7,7 @@ import { useCallback, useDeferredValue, useEffect, useEffectEvent, useLayoutEffe
 import { ArrowLeft, Archive, AtSign, BookCopy, BookOpen, ChartNoAxesColumn, Check, Compass, Hash, House, Library, UserRound, Plus, RefreshCw, Search, X } from 'lucide-react';
 import type { ShelfAction } from '../../hooks/useMyPageNavigation';
 import { DockSearch, LibraryDock, LibraryFilterButton, LibraryFooter, LibraryHeader, ShelfDock } from '../shelf/ShelfHeader';
-import { getStoredViewMode } from '../shelf/useShelfPreferences';
-import { LibraryActions, ResumeBook } from '../LibraryActions';
+import { LibraryActions, useResumeBook } from '../LibraryActions';
 import { useLibraryPanel } from '../../hooks/useLibraryPanel';
 import { ManageModal } from '../ManageModal';
 import { ThemeModal } from '../ThemeModal';
@@ -297,7 +296,6 @@ export function MyPage(props: Props) {
   const { ownerKey, books, progress, bookmarkProgress, theme, themeVariables, onBack } = props;
   const [tab, setTab] = useState<Tab>(readTab);
   const [fromShelf, setFromShelf] = useState(readShelfOrigin);
-  const [shelfViewMode] = useState(getStoredViewMode);
   const [feedSection, setFeedSection] = useState<MyPageBrowseSection>('reviews');
   const [bookId, setBookId] = useState(readDetailId);
   const [focusReview, setFocusReview] = useState(() => typeof window !== 'undefined' && hasBookReviewTarget(window.location.hash));
@@ -481,6 +479,7 @@ export function MyPage(props: Props) {
     rememberMyPageList(ownerKey);
     props.onOpenDeviceBook(book);
   };
+  const resume = useResumeBook(books, progress, openDeviceBook);
   const matchingSource = openedBook?.id === bookId ? openedBook?.book : undefined;
   const readSource = matchingSource && !('platforms' in matchingSource) ? matchingSource : undefined;
   const discoverySource = matchingSource && 'platforms' in matchingSource ? matchingSource : undefined;
@@ -837,10 +836,9 @@ export function MyPage(props: Props) {
       {panel === 'settings' && <ThemeModal settings={props.settings} onUpdateSettings={props.onUpdateSettings} onClose={closePanel} theme={theme} />}
       {panel === 'offline' && <ManageModal onClose={closePanel} onUpdate={props.onOfflineRemoved} theme={theme} />}
       {!(discovering && !bookId && searchOpen) && <LibraryFooter>
-        {!bookId && !discovering && <ResumeBook books={books} progress={progress} onOpen={openDeviceBook} />}
         {personal && fromShelf
-          ? <ShelfDock dockStyle={dockStyle} viewMode={shelfViewMode} personal
-              onExplore={() => navigate('overview')} onToggleViewMode={() => onBack('view')}
+          ? <ShelfDock dockStyle={dockStyle} resume={resume} personal
+              onExplore={() => navigate('overview')}
               onImport={() => onBack('import')} onSearch={() => onBack('search')} onProfile={() => onBack()} />
           : <LibraryDock dockStyle={dockStyle} label="마이페이지 하단 메뉴" items={[
               { label: '서재', icon: Library, onClick: () => onBack() },
@@ -1055,7 +1053,6 @@ export function MyPage(props: Props) {
                   }}
                   placeholder="제목, @작가명 또는 #태그 검색" className="h-full min-w-0 flex-1 bg-transparent text-base font-medium outline-none placeholder:text-current placeholder:opacity-85" />
               </DockSearch>
-              {!searchOpen && <ResumeBook books={books} progress={progress} onOpen={openDeviceBook} />}
             </section>}
             <section aria-label="도서 목록" aria-busy={discovering && searchPending}>
               {loading ? <div role="status" className="py-10 text-center text-sm opacity-65">{tab === 'discover' ? '도서 정보를 불러오는 중…' : '위시리스트를 불러오는 중…'}</div>

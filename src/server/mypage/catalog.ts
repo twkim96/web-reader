@@ -96,7 +96,7 @@ async function readOnDemandMatch(db: Firestore, catalog: Index, id: string): Pro
 
 async function titleRoots(
   db: Firestore, catalog: Index, requestedId: string, onDemand: OnDemandRead,
-  checkAllAliases = false, markUncertain?: () => void,
+  markUncertain?: () => void,
 ) {
   const roots = new Set<string>();
   if (typeof requestedId !== 'string' || !requestedId.trim() || requestedId.length > 1000) return roots;
@@ -117,10 +117,10 @@ async function titleRoots(
     }
     const direct = catalog.byId.get(metadata.titleKey);
     if (direct) roots.add(direct.id);
-    if (!checkAllAliases || roots.size > 1) return roots;
+    if (roots.size > 1) return roots;
   }
   if (hasPublishedMetadata) return roots;
-  for (const id of checkAllAliases ? ids : ids.slice(0, 1)) {
+  for (const id of ids) {
     const load = () => readOnDemandMatch(db, catalog, id);
     const match = onDemand === 'fresh' ? await load() : await cachedLookup(
       onDemandCaches, db, id, 2_000, load,
@@ -155,14 +155,14 @@ export async function resolveWishlistWork(
   db: Firestore, requestedId: string, onDemand: OnDemandRead = 'cached',
 ): Promise<ResolvedWork | null> {
   const catalog = await index();
-  const roots = await titleRoots(db, catalog, requestedId, onDemand, true);
+  const roots = await titleRoots(db, catalog, requestedId, onDemand);
   return roots.size === 1 ? catalogWork(catalog, [...roots][0]) : null;
 }
 
 export async function resolveSocialReadingTitle(db: Firestore, title: string) {
   let uncertain = false;
-  const roots = await titleRoots(db, await index(), title, 'cached', false, () => { uncertain = true; });
-  return { roots, uncertain };
+  const roots = await titleRoots(db, await index(), title, 'cached', () => { uncertain = true; });
+  return { roots, uncertain: uncertain || roots.size > 1 };
 }
 
 export async function resolveLegacyReviewWork(
@@ -177,7 +177,7 @@ export async function resolveLegacyReviewWork(
 
   const roots = new Set<string>();
   for (const id of new Set(workIds)) {
-    for (const root of await titleRoots(db, catalog, id, 'fresh', true)) roots.add(root);
+    for (const root of await titleRoots(db, catalog, id, 'fresh')) roots.add(root);
     if (roots.size > 1) return null;
   }
   return roots.size === 1 ? catalogWork(catalog, [...roots][0]) : null;

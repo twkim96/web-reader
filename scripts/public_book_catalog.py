@@ -97,7 +97,7 @@ def load_tag_slots_export(
     title_keys: Sequence[str],
     *,
     slots_database: Path | None = None,
-    source_conn=None, link_holds=None, provider_holds=None,
+    source_conn=None, link_holds=None, provider_holds=None, exclusion_counts=None,
 ) -> tuple[dict[str, Any], list[dict[str, list[int]] | None]] | None:
     """Load file_check's AI slot vocabulary and export judgements aligned with ``title_keys``."""
     slots_path = (
@@ -129,7 +129,7 @@ def load_tag_slots_export(
         slots = tag_slots_mod.load_tag_slots(graph=graph)
         exported = slot_store_mod.export_public_slots_tiered(
             slots_path, slots, list(title_keys), strict=True, source_conn=source_conn,
-            link_holds=link_holds, provider_holds=provider_holds,
+            link_holds=link_holds, provider_holds=provider_holds, exclusion_counts=exclusion_counts,
         )
         return slots.to_payload(), exported
     except BaseException:

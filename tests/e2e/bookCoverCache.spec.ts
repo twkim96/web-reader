@@ -174,7 +174,9 @@ test('caches a PDF cover only at import and falls back after that cache is remov
   await expect(bookInfoModal.locator('[data-book-info-cover="true"]')).toBeVisible();
   await bookInfoModal.getByRole('button', { name: '도서 정보 닫기' }).click();
 
-  await page.locator('button[title="Switch to List View"]:visible').first().click();
+  await page.getByRole('button', { name: '사이트 설정' }).click();
+  await page.getByRole('group', { name: '서재 보기' }).getByRole('button', { name: '목록' }).click();
+  await page.getByRole('button', { name: '테마 설정 닫기' }).click();
   await expect(card.locator('[data-shelf-book-cover="true"]')).toBeVisible();
 
   await page.evaluate(async (targetBookId) => {

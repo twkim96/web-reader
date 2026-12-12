@@ -578,10 +578,12 @@ def main() -> int:
         )
         link_holds = set()
         provider_holds = set()
+        exclusion_counts = {}
         title_keys = sorted({str(alias["titleKey"]) for alias in aliases})
         slots_export = load_tag_slots_export(
             args.database, title_keys, slots_database=args.slots_database,
             source_conn=connection, link_holds=link_holds, provider_holds=provider_holds,
+            exclusion_counts=exclusion_counts,
         )
         publishing = args.apply or args.shelf_manifest_output is not None
         if publishing and slots_export is None:
@@ -607,7 +609,9 @@ def main() -> int:
             conflicts = 0
             exported_ai_slots = ai_slots_by_title = None
             if slots_export is not None:
-                ai_slots_by_title = dict(zip(title_keys, slots_export[1], strict=True))
+                if len(title_keys) != len(slots_export[1]):
+                    raise ValueError("AI slot count does not match title count")
+                ai_slots_by_title = dict(zip(title_keys, slots_export[1]))
                 for key in link_holds:
                     ai_slots_by_title.pop(key, None)
                 conflicts = reconcile_work_tags(aliases, ai_slots_by_title)
@@ -650,6 +654,7 @@ def main() -> int:
         "excludedAliasCollisions": collision_count,
         "aliases": len(aliases),
         "withheldTitles": len(link_holds),
+        "aiExclusions": exclusion_counts,
         "withheldProviderLinks": len(provider_holds),
     }
     if catalog_summary is not None:

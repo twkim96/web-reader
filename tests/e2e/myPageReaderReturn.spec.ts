@@ -3,6 +3,18 @@ import { expect, test } from './persistentBookFixtures';
 test.use({ serviceWorkers: 'block' });
 
 test('real guest book returns to its scrolled My Page list through reader Close and browser Back', async ({ page }) => {
+  // Guest reading and return navigation use local books only.
+  await page.route('https://firestore.googleapis.com/**', route => route.fulfill({
+    status: route.request().method() === 'OPTIONS' ? 204 : 503,
+    headers: {
+      'Access-Control-Allow-Origin': 'http://127.0.0.1:3107',
+      'Access-Control-Allow-Credentials': 'true',
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, X-Goog-Api-Client, X-Firebase-GMPID, Authorization',
+    },
+  }));
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
   await page.setViewportSize({ width: 390, height: 720 });
   await page.route(/\/__\/auth\/iframe(?:\?|$)/, route => route.fulfill({ contentType: 'text/html', body: '<html></html>' }));
   await page.addInitScript(() => {
@@ -77,6 +89,10 @@ test('real guest book returns to its scrolled My Page list through reader Close 
     await expect(list.locator('li')).toHaveCount(80);
     await expect.poll(async () => Math.abs((await page.evaluate(() => scrollY)) - y)).toBeLessThan(3);
   }
+  await expect(page.getByRole('button', { name: '이어 읽기' })).toHaveCount(0);
+  await page.addStyleTag({ content: 'nextjs-portal { display: none; }' });
+  await page.getByRole('button', { name: '서재', exact: true }).click();
+  await page.getByRole('button', { name: '내 정보', exact: true }).click();
   const resume = page.getByRole('button', { name: /이어 읽기/ });
   await resume.click();
   await expectBody();
@@ -85,5 +101,6 @@ test('real guest book returns to its scrolled My Page list through reader Close 
   await expect(toolbar.getByRole('button', { name: '책 검색', exact: true })).toBeVisible();
   await expect(toolbar.getByRole('button', { name: /^(탐색|서재)$/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Close reader' }).click();
-  await expect(list.locator('li')).toHaveCount(80);
+  await expect(page.getByRole('navigation', { name: '서재 하단 메뉴' })).toBeVisible();
+  expect(errors).toEqual([]);
 });

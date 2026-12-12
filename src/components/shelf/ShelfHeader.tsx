@@ -1,9 +1,8 @@
 import React from 'react';
 import { ShelfMenuEdgeShade } from './ShelfMenuEdgeShade';
-import { LibraryActions } from '../LibraryActions';
-import { Library, Search, Compass, UserRound, LayoutGrid, List, SlidersHorizontal, FilePlus, CloudLightning, X } from 'lucide-react';
+import { LibraryActions, type useResumeBook } from '../LibraryActions';
+import { Library, Search, Compass, UserRound, BookOpen, SlidersHorizontal, FilePlus, CloudLightning, X } from 'lucide-react';
 import type { CloudSyncStatus } from './FileUploader';
-import type { ShelfViewMode } from './bookUtils';
 import type { ShelfDockStyle } from '../../types';
 
 interface ShelfHeaderProps {
@@ -14,18 +13,16 @@ interface ShelfHeaderProps {
   showSearch: boolean;
   searchKeyword: string;
   filterRow: React.ReactNode;
-  viewMode: ShelfViewMode;
   dockStyle: ShelfDockStyle;
   onToggleCloud: () => void;
   onLogin: () => void;
   onLogout: () => void;
   setShowSearch: (show: boolean) => void;
-  onToggleViewMode: () => void;
+  resume?: ReturnType<typeof useResumeBook>;
   onSettings: () => void;
   onManage: () => void;
   setShowImportConfirm: (show: boolean) => void;
   onShowMyPage: (section?: 'records' | 'sharing') => void;
-  resume: React.ReactNode;
   onShowStatistics: () => void;
   onCancelSync: () => void;
 }
@@ -77,13 +74,11 @@ export const ShelfHeader: React.FC<ShelfHeaderProps> = ({
   showSearch,
   searchKeyword,
   filterRow,
-  viewMode,
   dockStyle,
   onToggleCloud,
   onLogin,
   onLogout,
   setShowSearch,
-  onToggleViewMode,
   onSettings,
   onManage,
   setShowImportConfirm,
@@ -119,8 +114,7 @@ export const ShelfHeader: React.FC<ShelfHeaderProps> = ({
       </LibraryHeader>
       {!showSearch && <LibraryFooter>
         <div className="mb-1.5">{filterRow}</div>
-        {resume}
-        <ShelfDock dockStyle={dockStyle} viewMode={viewMode} onToggleViewMode={onToggleViewMode}
+        <ShelfDock dockStyle={dockStyle} resume={resume}
           onExplore={() => onShowMyPage()} onProfile={() => onShowMyPage('records')}
           onSearch={() => setShowSearch(true)} onImport={() => setShowImportConfirm(true)} searching={Boolean(searchKeyword)} />
       </LibraryFooter>}
@@ -148,7 +142,7 @@ export type DockItem = {
   accent?: boolean;
   title?: string;
   accessibleName?: string;
-  viewControl?: boolean;
+  disabled?: boolean;
 };
 
 function dockClass(dockStyle: ShelfDockStyle) {
@@ -194,15 +188,15 @@ export function LibraryDock({ dockStyle, items, label }: {
   items: DockItem[];
   label: string;
 }) {
-  const bottomDockButtonBaseClass = "flex h-12 min-w-0 flex-1 flex-col gap-1 text-[11px] font-medium items-center justify-center rounded-full opacity-[0.84] transition-[transform,opacity,background-color] duration-150 hover:bg-current/10 hover:opacity-100 active:scale-90";
+  const bottomDockButtonBaseClass = "flex h-12 min-w-0 flex-1 flex-col gap-1 text-[11px] font-medium items-center justify-center rounded-full opacity-[0.84] transition-[transform,opacity,background-color] duration-150 hover:bg-current/10 hover:opacity-100 active:scale-90 disabled:opacity-40 disabled:pointer-events-none";
   const bottomDockButtonClass = `${bottomDockButtonBaseClass} shelf-glass-contrast-icon`;
 
   const accentBottomDockButtonClass = `${bottomDockButtonBaseClass} text-accent-500`;
   return (
     <nav aria-label={label} data-shelf-bottom-dock="true" data-shelf-dock-style={dockStyle} className={`${dockClass(dockStyle)} pointer-events-auto`}>
-      {items.map(({ icon: Icon, label, onClick, title, accessibleName, selected, accent, viewControl }) => (
+      {items.map(({ icon: Icon, label, onClick, title, accessibleName, selected, accent, disabled }) => (
         <button key={label} type="button" onClick={onClick} title={title} aria-label={accessibleName}
-          aria-current={selected ? 'page' : undefined} data-shelf-view-control={viewControl || undefined}
+          aria-current={selected ? 'page' : undefined} disabled={disabled}
           className={selected || accent ? accentBottomDockButtonClass : bottomDockButtonClass}>
           <Icon size={20} />{label}
         </button>
@@ -211,10 +205,9 @@ export function LibraryDock({ dockStyle, items, label }: {
   );
 }
 
-export function ShelfDock({ dockStyle, viewMode, onToggleViewMode, onExplore, onSearch, onImport, onProfile, personal, searching }: {
+export function ShelfDock({ dockStyle, resume, onExplore, onSearch, onImport, onProfile, personal, searching }: {
   dockStyle: ShelfDockStyle;
-  viewMode: ShelfViewMode;
-  onToggleViewMode: () => void;
+  resume?: ReturnType<typeof useResumeBook>;
   onExplore: () => void;
   onSearch: () => void;
   onImport: () => void;
@@ -222,14 +215,10 @@ export function ShelfDock({ dockStyle, viewMode, onToggleViewMode, onExplore, on
   personal?: boolean;
   searching?: boolean;
 }) {
-  const nextView = {
-    simple: { icon: LayoutGrid, title: 'Switch to Compact Cover View', accessibleName: '압축 표지 보기' },
-    grid: { icon: List, title: 'Switch to List View', accessibleName: '목록 보기' },
-    list: { icon: Library, title: 'Switch to Simple View', accessibleName: '표지 보기' },
-  }[viewMode];
   return <LibraryDock dockStyle={dockStyle} label="서재 하단 메뉴" items={[
     { label: '탐색', icon: Compass, onClick: onExplore },
-    { label: '보기', ...nextView, viewControl: true, onClick: onToggleViewMode },
+    { label: '이어 읽기', icon: BookOpen, disabled: !resume, onClick: () => resume?.open(),
+      title: resume?.title ?? '이어서 읽을 책이 없습니다' },
     { label: '책 추가', icon: FilePlus, title: 'Add Local Book', accent: true, onClick: onImport },
     { label: '검색', icon: Search, title: 'Search Books', accessibleName: 'Search Books', accent: searching, onClick: onSearch },
     { label: '내 정보', icon: UserRound, selected: personal, onClick: onProfile },

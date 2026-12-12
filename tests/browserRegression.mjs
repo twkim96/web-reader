@@ -743,7 +743,10 @@ try {
   assert.equal(initialShelf.gridInfoOrder, true, JSON.stringify(initialShelf));
   assert.equal(initialShelf.gridColumnCount, 5, JSON.stringify(initialShelf));
 
-  await evaluate(`document.querySelector('button[title="Switch to List View"]')?.click()`);
+  await evaluate(`document.querySelector('button[title="Change Theme"]').click()`);
+  await waitFor(`Boolean(document.querySelector('[data-shelf-view-option="list"]'))`, 'shelf view selector');
+  await evaluate(`document.querySelector('[data-shelf-view-option="list"]').click()`);
+  await evaluate(`document.querySelector('[aria-label="테마 설정 닫기"]').click()`);
   await waitFor(
     `localStorage.getItem('shelf_viewMode_v2') === 'list'
       && Boolean(document.querySelector(
@@ -805,12 +808,18 @@ try {
   }));
   assert.equal(listCoverLayout.coverSrc, initialShelf.cachedCoverSrc);
   initialShelf.listCoverLayout = listCoverLayout;
-  await evaluate(`document.querySelector('button[title="Switch to Simple View"]')?.click()`);
+  await evaluate(`document.querySelector('button[title="Change Theme"]').click()`);
+  await waitFor(`Boolean(document.querySelector('[data-shelf-view-option="simple"]'))`, 'shelf view selector');
+  await evaluate(`document.querySelector('[data-shelf-view-option="simple"]').click()`);
+  await evaluate(`document.querySelector('[aria-label="테마 설정 닫기"]').click()`);
   await waitFor(
     `localStorage.getItem('shelf_viewMode_v2') === 'simple'`,
     'simple shelf view before restoring grid',
   );
-  await evaluate(`document.querySelector('button[title="Switch to Compact Cover View"]')?.click()`);
+  await evaluate(`document.querySelector('button[title="Change Theme"]').click()`);
+  await waitFor(`Boolean(document.querySelector('[data-shelf-view-option="grid"]'))`, 'shelf view selector');
+  await evaluate(`document.querySelector('[data-shelf-view-option="grid"]').click()`);
+  await evaluate(`document.querySelector('[aria-label="테마 설정 닫기"]').click()`);
   await waitFor(
     `localStorage.getItem('shelf_viewMode_v2') === 'grid'
       && Boolean(document.querySelector(
@@ -1290,7 +1299,7 @@ try {
   const mobileShelfControls = await evaluate(`(() => {
     const mobileControls = document.querySelector('[data-shelf-mobile-layout-controls="true"]');
     const filterButton = document.querySelector('[data-shelf-filter-control="true"]');
-    const viewButton = document.querySelector('[data-shelf-view-control="true"]');
+    const resumeButton = document.querySelector('[data-shelf-bottom-dock] button:nth-child(2)');
     const authButton = document.querySelector('header [data-shelf-auth-control="true"]');
     const topDock = document.querySelector('[data-shelf-top-dock="true"]');
     const bottomDock = document.querySelector('[data-shelf-bottom-dock="true"]');
@@ -1309,14 +1318,14 @@ try {
         ? Number.parseFloat(getComputedStyle(bottomDock.querySelector('button')).opacity)
         : 0,
       bottomLayoutControlCount: [...(bottomDock?.querySelectorAll(
-        '[data-shelf-filter-control="true"], [data-shelf-view-control="true"]',
+        '[data-shelf-filter-control="true"], [data-shelf-bottom-dock] button:nth-child(2)',
       ) ?? [])].filter((button) => button.getClientRects().length > 0).length,
       bottomClientWidth: bottomDock?.clientWidth ?? 0,
       bottomScrollWidth: bottomDock?.scrollWidth ?? 0,
       horizontalOverflow: Math.max(0, document.documentElement.scrollWidth - innerWidth),
       filterAboveDock: filterButton?.getBoundingClientRect().bottom <= bottomDock?.getBoundingClientRect().top,
       filterRect: rect(filterButton),
-      viewRect: rect(viewButton),
+      resumeRect: rect(resumeButton),
       searchBeforeProfile: bottomDock?.querySelector('button:nth-last-child(2)')?.title === 'Search Books',
       authRect: rect(authButton),
       viewportWidth: innerWidth,
@@ -1338,7 +1347,7 @@ try {
   assert.equal(mobileShelfControls.horizontalOverflow, 0, JSON.stringify(mobileShelfControls));
   assert.ok(
     mobileShelfControls.filterAboveDock && mobileShelfControls.filterRect?.right <= mobileShelfControls.viewportWidth
-      && mobileShelfControls.viewRect?.right <= mobileShelfControls.viewportWidth
+      && mobileShelfControls.resumeRect?.right <= mobileShelfControls.viewportWidth
       && mobileShelfControls.authRect?.right <= mobileShelfControls.viewportWidth,
     JSON.stringify(mobileShelfControls),
   );

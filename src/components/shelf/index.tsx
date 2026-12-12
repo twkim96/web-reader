@@ -1,6 +1,6 @@
 import { useLibraryPanel } from '../../hooks/useLibraryPanel';
 import { X } from 'lucide-react';
-import { ResumeBook } from '../LibraryActions';
+import { useResumeBook } from '../LibraryActions';
 import React, { useCallback, useState, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { Book, UserProgress, ViewerSettings } from '../../types';
 import { ManageModal } from '../ManageModal';
@@ -26,6 +26,8 @@ import type { OwnerKey } from '../../lib/ownerIdentity';
 import { usePublicBookCatalog } from '../../hooks/usePublicBookCatalog';
 import {
   EMPTY_SHELF_FILTERS,
+  shelfCatalogGeneration,
+  clearCatalogIds,
   getActiveShelfFilterCount,
   getShelfFilterKey,
   type ShelfFilters,
@@ -137,15 +139,15 @@ export const Shelf: React.FC<ShelfProps> = ({
 
   const theme = useMemo(() => getThemeClasses(settings), [settings]);
   const themeBackgroundColor = getThemeColors(settings).bg;
-  const { viewMode, sortMode, toggleViewMode, setSortMode } = useShelfPreferences();
+  const { viewMode, sortMode, setSortMode } = useShelfPreferences();
   const measureListTags = useSyncExternalStore(subscribeTagLayout, shouldMeasureListTags, measureListTagsOnServer);
   const catalog = usePublicBookCatalog(books, books.length > 0 || showSearch || showFilter);
-  const generation = catalog.snapshot?.manifest.generation;
+  const generation = shelfCatalogGeneration(catalog.snapshot);
   const [filterGeneration, setFilterGeneration] = useState(resume?.generation);
   if (generation && generation !== filterGeneration) {
     setFilterGeneration(generation);
     if (filterGeneration) {
-      setFilters(current => ({ ...current, genreIds: [], tagIds: [], aiSlotIds: [] }));
+      setFilters(clearCatalogIds);
     }
   }
   const { offlineIds, refreshOfflineBookIds } = useOfflineBookIds(books);
@@ -172,9 +174,9 @@ export const Shelf: React.FC<ShelfProps> = ({
     catalog.snapshot,
   );
   const filterKey = getShelfFilterKey(filters);
-  const catalogGeneration = catalog.snapshot
-    ? `${catalog.snapshot.manifest.generation}:${catalog.snapshot.deltaGeneration ?? 'base'}`
-    : catalog.state;
+  // An unfiltered title/recent list keeps the same membership and order while metadata loads.
+  const catalogGeneration = hasActiveShelfQuery || sortMode === 'popularity'
+    ? generation ?? catalog.state : undefined;
   const paginationInputsRef = useRef({
     books,
     isOfflineMode,
@@ -209,6 +211,7 @@ export const Shelf: React.FC<ShelfProps> = ({
       generation: filterGeneration, ownerKey, y: window.scrollY, count: effectiveVisibleCount, keyword: searchKeyword, filters,
     } : undefined);
   }, [effectiveVisibleCount, filterGeneration, filters, onOpen, ownerKey, searchKeyword, viewMode]);
+  const resumeBook = useResumeBook(books, progress, openFromShelf);
   const visibleBooks = useMemo(
     () => filteredBooks.slice(0, effectiveVisibleCount),
     [effectiveVisibleCount, filteredBooks],
@@ -402,7 +405,6 @@ export const Shelf: React.FC<ShelfProps> = ({
       window.history.replaceState(null, '', window.location.href);
       if (action === 'search') setShowSearch(true);
       if (action === 'import') handleShowImportConfirm(true);
-      if (action === 'view') toggleViewMode();
     }
     if (window.history.state?.panel !== 'shelf') {
       window.history.pushState({ panel: 'shelf' }, '', '');
@@ -423,7 +425,7 @@ export const Shelf: React.FC<ShelfProps> = ({
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, [handleShowImportConfirm, toggleViewMode]);
+  }, [handleShowImportConfirm]);
 
   const snapshot = catalog.snapshot;
   function filterChips<K extends keyof ShelfFilters>(key: K, label: (id: NonNullable<ShelfFilters[K]>[number]) => string) {
@@ -470,7 +472,7 @@ export const Shelf: React.FC<ShelfProps> = ({
 
   return (
     <div
-      className={`min-h-screen ${theme.bg} ${theme.text} font-sans pb-[calc(13rem+env(safe-area-inset-bottom))] transition-colors duration-300`}
+      className={`min-h-screen ${theme.bg} ${theme.text} font-sans pb-[calc(9rem+env(safe-area-inset-bottom))] transition-colors duration-300`}
       style={themeStyle}
     >
       <ShelfHeader 
@@ -481,18 +483,16 @@ export const Shelf: React.FC<ShelfProps> = ({
         userEmail={userEmail}
         searchKeyword={searchKeyword}
         filterRow={filterRow}
-        viewMode={viewMode}
         dockStyle={settings.shelfDockStyle}
         onToggleCloud={onToggleCloud}
         onLogin={onLogin}
         onLogout={onLogout}
         setShowSearch={setShowSearch}
-        onToggleViewMode={toggleViewMode}
         onSettings={() => open('settings')}
         onManage={() => open('offline')}
         setShowImportConfirm={handleShowImportConfirm}
         showSearch={showSearch}
-        resume={<ResumeBook books={books} progress={progress} onOpen={openFromShelf} />}
+        resume={resumeBook}
         onShowMyPage={onShowMyPage}
         onShowStatistics={onShowStatistics}
       />

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
 import type { ViewState } from '../types';
 
-export type ShelfAction = 'search' | 'import' | 'view';
+export type ShelfAction = 'search' | 'import';
 
 export function useMyPageNavigation({ view, setView, isLibraryBootstrapReady, autoOpenHandledRef }: {
   view: ViewState;

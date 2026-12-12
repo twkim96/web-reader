@@ -237,7 +237,7 @@ test('keeps account controls in the header and filters above the shelf dock', as
   const shelfContent = shelfSource.match(/data-shelf-content="true"[^>]+/)?.[0] ?? '';
 
   assert.match(shelfHeaderSource, /<LibraryActions[\s\S]*?<LibraryFooter>[\s\S]*?filterRow[\s\S]*?<ShelfDock/);
-  assert.match(shelfHeaderSource, /data-shelf-bottom-dock[\s\S]*?viewControl: true/);
+  assert.match(shelfHeaderSource, /data-shelf-bottom-dock[\s\S]*?label: '이어 읽기'/);
   assert.match(shelfHeaderSource, /\bpb-2\b/);
   assert.match(shelfContent, /\bpt-3\b/);
   assert.doesNotMatch(shelfContent, /\bmd:pt-/);
@@ -589,18 +589,13 @@ test('renders the simple shelf card as cover, fixed metadata, title, and compact
   assert.doesNotMatch(card.className, /app-panel-radius|\bborder\b|\bbg-/);
 });
 
-test('defaults to simple view and cycles simple, grid, and list modes', async () => {
-  const [preferencesSource, headerSource] = await Promise.all([
-    readFile(new URL('../src/components/shelf/useShelfPreferences.ts', import.meta.url), 'utf8'),
-    readFile(new URL('../src/components/shelf/ShelfHeader.tsx', import.meta.url), 'utf8'),
-  ]);
-
-  assert.match(preferencesSource, /const VIEW_MODE_KEY = 'shelf_viewMode_v2'/);
-  assert.match(preferencesSource, /typeof window === 'undefined'\) return 'simple'/);
-  assert.match(preferencesSource, /saved === 'simple' \|\| saved === 'grid' \|\| saved === 'list'/);
-  assert.match(preferencesSource, /current === 'simple'[\s\S]*?\? 'grid'[\s\S]*?current === 'grid'[\s\S]*?\? 'list'[\s\S]*?: 'simple'/);
-  assert.match(headerSource, /Switch to Simple View/);
-  assert.match(headerSource, /표지 보기/);
+test('shelf filter IDs expire on delta changes while user choices survive', () => {
+  const { clearCatalogIds, shelfCatalogGeneration } = bookUtilsModule;
+  const base = { manifest: { generation: 'same' }, deltaGeneration: 'old' };
+  assert.notEqual(shelfCatalogGeneration(base), shelfCatalogGeneration({ ...base, deltaGeneration: 'new' }));
+  const permanent = { formats: ['epub'], sources: ['series'], excludedTags: ['회귀'] };
+  assert.deepEqual(clearCatalogIds({ ...permanent, genreIds: [0], tagIds: [2], aiSlotIds: [3] }),
+    { ...permanent, genreIds: [], tagIds: [], aiSlotIds: [] });
 });
 
 test('uses book-cover columns for compact cover view', async () => {

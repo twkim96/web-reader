@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { ShelfSortMode, ShelfViewMode } from './bookUtils';
 
 const VIEW_MODE_KEY = 'shelf_viewMode_v2';
@@ -18,21 +18,26 @@ const getStoredSortMode = (): ShelfSortMode => {
     : 'recent';
 };
 
-export const useShelfPreferences = () => {
-  const [viewMode, setViewMode] = useState<ShelfViewMode>(getStoredViewMode);
-  const [sortMode, setSortMode] = useState<ShelfSortMode>(getStoredSortMode);
+const viewChanged = 'shelf-view-mode-changed';
+const subscribeView = (notify: () => void) => {
+  window.addEventListener(viewChanged, notify);
+  window.addEventListener('storage', notify);
+  return () => {
+    window.removeEventListener(viewChanged, notify);
+    window.removeEventListener('storage', notify);
+  };
+};
 
-  const toggleViewMode = useCallback(() => {
-    setViewMode(current => {
-      const next = current === 'simple'
-        ? 'grid'
-        : current === 'grid'
-          ? 'list'
-          : 'simple';
-      localStorage.setItem(VIEW_MODE_KEY, next);
-      return next;
-    });
-  }, []);
+export const useShelfViewMode = () => useSyncExternalStore(subscribeView, getStoredViewMode, () => 'simple' as const);
+
+export const setShelfViewMode = (mode: ShelfViewMode) => {
+  localStorage.setItem(VIEW_MODE_KEY, mode);
+  window.dispatchEvent(new Event(viewChanged));
+};
+
+export const useShelfPreferences = () => {
+  const viewMode = useShelfViewMode();
+  const [sortMode, setSortMode] = useState<ShelfSortMode>(getStoredSortMode);
 
   const updateSortMode = (next: ShelfSortMode) => {
     localStorage.setItem(SORT_MODE_KEY, next);
@@ -42,7 +47,6 @@ export const useShelfPreferences = () => {
   return {
     viewMode,
     sortMode,
-    toggleViewMode,
     setSortMode: updateSortMode,
   };
 };

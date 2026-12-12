@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useLibraryPanel } from '../hooks/useLibraryPanel';
-import { ArrowRight, BookOpen, Cloud, HardDrive, Settings, Smartphone, UserRound, ChartNoAxesColumn, LogIn, ChevronRight } from 'lucide-react';
+import { Cloud, HardDrive, Settings, Smartphone, UserRound, ChartNoAxesColumn, LogIn, ChevronRight } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { ReaderModalFrame } from './reader/ReaderModalFrame';
 import { MenuSheetHeader } from './MenuSheetHeader';
@@ -89,26 +89,12 @@ export function LibraryActions({ account, onManage, onSettings, onProfile, onSta
   </>;
 }
 
-export function ResumeBook({ books, progress, onOpen }: {
-  books: Book[];
-  progress: Record<string, UserProgress>;
-  onOpen: (book: Book) => void;
-}) {
+export function useResumeBook(books: Book[], progress: Record<string, UserProgress>, onOpen: (book: Book) => void) {
   const format = useBookTitleDisplay();
   const latest = useMemo(() => books.reduce<Book | undefined>((last, book) => {
     const position = progress[book.id];
     if (!position?.lastRead || (!position.cfi && !position.anchorCfi && !(position.progressPercent > 0))) return last;
     return !last || position.lastRead > progress[last.id].lastRead ? book : last;
   }, undefined), [books, progress]);
-  if (!latest) return null;
-  const percent = Math.min(100, Math.max(0, progress[latest.id].progressPercent || 0));
-  return <button type="button" onClick={() => onOpen(latest)}
-    className="app-menu-dock pointer-events-auto mb-2 flex min-h-14 w-full items-center gap-3 rounded-3xl px-4 text-left text-sm">
-    <BookOpen size={19} className="shrink-0" />
-    <span className="min-w-0 flex-1">
-      <span className="flex items-center gap-2"><b className="truncate">{format(latest.name)}</b><small>{percent.toFixed(1)}%</small></span>
-      <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-current/15"><span className="block h-full bg-accent-500" style={{ width: percent + '%' }} /></span>
-    </span>
-    <span className="flex shrink-0 items-center gap-1 font-semibold text-accent-500">이어 읽기 <ArrowRight size={16} /></span>
-  </button>;
+  return latest ? { title: format(latest.name), open: () => onOpen(latest) } : undefined;
 }

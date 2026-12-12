@@ -324,3 +324,10 @@ export const filterAndSortBooks = (
   priorityBookIds,
   filters,
 );
+
+export const shelfCatalogGeneration = (catalog?: PublicBookCatalogSnapshot | null) =>
+  catalog ? `${catalog.manifest.generation}:${catalog.deltaGeneration ?? 'base'}` : undefined;
+
+export const clearCatalogIds = (filters: ShelfFilters): ShelfFilters => ({
+  ...filters, genreIds: [], tagIds: [], aiSlotIds: [],
+});

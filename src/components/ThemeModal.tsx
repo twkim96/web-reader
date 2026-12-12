@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { CustomTheme, CustomThemeTexture, ViewerSettings } from '../types';
-import { Check, Plus, Pencil, Trash2 } from 'lucide-react';
+import { setShelfViewMode, useShelfViewMode } from './shelf/useShelfPreferences';
+import { Check, Plus, Pencil, Trash2, Library, LayoutGrid, List } from 'lucide-react';
 import { THEMES, ACCENT_COLORS, ACCENT_PALETTE } from '../lib/constants';
 import { ReaderModalFrame } from './reader/ReaderModalFrame';
 import { MenuSheetHeader } from './MenuSheetHeader';
@@ -38,6 +39,7 @@ const BUILT_IN_THEME_OPTIONS = [
 export const ThemeModal: React.FC<ThemeModalProps> = ({
   settings, onUpdateSettings, onClose, theme
 }) => {
+  const shelfView = useShelfViewMode();
   const previewGrid = 'grid grid-cols-[repeat(4,minmax(0,4.625rem))] gap-2 sm:grid-cols-[repeat(auto-fill,4.625rem)]';
   const modalFrameClass = 'flex max-h-[82dvh] flex-col overflow-hidden';
   const customThemes = useMemo(() => settings.customThemes || [], [settings.customThemes]);
@@ -372,6 +374,23 @@ export const ThemeModal: React.FC<ThemeModalProps> = ({
             </div>
           </section>
         )}
+
+        <fieldset className="mb-5">
+          <legend className="mb-3 text-xs font-bold tracking-widest app-menu-secondary">서재 보기</legend>
+          <div className="grid grid-cols-3 gap-2">
+            {([
+              ['simple', '표지', Library],
+              ['grid', '압축 표지', LayoutGrid],
+              ['list', '목록', List],
+            ] as const).map(([value, label, Icon]) => (
+              <button key={value} type="button" aria-pressed={shelfView === value}
+                data-shelf-view-option={value} onClick={() => setShelfViewMode(value)}
+                className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl border border-current/15 text-xs font-medium aria-pressed:border-current aria-pressed:bg-current/10 aria-pressed:text-accent-500">
+                <Icon size={18} />{label}
+              </button>
+            ))}
+          </div>
+        </fieldset>
 
         <div className="mb-4">
           <p className="mb-3 text-xs font-bold uppercase tracking-widest app-menu-secondary">메뉴 스타일</p>

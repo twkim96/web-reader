@@ -14,6 +14,8 @@ import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { tagKey } from '../../lib/discoveryTagGraph';
 import {
   EMPTY_SHELF_FILTERS,
+  shelfCatalogGeneration,
+  clearCatalogIds,
   matchesShelfFilters,
   type PreparedShelfBook,
   type ShelfFilters,
@@ -92,6 +94,12 @@ export const ShelfFilterModal: React.FC<Props> = ({
     excludedTags: filters.excludedTags,
     aiSlotIds: [...(filters.aiSlotIds ?? [])],
   }));
+  const generation = shelfCatalogGeneration(catalog);
+  const [draftGeneration, setDraftGeneration] = useState(generation);
+  if (generation && generation !== draftGeneration) {
+    setDraftGeneration(generation);
+    setDraftFilters(clearCatalogIds);
+  }
   const [visibleTagCount, setVisibleTagCount] = useState(SHELF_TAG_PAGE_SIZE);
 
   useEffect(() => {

@@ -484,7 +484,9 @@ class View {
         const expandStartedAt = collectTiming ? timingNow() : 0
         let contentRangeRectMs
         let rootRectMs
-        const { documentElement } = this.document
+        // Font readiness and ResizeObserver callbacks may outlive the iframe.
+        const documentElement = this.document?.documentElement
+        if (!documentElement) return
         if (this.#column) {
             const side = this.#vertical ? 'height' : 'width'
             const otherSide = this.#vertical ? 'width' : 'height'
@@ -600,7 +602,7 @@ class View {
         return this.#overlayer
     }
     destroy() {
-        if (this.document) this.#observer.unobserve(this.document.body)
+        this.#observer.disconnect()
         this.#publicationURL?.revoke()
         this.#publicationURL = null
     }

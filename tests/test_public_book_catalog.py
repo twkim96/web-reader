@@ -531,7 +531,12 @@ class PublicBookCatalogPublisherTests(unittest.TestCase):
 
     def test_publication_stops_before_writing_when_ai_disappears(self) -> None:
         self.connection.commit()
-        for slots, error in [(None, "AI slot database"), ((TAG_SLOTS_PAYLOAD, [None, None]), "No eligible AI")]:
+        for slots, error, exception in [
+            (None, "AI slot database", RuntimeError),
+            ((TAG_SLOTS_PAYLOAD, [None, None]), "No eligible AI", RuntimeError),
+            ((TAG_SLOTS_PAYLOAD, [None]), "slot count", ValueError),
+            ((TAG_SLOTS_PAYLOAD, [None, None, None]), "slot count", ValueError),
+        ]:
             with self.subTest(error=error), patch.object(sys, "argv", ["publisher", "--apply", "--project", "fixture"]), \
                  patch.object(PUBLISHER, "open_readonly", return_value=self.connection), \
                  patch.object(PUBLISHER, "require_schema"), \
@@ -540,7 +545,7 @@ class PublicBookCatalogPublisherTests(unittest.TestCase):
                  patch.object(PUBLISHER, "load_tag_graph_payload", return_value=TAG_GRAPH_PAYLOAD), \
                  patch.object(PUBLISHER, "load_tag_slots_export", return_value=slots), \
                  patch.object(PUBLISHER, "publish_documents") as write:
-                with self.assertRaisesRegex(RuntimeError, error):
+                with self.assertRaisesRegex(exception, error):
                     PUBLISHER.main()
                 write.assert_not_called()
 
