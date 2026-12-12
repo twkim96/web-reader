@@ -17,7 +17,8 @@
 - [개발 환경과 검증](development/setup-and-checks.md): 설정 변수, 실행 명령, 자동검증과 실기기 확인
 - [배포·업데이트·복구](operations/deployment-and-recovery.md): PWA 캐시, 데이터 보존, Rules 배포와 장애 진단
 - [관리자 계정 현황](operations/deployment-and-recovery.md#관리자-계정-현황): 파일럿 전용 토큰 갱신 현황과 집계 상태
-- [공개 도서 메타데이터 게시](operations/book-metadata-publishing.md): 읽기 전용 SQLite 원본, 미리보기와 Firestore 게시
+- [AI 메타데이터 연동](integrations/book-metadata.md#ai-메타데이터의-소유권과-전달): Folderling의 공개 판정과 Web Reader의 태그·작품 연결 경계
+- [공개 도서 메타데이터 게시](operations/book-metadata-publishing.md): 읽기 전용 원본, 보류·제외 확인, 탐색·서재 묶음과 Firestore 게시
 - [Firebase·Google Drive](integrations/firebase-and-drive.md): 인증 설정, 계정 경계, 토큰·폴더 수명
 - [메타데이터와 표지 API](integrations/book-metadata.md): 인증·입출력·쿼터·실패 처리와 공개 카탈로그
 - [미완료 작업과 확인](TODO.md)

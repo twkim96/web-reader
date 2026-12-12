@@ -22,7 +22,7 @@ npm run dev
 - [개발과 검증](docs/development/setup-and-checks.md)
 - [배포·업데이트·복구](docs/operations/deployment-and-recovery.md)
 - [Firebase·Google Drive 연동](docs/integrations/firebase-and-drive.md)
-- [메타데이터 API](docs/integrations/book-metadata.md), [메타데이터 게시](docs/operations/book-metadata-publishing.md)
+- [Folderling의 AI 태그를 읽는 방식](docs/integrations/book-metadata.md#ai-메타데이터의-소유권과-전달), [메타데이터·표지 API](docs/integrations/book-metadata.md), [카탈로그 게시](docs/operations/book-metadata-publishing.md)
 - [Web Reader Design Kit](ui-kit/README.md): 다른 프로젝트에 시각 요소를 가져가는 독립 HTML/CSS 키트
 - [릴리스와 개발 이력](docs/updates/README.md): 버전별 기록, 완료된 리팩터 계획과 과거 Rules 배포 근거
 
@@ -38,5 +38,5 @@ Next.js App Router·React·TypeScript, Foliate/PDF.js, Tailwind CSS, Firebase Fi
 | `src/hooks/foliate/`, `public/foliate-js/` | Foliate 어댑터와 렌더러 |
 | `src/hooks/reader/` | 위치 저장·책갈피·주석·TTS·독서 추적 |
 | `src/lib/` | 로컬 저장·동기화 정책·파일 처리 |
-| `src/app/api/`, `src/server/` | 메타데이터 갱신·표지 프록시 |
+| `src/app/api/`, `src/server/` | 메타데이터 갱신·표지 프록시, 마이페이지 작품 연결·공유, 통계 집계 |
 | `tests/`, `scripts/`, `.github/workflows/ci.yml` | 자동검증과 게시 도구 |

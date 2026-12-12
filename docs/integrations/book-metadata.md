@@ -1,5 +1,25 @@
 # 공개 메타데이터와 표지 API
 
+## AI 메타데이터의 소유권과 전달
+
+| 바꿀 내용 | 담당 프로젝트와 진입점 |
+| --- | --- |
+| 태그 사전, AI 판정·검수, 비공개 근거와 공개 가능 여부 | **Folderling (`file_check`)**. `tag_slot_pilot.py`, `tag_metadata_review.py`와 `backend/tag_slot_store.py`의 `export_public_slots_tiered` |
+| 공개 대상 선별·변환, 탐색·서재 파일 생성 | **Web Reader**. [가져오기와 작품 묶기](../../scripts/public_book_catalog.py)의 `load_tag_slots_export`·`reconcile_work_tags`, [게시기](../../scripts/publish-book-metadata.py), [탐색 인덱스](../../scripts/public_book_discovery.py) |
+| 서재 검색·필터, 탐색·추천, 작품 연결 | **Web Reader**. [서재와 마이페이지](../SPEC/library-and-files.md#책장), [탐색 파서](../../src/lib/bookDiscovery.ts), [서버 작품 판별](../../src/server/mypage/catalog.ts) |
+
+Web Reader는 공개 후보 작품 키를 정렬한 뒤 같은 순서로 주·부 판정을 받습니다. 발행기는 `source_conn`으로 원본을 대조하게 하고 `link_holds`는 작품 전체, `provider_holds`는 해당 플랫폼 연결만 제외합니다. 남은 플랫폼이 없으면 작품도 제외합니다. `exclusion_counts`는 진단용 사유별 집계입니다. **AI 판정이 없다는 것과 작품 연결을 보류했다는 것은 다릅니다.** 전자는 정상 플랫폼 정보만으로 표시할 수 있습니다.
+
+게시 결과의 대응은 다음과 같습니다. 배열 원소는 해당 배포의 슬롯 사전 인덱스입니다.
+
+| 판정 | 탐색 인덱스 | 서재 레코드 |
+| --- | --- | --- |
+| 주 / 부 | `aiSlots` / `aiSecondary` | `a` / `b` |
+| 부만 있음 | 주 `[]`, 부 배열 | `a: []`와 `b` |
+| 미판정 | 해당 작품의 주 `null` | `a` 생략 |
+
+기존 부 태그 없는 묶음도 읽습니다. 화면에서 메타데이터를 다시 요청하는 API는 플랫폼 자료를 갱신할 뿐, Folderling의 AI 판정을 새로 만들거나 검수 보류를 해제하지 않습니다. AI 판정 자체가 잘못됐으면 원본을 먼저 고치고 [게시 절차](../operations/book-metadata-publishing.md#도서-탐색-인덱스)를 따릅니다.
+
 ## 데이터 흐름
 
 공개 도서 정보는 file_check 원본에서 게시한 상세 `publicBookMetadataV1`과 compact `publicBookCatalogIndexV1`, 앱 요청으로 수집한 `publicBookMetadataOnDemandV1`과 `publicBookCatalogDeltaV1`을 사용합니다. 책장은 Vercel이 배포한 정적 기본 카탈로그에 Firestore의 요청형 변경분을 합칩니다. 정적 파일을 처음 가져올 수 없으면 기존 Firestore 기본 카탈로그를 읽습니다. 각 세대는 manifest와 체크섬으로 검증합니다. 새 세대가 불완전하면 이전 유효 캐시를 유지합니다.

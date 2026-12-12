@@ -2,10 +2,8 @@
 
 ## 역할 경계
 
-- `file_check`가 크롤링·검증한 플랫폼 메타데이터의 원본은
-  `/Users/twkim/Documents/GitHub/python/test/file_check/.dedup_state/dedup_decisions.sqlite3`이다.
-- Web Reader 게시기는 이 SQLite를 `mode=ro`로 열어 SELECT만 수행한다.
-- 게시기는 `file_check` 크롤러, backfill, schema migration을 실행하지 않는다.
+- [Folderling과 Web Reader의 역할](../integrations/book-metadata.md#ai-메타데이터의-소유권과-전달)을 먼저 확인합니다. `--database`는 신뢰하는 `file_check` 저장소의 `.dedup_state/dedup_decisions.sqlite3`입니다. `--slots-database`는 생략하면 그 옆의 `ai_tag_slots.sqlite3`를 사용합니다.
+- 게시기는 원본 DB를 읽기 전용으로 열지만 DB의 상위 두 단계에 있는 저장소의 `backend/` 모듈을 **실행**합니다. DB만 복사해서는 같은 판정이 보장되지 않습니다. 크롤러·backfill·스키마 마이그레이션은 실행하지 않습니다.
 - Firestore에는 상세 정보용 `publicBookMetadataV1`과 서재 기본 카탈로그의 게시 원본인
   `publicBookCatalogIndexV1`을 게시한다.
 - 요청형 `publicBookMetadataOnDemandV1`과 `publicBookCatalogDeltaV1`은 삭제하거나 덮어쓰지 않는다.
@@ -16,7 +14,7 @@
 
 ## 도서 탐색 인덱스
 
-로컬에서 공개 탐색 인덱스를 생성합니다.
+로컬에서 공개 탐색 인덱스를 생성합니다. 아래 명령은 Firestore에 쓰지 않지만 체크아웃의 인덱스·소개글·manifest를 갱신합니다. 비교만 할 때는 두 출력 경로를 같은 임시 디렉터리 아래로 지정합니다.
 
 ```bash
 python3 scripts/publish-book-metadata.py \
@@ -28,9 +26,15 @@ python3 scripts/publish-book-metadata.py \
 
 게시 대상 제목과 별칭의 기본 정규화 버전은 `1.3.4`입니다. 원본과 버전이 다르면 공개 작품 수가 급감할 수 있으므로 게시 전 미리보기의 전체 수와 AI 판정 수를 확인합니다.
 
-게시기는 `source_conn`·`link_holds`·`provider_holds`·`exclusion_counts`를 받는 file_check 버전과 함께 사용합니다. `--skip-catalog`도 상세 연결 보류를 적용합니다. 실제 게시·서재 manifest 생성은 슬롯 DB가 없으면 중단하고, 카탈로그를 만들 때 공개 가능한 AI 판정이 0건이어도 중단합니다. `aiExclusions`는 링크와 그룹 충돌 처리 전 제목별 AI 제외 사유를 한 번씩 집계합니다. `missing_evidence`는 구형 검수 증거 누락이며 미판정(`unjudged`)과 구분합니다. `withheldTitles`와 `withheldProviderLinks`는 각각 제외한 제목과 플랫폼 연결 수입니다. 동일 플랫폼 URL로 연결된 작품들의 주·부 판정이 다르면 미판정이 섞인 경우까지 그룹 전체의 AI 태그를 제외하고 `conflictingAiGroups`에 집계합니다. 빌드에서 탐색 인덱스 내용 해시와 서재 조각 체크섬, 작품별 슬롯을 대조합니다.
+게시기는 `source_conn`·`link_holds`·`provider_holds`·`exclusion_counts`를 받는 file_check 버전과 함께 사용합니다. `--skip-catalog`도 상세 연결 보류를 적용합니다. `--apply` 또는 서재 manifest 생성은 슬롯 DB가 없으면 중단합니다. 이때 카탈로그를 만들면 작품 키와 반환 판정의 개수가 다르거나 보류·충돌 처리 후 유효한 AI 판정이 0건일 때도 쓰기 전에 중단합니다. 출력 경로를 주지 않은 일반 미리보기만으로 이 조건을 확인할 수는 없습니다. `aiExclusions`는 링크와 그룹 충돌 처리 전 제목별 AI 제외 사유를 한 번씩 집계합니다. `missing_evidence`는 구형 검수 증거 누락이며 미판정(`unjudged`)과 구분합니다. `withheldTitles`와 `withheldProviderLinks`는 각각 제외한 제목과 플랫폼 연결 수입니다. 동일 플랫폼 URL로 연결된 작품들의 주·부 판정이 다르면 미판정이 섞인 경우까지 그룹 전체의 AI 태그를 제외하고 `catalog.conflictingAiGroups`에 집계합니다. 빌드에서 탐색 인덱스 내용 해시와 서재 조각 체크섬, 작품별 슬롯을 대조합니다.
 
-인덱스에는 `file_check`의 태그 관계 사전(`tagGraph`)과 AI 슬롯 사전·작품별 슬롯 값(`tagSlots`·`aiSlots`)도 실립니다. 게시기는 장르 규칙(`backend/genre_flattening.py`)과 같은 방식으로 원본 SQLite 옆 저장소의 `backend/tag_graph.py`와 `backend/tag_slots.py`·`backend/tag_slot_store.py`를 불러오며, `tag_graph`가 `backend/tag_relations.json`을, `tag_slots`가 `backend/tag_slots.json`을 검증합니다. `tagGraph` 형식은 `{version, synonymWeight, concepts: [[대표 표기, [별칭], [[대상 개념 순번, 2(하위)|3(관련), 가중치]]]]}`이고, `tagSlots` 형식은 `{version, searchRulesVersion: 2, slots: [[이름, 최대수, 검색가능]], values: [[칸순번, 표기, [검색키], [하위부모키]]]}`이며, 사전·규칙의 소유·편집은 `file_check` 사양을 따릅니다. AI 슬롯 DB(`--slots-database`, 미지정 시 `--database` 옆 `ai_tag_slots.sqlite3`)가 있으면 `export_public_slots_tiered()`로 공개 작품 키에 해당하는 인덱스만 읽기 전용으로 추출해 `discovery.v1.json`(`tagSlots`·주 `aiSlots`·부 `aiSecondary`)과 `publicBookCatalogIndexV1`(shard 0의 `tagSlots`·`tagGraph`, 레코드별 주 `a`·부 `b` 배열)에 함께 싣습니다. 부 태그가 없는 기존 자료도 읽습니다. 부만 있는 작품은 주를 빈 배열로 저장합니다. 빌드 시 두 목록을 각각 대조합니다. Firestore의 두 사전 필드는 중첩 배열을 담은 JSON 문자열로 저장하며, 앱이 파싱하고 검증합니다. 미판정 작품은 `null`/`a` 생략을 유지하고, 사유·소장 전용 작품·나무위키 원문은 공개 산출물에 넣지 않습니다. 요약의 `tagGraphVersion`·`tagSlotsVersion`·`aiJudgedTitles`·`aiJudgedBooks`로 실린 사전 판과 반영 건수를 확인합니다. 사전·판정이 바뀌면 generation도 바뀝니다. `schemaVersion`은 파일 형식, `generation`은 공개 인덱스 내용의 해시입니다. 출력 내용이 같으면 생성 시각이 달라도 같은 파일이 나옵니다. 요약에 표시되는 generation, 작품 수와 크기를 확인합니다.
+[사전 변환기](../../scripts/public_book_catalog.py)는 `backend/genre_flattening.py`와 `tag_graph.py`·`tag_slots.py`·`tag_slot_store.py`를 불러옵니다. `tag_graph`는 `tag_relations.json`을, `tag_slots`는 `tag_slots.json`을 검증합니다. 탐색 인덱스의 `tagGraph`와 `tagSlots`는 서재 조각 0에도 JSON 문자열로 담깁니다. 각 형식은 `compact_tag_graph`와 `compact_tag_slots`, 주·부 판정은 [전달 계약](../integrations/book-metadata.md#ai-메타데이터의-소유권과-전달)을 따릅니다. 판정 사유·소장 전용 작품·나무위키 원문은 공개 산출물에 넣지 않습니다.
+
+**게시 전 대조**
+
+1. `tagGraphVersion`·`tagSlotsVersion`과 `catalog.aiJudgedTitles`·`discoveryOutput.aiJudgedBooks`를 직전 묶음과 비교합니다. 판정 일부가 빠져도 0건 방어는 통과하므로, 급감 시 `aiExclusions`와 보류 수, `catalog.conflictingAiGroups`를 먼저 확인합니다. 원인별 집계는 적용 단계가 달라 단순 합산하지 않습니다.
+2. `schemaVersion`은 형식이고 `generation`은 내용 지문입니다. `shelf-manifest.v1.json`의 `discoveryGeneration`은 탐색 파일의 `generation`과 같아야 합니다. `manifest.generation`은 **서재 조각의 별도 지문**입니다. 두 종류의 지문끼리 같은 값을 요구하지 않습니다.
+3. [빌드 검사](../../scripts/prepare-shelf-catalog.mjs)는 탐색 내용 해시, 조각별 체크섬, 사전, 작품별 주·부 배열을 대조합니다. 기존 묶음에서 원시 배열이 일치해도 한 상품 그룹 안에서 서로 다를 수 있습니다. 충돌한 그룹은 새 묶음에서 서재와 탐색 양쪽 모두 AI 값이 빠졌는지 별도로 확인합니다.
 
 작가명과 소개글은 게시 대상 플랫폼에서 수집한 값만 사용합니다. 필드마다 네이버 시리즈, 카카오페이지, 노벨피아 순으로 확인해 작품당 값 하나를 선택합니다. 소개글은 기존 인기 점수 내림차순으로 묶어 탐색 인덱스 옆 `synopses/`에 파일당 약 48 KB로 출력합니다. 탐색 인덱스에는 파일과 작품을 연결하는 참조만 담습니다. 상세 페이지에서 필요한 파일을 Vercel에서 받아 브라우저 캐시로 재사용합니다. Firestore 요약·상세 문서에는 소개글을 넣지 않습니다.
 
@@ -44,15 +48,15 @@ python3 scripts/publish-book-metadata.py \
 
 1. **도서 메타데이터 게시 미리보기**로 문서 수, 충돌 수, generation과 최대 문서 크기를 확인합니다.
 2. 프리뷰 브랜치에 서재 manifest와 부 태그 지원이 있는지 확인합니다. **도서 메타데이터 게시 + 프리뷰 배포**는 프리뷰 배포 전에 공유 Firestore를 변경합니다. [프리뷰 게시 스크립트](../../scripts/publish-book-metadata-preview.py)가 Firestore의 `web-novel-viewer` 프로젝트에 게시하고, 같은 SQLite 읽기 스냅샷으로 탐색 인덱스·소개글·서재 카탈로그 manifest를 생성합니다.
-3. Firestore 게시가 성공하면 산출물을 로컬에 보관하고, 별도 작업 공간에서 `preview/mypage`에 커밋·푸시합니다. 서재 카탈로그 manifest를 사용하는 프리뷰에는 같은 세대의 manifest도 포함합니다. 파일이 동일하면 새 커밋을 만들지 않습니다. Vercel 빌드가 성공하고 대상 커밋이 여전히 프리뷰 브랜치의 최신이면 완료를 기록합니다.
+3. Firestore 게시가 성공하면 산출물을 로컬에 보관하고, 별도 작업 공간에서 `preview/mypage`에 커밋·푸시합니다. 대상 브랜치에 서재 manifest와 `aiSecondary` 지원이 없으면 공유 Firestore에 쓰기 전에 중단합니다. 지원하는 브랜치에는 탐색 파일과 짝이 맞는 서재 manifest를 반드시 포함합니다. 파일이 동일하면 새 커밋을 만들지 않습니다. Vercel 빌드가 성공하고 대상 커밋이 여전히 프리뷰 브랜치의 최신이면 완료를 기록합니다.
 4. 정적 서재 카탈로그를 지원하는 프리뷰에서는 지정한 세대를 빌드에 포함합니다. 마이페이지 도서목록은 [프리뷰](https://twreader-git-preview-mypage-twkims-projects-b9c7f5a3.vercel.app/#mypage)의 새 인덱스를 읽습니다.
 
-Action은 로컬 `/Users/twkim/Documents/web_reader`의 게시 스크립트를 실행합니다. Firestore 인증 환경변수는 실제 게시 프로세스에 전달하며 Git·GitHub CLI에서는 제외합니다. `FIREBASE_ADMIN_SERVICE_ACCOUNT_JSON`에 서비스 계정 JSON을 넣거나 `GOOGLE_APPLICATION_CREDENTIALS`에 로컬 서비스 계정 JSON의 절대 경로를 설정합니다. 실행 계정에는 GitHub 프리뷰 브랜치 푸시 권한과 `gh` 로그인이 필요합니다.
+Action은 로컬 Web Reader 체크아웃의 게시 스크립트를 실행합니다. Firestore 인증 환경변수는 실제 게시 프로세스에 전달하며 Git·GitHub CLI에서는 제외합니다. `FIREBASE_ADMIN_SERVICE_ACCOUNT_JSON`에 서비스 계정 JSON을 넣거나 `GOOGLE_APPLICATION_CREDENTIALS`에 로컬 서비스 계정 JSON의 절대 경로를 설정합니다. 실행 계정에는 GitHub 프리뷰 브랜치 푸시 권한과 `gh` 로그인이 필요합니다.
 
 Firestore 게시 뒤 프리뷰 푸시나 배포 확인이 실패하면 같은 버튼으로 보관한 인덱스와 소개글 파일에서 재개합니다. 현재 SQLite를 다시 읽어 탐색 파일과 서재 세대가 모두 같을 때만 Firestore 재게시 없이 진행합니다. 다르면 보관본을 유지하고 재게시 여부를 검토합니다. 보관 파일이 없고 Firestore 게시를 별도로 마쳤다면 다음 명령으로 현재 SQLite에서 프리뷰 인덱스를 갱신할 수 있습니다. 이 명령도 프리뷰 브랜치에 푸시합니다. 두 단계 사이에 원본이 바뀌었다면 통합 게시를 실행합니다.
 
 ```bash
-/opt/anaconda3/bin/python3 -u scripts/publish-book-metadata-preview.py --preview-only
+python3 -u scripts/publish-book-metadata-preview.py --preview-only
 ```
 
 Vercel 빌드가 실패하면 로그에 표시된 커밋을 Vercel에서 재배포한 뒤 버튼을 다시 눌러 완료를 확인합니다. 상태 조회의 일시 오류는 기존 확인 시간 안에서 재시도합니다.
@@ -72,4 +76,4 @@ Control Server의 `file_check` Action Group은 SQLite 원본을 갱신하는 별
 
 ## 검증과 문서
 
-`npm run test:publisher`의 [test_public_book_catalog.py](../../tests/test_public_book_catalog.py)는 [public_book_catalog.py](../../scripts/public_book_catalog.py)와 게시 스크립트를 직접 불러 projection 생성·게시 계약을 검사합니다. dry-run·fixture 검사와 실제 Firestore 게시 성공은 구분합니다. 공개 API와 base/delta 소유권은 [연동 계약](../integrations/book-metadata.md), 운영 진입점은 [문서 지도](../SPEC.md)에 있습니다.
+프리뷰 게시기는 하위 게시기도 같은 Python으로 실행합니다. 해당 환경에서 Folderling 모듈이 로드되는지 먼저 확인합니다. `npm run test:publisher`의 [test_public_book_catalog.py](../../tests/test_public_book_catalog.py)는 [public_book_catalog.py](../../scripts/public_book_catalog.py)와 게시 스크립트를 직접 불러 projection 생성·게시 계약을 검사합니다. dry-run·fixture 검사와 실제 Firestore 게시 성공은 구분합니다. 공개 API와 base/delta 소유권은 [연동 계약](../integrations/book-metadata.md), 운영 진입점은 [문서 지도](../SPEC.md)에 있습니다.
