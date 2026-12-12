@@ -418,7 +418,7 @@ export const Shelf: React.FC<ShelfProps> = ({
 
   return (
     <div
-      className={`min-h-screen ${theme.bg} ${theme.text} font-sans pb-[calc(10rem+env(safe-area-inset-bottom))] transition-colors duration-300`}
+      className={`min-h-screen ${theme.bg} ${theme.text} font-sans pb-[calc(13rem+env(safe-area-inset-bottom))] transition-colors duration-300`}
       style={themeStyle}
     >
       <ShelfHeader 
@@ -441,7 +441,8 @@ export const Shelf: React.FC<ShelfProps> = ({
         setShowThemeModal={setShowThemeModal}
         setShowManage={setShowManage}
         setShowImportConfirm={handleShowImportConfirm}
-        resume={!showSearch && <ResumeBook books={books} progress={progress} onOpen={openFromShelf} />}
+        showSearch={showSearch}
+        resume={<ResumeBook books={books} progress={progress} onOpen={openFromShelf} />}
         onShowMyPage={onShowMyPage}
         onShowStatistics={onShowStatistics}
       />

@@ -229,14 +229,14 @@ test('keeps the shelf header close to the safe area on mobile and desktop', asyn
   assert.doesNotMatch(shelfHeaderSource, /md:pt-/);
 });
 
-test('keeps the mobile filter and account controls in the header with view switching in the dock', async () => {
+test('keeps account controls in the header and filters above the shelf dock', async () => {
   const [shelfHeaderSource, shelfSource] = await Promise.all([
     readFile(new URL('../src/components/shelf/ShelfHeader.tsx', import.meta.url), 'utf8'),
     readFile(new URL('../src/components/shelf/index.tsx', import.meta.url), 'utf8'),
   ]);
   const shelfContent = shelfSource.match(/data-shelf-content="true"[^>]+/)?.[0] ?? '';
 
-  assert.match(shelfHeaderSource, /<header[\s\S]*?data-shelf-filter-control[\s\S]*?<LibraryActions/);
+  assert.match(shelfHeaderSource, /<LibraryActions[\s\S]*?<LibraryFooter>[\s\S]*?data-shelf-filter-control[\s\S]*?<ShelfDock/);
   assert.match(shelfHeaderSource, /data-shelf-bottom-dock[\s\S]*?viewControl: true/);
   assert.match(shelfHeaderSource, /\bpb-2\b/);
   assert.match(shelfContent, /\bpt-3\b/);

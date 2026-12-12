@@ -11,6 +11,7 @@ interface ShelfHeaderProps {
   isGuest: boolean;
   syncStatus: CloudSyncStatus;
   userEmail: string;
+  showSearch: boolean;
   searchKeyword: string;
   sortMode: ShelfSortMode;
   activeFilterCount: number;
@@ -31,11 +32,10 @@ interface ShelfHeaderProps {
   onCancelSync: () => void;
 }
 
-export function LibraryHeader({ title, icon: Icon, leading, trailing, status, children }: {
+export function LibraryHeader({ title, icon: Icon, leading, status, children }: {
   title: string;
   icon?: typeof Library;
   leading?: React.ReactNode;
-  trailing?: React.ReactNode;
   status?: React.ReactNode;
   children: React.ReactNode;
 }) {
@@ -45,10 +45,16 @@ export function LibraryHeader({ title, icon: Icon, leading, trailing, status, ch
       className="pointer-events-none sticky top-0 z-[80] pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2 transition-colors duration-300">
       <div className="max-w-7xl mx-auto flex h-12 md:h-14 items-center justify-between gap-2 px-2 md:gap-0 md:px-6">
         <div className="relative flex h-full min-w-0 flex-1 items-center gap-2">
-          <div className={`shelf-mobile-header-pill pointer-events-auto flex h-full min-w-0 items-center gap-1 md:gap-2 ${leading ? 'pl-1' : 'pl-4 md:pl-5'} ${trailing ? 'pr-1 md:pr-2' : 'pr-4 md:pr-5'}`}>
-            {leading || (Icon && <Icon aria-hidden="true" size={23} className="mr-0.5 shrink-0 opacity-80 md:size-[26px]" />)}
-            <h1 className="truncate text-lg font-semibold tracking-tight">{title}</h1>
-            {trailing}
+          <div className={`shelf-mobile-header-pill pointer-events-auto flex h-full min-w-0 items-center ${leading ? 'pl-1' : ''}`}>
+            {leading}
+            <h1 aria-label={title} className="h-full min-w-0 text-lg font-semibold tracking-tight">
+              <button type="button" aria-label="맨 위로 이동"
+                onClick={() => window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })}
+                className={`flex h-full w-full items-center gap-1 rounded-full pr-4 md:gap-2 md:pr-5 ${leading ? 'pl-1 md:pl-2' : 'pl-4 md:pl-5'}`}>
+                {!leading && Icon && <Icon aria-hidden="true" size={23} className="mr-0.5 shrink-0 opacity-80 md:size-[26px]" />}
+                <span className="truncate">{title}</span>
+              </button>
+            </h1>
           </div>
           {status}
         </div>
@@ -69,6 +75,7 @@ export const ShelfHeader: React.FC<ShelfHeaderProps> = ({
   isGuest,
   syncStatus,
   userEmail,
+  showSearch,
   searchKeyword,
   sortMode,
   activeFilterCount,
@@ -98,29 +105,9 @@ export const ShelfHeader: React.FC<ShelfHeaderProps> = ({
     activeFilterCount > 0 ? `, 필터 ${activeFilterCount}개` : ''
   }`;
 
-  const mobileHeaderButtonClass = "flex size-10 md:size-11 shrink-0 items-center justify-center rounded-full bg-transparent p-0 opacity-75 transition-all hover:bg-current/10 hover:opacity-100 active:scale-90";
   return (
     <>
       <LibraryHeader title="서재" icon={Library}
-        trailing={
-          <button
-            type="button"
-            data-shelf-filter-control="true"
-            onClick={onShowFilters}
-            className={`${mobileHeaderButtonClass} ${filterActive ? 'text-accent-500 opacity-100' : ''}`}
-            title={filterTitle}
-            aria-label={filterTitle}
-          >
-            <div className="relative flex items-center justify-center">
-              <SlidersHorizontal size={23} className="md:size-[26px]" />
-              {activeFilterCount > 0 && (
-                <span className="pointer-events-none absolute -bottom-1.5 -right-2 min-w-3.5 rounded-full bg-accent-500 px-1 text-center text-[8px] font-bold leading-3.5 text-white">
-                  {activeFilterCount > 9 ? '9+' : activeFilterCount}
-                </span>
-              )}
-            </div>
-          </button>
-        }
         status={syncStatus && (
           <div className="pointer-events-auto absolute right-0 top-[calc(100%+0.5rem)] flex shrink-0 items-center gap-1.5 px-3 py-1.5 md:static bg-accent-500/10 border border-accent-500/20 rounded-xl text-accent-500 animate-in fade-in zoom-in duration-300">
             <CloudLightning size={14} className="animate-bounce" />
@@ -143,15 +130,34 @@ export const ShelfHeader: React.FC<ShelfHeaderProps> = ({
           onManage={() => setShowManage(true)} onSettings={() => setShowThemeModal(true)}
           onProfile={() => onShowMyPage('sharing')} onStatistics={onShowStatistics} />
       </LibraryHeader>
-      <LibraryFooter>
+      {!showSearch && <LibraryFooter>
+        <div className="mb-1.5 flex justify-end">
+          <LibraryFilterButton dockStyle={dockStyle} active={filterActive} count={activeFilterCount}
+            data-shelf-filter-control="true" title={filterTitle} aria-label={filterTitle}
+            aria-haspopup="dialog" onClick={onShowFilters} />
+        </div>
         {resume}
         <ShelfDock dockStyle={dockStyle} viewMode={viewMode} onToggleViewMode={onToggleViewMode}
           onExplore={() => onShowMyPage()} onProfile={() => onShowMyPage('records')}
           onSearch={() => setShowSearch(true)} onImport={() => setShowImportConfirm(true)} searching={Boolean(searchKeyword)} />
-      </LibraryFooter>
+      </LibraryFooter>}
     </>
   );
 };
+
+export function LibraryFilterButton({ dockStyle, active, count = 0, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
+  dockStyle: ShelfDockStyle;
+  active: boolean;
+  count?: number;
+}) {
+  return (
+    <button type="button" {...props}
+      className={`library-filter-button app-radius-exempt app-reader-menu-surface relative pointer-events-auto flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-semibold shadow-lg ${dockStyle === 'glass' ? 'viewer-cime-glass' : ''}`}>
+      <SlidersHorizontal size={18} className={active ? 'text-accent-500' : ''} />필터
+      {count > 0 && <span className="text-xs text-accent-500">{count}</span>}
+    </button>
+  );
+}
 
 export type DockItem = {
   label: string;

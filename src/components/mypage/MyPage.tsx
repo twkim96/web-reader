@@ -4,9 +4,9 @@ import { ExcludedTags } from '../BookTags';
 import type { SharedDriveConnection } from './SharedDriveImport';
 
 import { useCallback, useDeferredValue, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Archive, AtSign, BookCopy, BookOpen, ChartNoAxesColumn, Check, Compass, Hash, House, Library, UserRound, SlidersHorizontal, Plus, RefreshCw, Search, X } from 'lucide-react';
+import { ArrowLeft, Archive, AtSign, BookCopy, BookOpen, ChartNoAxesColumn, Check, Compass, Hash, House, Library, UserRound, Plus, RefreshCw, Search, X } from 'lucide-react';
 import type { ShelfAction } from '../../hooks/useMyPageNavigation';
-import { DockSearch, LibraryDock, LibraryFooter, LibraryHeader, ShelfDock } from '../shelf/ShelfHeader';
+import { DockSearch, LibraryDock, LibraryFilterButton, LibraryFooter, LibraryHeader, ShelfDock } from '../shelf/ShelfHeader';
 import { getStoredViewMode } from '../shelf/useShelfPreferences';
 import { LibraryActions, ResumeBook } from '../LibraryActions';
 import { ManageModal } from '../ManageModal';
@@ -994,11 +994,8 @@ export function MyPage(props: Props) {
                     </button>
                   ))}
                 </div>}
-                <button type="button" aria-label="필터" aria-expanded={filtersOpen}
-                  onClick={() => setFiltersOpen(!filtersOpen)}
-                  className={`${searchSurface} pointer-events-auto flex h-11 shrink-0 items-center gap-1.5 px-4 text-sm font-semibold`}>
-                  <SlidersHorizontal size={18} className={filtersOpen ? 'text-accent-500' : ''} />필터
-                </button>
+                <LibraryFilterButton dockStyle={dockStyle} active={filtersOpen} aria-expanded={filtersOpen}
+                  onClick={() => setFiltersOpen(!filtersOpen)} />
               </div>
               {(showSuggestions || reserveSuggestionRow) && (
                 <div className="catalog-suggestions pointer-events-auto min-h-11">

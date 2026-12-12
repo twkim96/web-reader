@@ -838,7 +838,7 @@ test('My Page keeps all five labels across viewport sizes visible and opens its 
     const footer = page.getByRole('navigation', { name: '마이페이지 하단 메뉴' });
     const buttons = footer.getByRole('button');
     await expect(title).toBeInViewport();
-    await expect(header.getByRole('button')).toHaveCount(3);
+    await expect(header.getByRole('group', { name: '서재 바로가기' }).getByRole('button')).toHaveCount(3);
     await expect(header.getByRole('button', { name: '계정 정보' })).toBeVisible();
     await expect(desktopMenu).toBeHidden();
     await expect(page.getByRole('link', { name: '테스트 도서 0', exact: true })).toBeVisible();
@@ -859,9 +859,12 @@ test('My Page keeps all five labels across viewport sizes visible and opens its 
     await page.evaluate(() => window.scrollTo(0, 400));
     await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
     await expect(title).toBeInViewport();
-    await expect(header.getByRole('button')).toHaveCount(3);
+    await expect(header.getByRole('group', { name: '서재 바로가기' }).getByRole('button')).toHaveCount(3);
     expect((await header.boundingBox())!.y).toBe(0);
     expect(await footer.boundingBox()).toEqual(footerBox);
+    await title.getByRole('button', { name: '맨 위로 이동' }).click();
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+    await expect(page).toHaveURL(/#mypage\/discover$/);
 
     await footer.getByRole('button', { name: '내 정보' }).click();
     const personal = page.getByRole('navigation', { name: '내 정보 메뉴' });
@@ -1212,6 +1215,11 @@ test('shelf actions continue through personal tabs and search grows above its in
     const style = getComputedStyle(el);
     return [style.backgroundColor, style.backdropFilter, style.boxShadow, style.borderRadius, style.height, getComputedStyle(el, '::before').backgroundImage];
   });
+  const filter = page.locator('[data-shelf-filter-control]');
+  await expect(filter).toHaveText('필터');
+  const shelfFilter = await material(filter);
+  const filterBox = (await filter.boundingBox())!;
+  expect(filterBox.y + filterBox.height).toBeLessThan((await shelf.boundingBox())!.y);
   const original = await material(shelf);
   const bounds = await shelf.boundingBox();
   await shelf.getByText('내 정보').click();
@@ -1220,6 +1228,7 @@ test('shelf actions continue through personal tabs and search grows above its in
   await shelf.getByText('탐색').click();
   expect(await material(explore)).toEqual(original);
   await explore.getByText('도서').click();
+  expect(await material(page.getByRole('button', { name: '필터', exact: true }))).toEqual(shelfFilter);
   await explore.getByText('검색').click();
   expect(await material(page.getByRole('search'))).toEqual(original);
   await page.getByRole('button', { name: '검색 닫기' }).click();

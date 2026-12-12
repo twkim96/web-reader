@@ -1314,6 +1314,7 @@ try {
       bottomClientWidth: bottomDock?.clientWidth ?? 0,
       bottomScrollWidth: bottomDock?.scrollWidth ?? 0,
       horizontalOverflow: Math.max(0, document.documentElement.scrollWidth - innerWidth),
+      filterAboveDock: filterButton?.getBoundingClientRect().bottom <= bottomDock?.getBoundingClientRect().top,
       filterRect: rect(filterButton),
       viewRect: rect(viewButton),
       searchBeforeProfile: bottomDock?.querySelector('button:nth-last-child(2)')?.title === 'Search Books',
@@ -1336,7 +1337,7 @@ try {
   );
   assert.equal(mobileShelfControls.horizontalOverflow, 0, JSON.stringify(mobileShelfControls));
   assert.ok(
-    mobileShelfControls.filterRect?.right <= mobileShelfControls.authRect?.left
+    mobileShelfControls.filterAboveDock && mobileShelfControls.filterRect?.right <= mobileShelfControls.viewportWidth
       && mobileShelfControls.viewRect?.right <= mobileShelfControls.viewportWidth
       && mobileShelfControls.authRect?.right <= mobileShelfControls.viewportWidth,
     JSON.stringify(mobileShelfControls),
@@ -1654,7 +1655,7 @@ try {
   assert.equal(await evaluate('window.__themeBackdropClickThrough'), false);
   await evaluate(`document.querySelector('[data-backdrop-click-probe="true"]')?.remove()`);
   await evaluate(`document.querySelector(
-    '[data-shelf-top-dock] [data-shelf-filter-control="true"]',
+    'footer [data-shelf-filter-control="true"]',
   )?.click()`);
   await waitFor(
     'Boolean(document.querySelector(\'[data-shelf-filter-modal="true"]\'))',
