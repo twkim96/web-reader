@@ -133,11 +133,7 @@ export type DockItem = {
   viewControl?: boolean;
 };
 
-export function LibraryDock({ dockStyle, items, label }: {
-  dockStyle: ShelfDockStyle;
-  items: DockItem[];
-  label: string;
-}) {
+function dockClass(dockStyle: ShelfDockStyle) {
   const modernDock = dockStyle === 'modern';
   const standardDock = dockStyle === 'standard';
   const dockSurfaceClass = modernDock
@@ -146,12 +142,46 @@ export function LibraryDock({ dockStyle, items, label }: {
       ? "text-[color:var(--viewer-theme-text)]"
       : "viewer-cime-glass text-[color:var(--viewer-shelf-glass-ink)]";
   const bottomDockClass = `app-menu-dock relative flex h-[3.6125rem] w-full items-center justify-center rounded-[34px] ${dockSurfaceClass} px-1 md:h-16`;
+  return bottomDockClass;
+}
+
+export function DockSearch({ dockStyle, onClose, children, catalog = false, onSubmit }: {
+  dockStyle: ShelfDockStyle;
+  onClose: () => void;
+  children: React.ReactNode;
+  catalog?: boolean;
+  onSubmit?: React.FormEventHandler<HTMLFormElement>;
+}) {
+  return (
+    <form role="search" data-shelf-search-input-row={catalog ? undefined : true}
+      className={`${dockClass(dockStyle)} pointer-events-auto shrink-0 gap-2 [&>input]:min-w-0 [&>input]:flex-1 [&>input]:outline-none`}
+      onSubmit={event => { event.preventDefault(); onSubmit?.(event); }}
+      onKeyDown={event => {
+        if (event.key === 'Escape' && !event.nativeEvent.isComposing && (!catalog || !window.matchMedia('(min-width: 640px)').matches)) {
+          event.preventDefault();
+          onClose();
+        }
+      }}>
+      {children}
+      <button type="button" aria-label="검색 닫기" onClick={onClose}
+        className={`shelf-glass-contrast-icon grid size-11 shrink-0 place-items-center border-0 bg-transparent ${catalog ? 'sm:hidden' : ''}`}>
+        <X size={21} />
+      </button>
+    </form>
+  );
+}
+
+export function LibraryDock({ dockStyle, items, label }: {
+  dockStyle: ShelfDockStyle;
+  items: DockItem[];
+  label: string;
+}) {
   const bottomDockButtonBaseClass = "flex h-12 min-w-0 flex-1 flex-col gap-1 text-[11px] font-medium items-center justify-center rounded-full opacity-[0.84] transition-[transform,opacity,background-color] duration-150 hover:bg-current/10 hover:opacity-100 active:scale-90";
   const bottomDockButtonClass = `${bottomDockButtonBaseClass} shelf-glass-contrast-icon`;
 
   const accentBottomDockButtonClass = `${bottomDockButtonBaseClass} text-accent-500`;
   return (
-    <nav aria-label={label} data-shelf-bottom-dock="true" data-shelf-dock-style={dockStyle} className={`${bottomDockClass} pointer-events-auto`}>
+    <nav aria-label={label} data-shelf-bottom-dock="true" data-shelf-dock-style={dockStyle} className={`${dockClass(dockStyle)} pointer-events-auto`}>
       {items.map(({ icon: Icon, label, onClick, title, accessibleName, selected, accent, viewControl }) => (
         <button key={label} type="button" onClick={onClick} title={title} aria-label={accessibleName}
           aria-current={selected ? 'page' : undefined} data-shelf-view-control={viewControl || undefined}

@@ -867,33 +867,20 @@ try {
     'Boolean(document.querySelector(\'[data-shelf-search-input="true"]\'))',
     'shelf search modal',
   );
-  const desktopShelfSearchHeight = await evaluate(
-    'document.querySelector(\'[data-shelf-search-input-row="true"]\')?.getBoundingClientRect().height',
-  );
-  const desktopShelfSearchRadius = await evaluate(
-    'getComputedStyle(document.querySelector(\'[data-shelf-search-modal="true"]\')).borderRadius',
-  );
-  const desktopShelfSearchMaterial = await evaluate(`(() => {
-    const modal = document.querySelector('[data-shelf-search-modal="true"]');
-    const style = modal ? getComputedStyle(modal) : null;
-    return {
-      surfaceClass: modal?.classList.contains('app-search-surface') ?? false,
-      menuStyle: document.documentElement.dataset.viewerMenuStyle,
-      background: style?.backgroundColor ?? '',
-      backdropFilter: style?.backdropFilter ?? '',
-    };
-  })()`);
-  assert.equal(desktopShelfSearchRadius, '20px');
-  assert.deepEqual(desktopShelfSearchMaterial, {
-    surfaceClass: true,
-    menuStyle: 'modern',
-    background: 'rgba(39, 39, 40, 0.88)',
-    backdropFilter: 'blur(24px)',
-  });
-  assert.ok(
-    desktopShelfSearchHeight >= 64 && desktopShelfSearchHeight <= 69,
-    `Unexpected desktop shelf search height: ${desktopShelfSearchHeight}`,
-  );
+  const verifyShelfSearchDock = async () => {
+    const layout = await evaluate(`(() => {
+      const search = document.querySelector('[data-shelf-search-input-row]');
+      const dock = document.querySelector('[data-shelf-bottom-dock]');
+      const measure = element => {
+        const style = getComputedStyle(element);
+        return [style.width, style.height, style.borderRadius, style.backgroundColor, style.backdropFilter, style.boxShadow];
+      };
+      return { search: measure(search), dock: measure(dock), close: Boolean(search.querySelector('button[aria-label="검색 닫기"]')) };
+    })()`);
+    assert.deepEqual(layout.search, layout.dock);
+    assert.equal(layout.close, true);
+  };
+  await verifyShelfSearchDock();
   await command('Emulation.setDeviceMetricsOverride', {
     width: 320,
     height: 640,
@@ -902,31 +889,7 @@ try {
   });
   await evaluate('window.__regressionNextFrame(2)');
   await new Promise((resolve) => setTimeout(resolve, 260));
-  const mobileShelfSearchHeight = await evaluate(
-    'document.querySelector(\'[data-shelf-search-input-row="true"]\')?.getBoundingClientRect().height',
-  );
-  const mobileShelfSearchSheet = await evaluate(`(() => {
-    const modal = document.querySelector('[data-shelf-search-modal="true"]');
-    const rect = modal?.getBoundingClientRect();
-    const backdropRect = modal?.parentElement?.getBoundingClientRect();
-    const style = modal ? getComputedStyle(modal) : null;
-    return {
-      bottomGap: rect && backdropRect ? backdropRect.bottom - rect.bottom : -1,
-      sideGap: rect && backdropRect ? rect.left - backdropRect.left : -1,
-      topRadius: style?.borderTopLeftRadius ?? '',
-      bottomRadius: style?.borderBottomLeftRadius ?? '',
-    };
-  })()`);
-  assert.ok(
-    mobileShelfSearchHeight >= 59 && mobileShelfSearchHeight <= 61,
-    `Unexpected mobile shelf search height: ${mobileShelfSearchHeight}`,
-  );
-  assert.deepEqual(mobileShelfSearchSheet, {
-    bottomGap: 16,
-    sideGap: 16,
-    topRadius: '20px',
-    bottomRadius: '20px',
-  });
+  await verifyShelfSearchDock();
   await command('Emulation.setDeviceMetricsOverride', {
     width: 1280,
     height: 800,
@@ -960,7 +923,7 @@ try {
     const footer = modal?.querySelector('[data-shelf-search-results-footer="true"]');
     const action = footer?.querySelector('[data-shelf-search-results-action="true"]');
     const footerStyle = footer ? getComputedStyle(footer) : null;
-    const modalStyle = modal ? getComputedStyle(modal) : null;
+    const modalStyle = modal ? getComputedStyle(modal.querySelector('.app-search-surface')) : null;
     return {
       footerClass: footer?.classList.contains('app-search-results-footer') ?? false,
       actionClass: action?.classList.contains('app-search-results-action') ?? false,

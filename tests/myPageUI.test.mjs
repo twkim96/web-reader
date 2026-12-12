@@ -530,7 +530,7 @@ test('stars navigate to the detail editor, preserving the draft across failed sa
     ], null, firstPageCursor, false, false);
     await act(async () => root.render(React.createElement(MyPage, { ...props, ownerKey })));
     assert.deepEqual([...visible('nav').querySelectorAll('button')].map((button) => button.querySelector('span').textContent), [
-      '홈', '도서', '피드', '보관', '기록',
+      '홈', '피드', '도서', '보관', '기록',
     ]);
     const readList = () => visible('section[aria-label="읽은 책"] .mypage-divided-list');
     for (let attempt = 0; attempt < 20 && !readList().children.length; attempt++) await act(async () => delay(20));

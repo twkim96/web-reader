@@ -166,9 +166,10 @@ test('shares search materials while keeping reader and shelf placement independe
   for (const source of [shelfSearchSource, epubSearchSource]) {
     assert.match(source, /app-search-modal-radius app-search-surface app-radius-exempt/);
     assert.doesNotMatch(source, /app-menu-sheet/);
-    assert.match(source, /h-\[3\.75rem\] shrink-0 items-center px-1 sm:h-\[4\.25rem\] sm:px-2/);
   }
 
+  assert.match(shelfSearchSource, /<DockSearch /);
+  assert.match(epubSearchSource, /h-\[3\.75rem\] shrink-0 items-center px-1 sm:h-\[4\.25rem\] sm:px-2/);
   assert.match(epubSearchSource, /p-4 pt-\[15vh\] backdrop-blur-sm/);
   assert.match(epubSearchSource, /max-h-\[72dvh\]/);
   assert.match(shelfSearchSource, /items-end[\s\S]*flex-col-reverse/);

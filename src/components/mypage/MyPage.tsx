@@ -6,7 +6,7 @@ import type { SharedDriveConnection } from './SharedDriveImport';
 import { useCallback, useDeferredValue, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Archive, AtSign, BookCopy, BookOpen, ChartNoAxesColumn, Check, Compass, Hash, House, Library, UserRound, SlidersHorizontal, Plus, RefreshCw, Search, X } from 'lucide-react';
 import type { ShelfAction } from '../../hooks/useMyPageNavigation';
-import { LibraryDock, ShelfDock } from '../shelf/ShelfHeader';
+import { DockSearch, LibraryDock, ShelfDock } from '../shelf/ShelfHeader';
 import { getStoredViewMode } from '../shelf/useShelfPreferences';
 import { ShelfMenuEdgeShade } from '../shelf/ShelfMenuEdgeShade';
 import { LibraryActions, ResumeBook } from '../LibraryActions';
@@ -76,8 +76,8 @@ const tabLabels = {
 type Tab = keyof typeof tabLabels;
 const primaryMenu = [
   { label: '홈', icon: House, tabs: ['overview'] },
-  { label: '도서', icon: BookCopy, tabs: ['discover'] },
   { label: '피드', icon: Compass, tabs: ['browse'] },
+  { label: '도서', icon: BookCopy, tabs: ['discover'] },
   { label: '보관', icon: Archive, tabs: ['read', 'wishlist', 'reviews'] },
   { label: '기록', icon: ChartNoAxesColumn, tabs: ['calendar', 'statistics', 'annotations'] },
 ] satisfies readonly { label: string; icon: typeof House; tabs: readonly [Tab, ...Tab[]] }[];
@@ -299,8 +299,16 @@ export function MyPage(props: Props) {
   const [visibleCount, setVisibleCount] = useState(initialSearch.visibleCount);
   const signedIn = !isGuestOwner(ownerKey);
   const [panel, setPanel] = useState<'settings' | 'offline' | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const discovering = tab === 'discover';
+  const closeSearch = () => {
+    setSearchOpen(false);
+    discoverySearchRef.current?.blur();
+  };
+  useLayoutEffect(() => {
+    if (searchOpen) discoverySearchRef.current?.focus({ preventScroll: true });
+  }, [searchOpen]);
   useLayoutEffect(() => {
     const panel = searchPanel.current;
     const viewport = window.visualViewport;
@@ -406,6 +414,7 @@ export function MyPage(props: Props) {
         : next === 'recommendations' && tab === 'overview' ? { myPageRecommendationsFromHome: true } : { fromShelf: keepShelf },
       '', `#mypage/${next}${preset ? `?q=${encodeURIComponent(preset)}` : ''}`,
     );
+    if (next !== 'discover') setSearchOpen(false);
     setFromShelf(keepShelf);
     setTab(next);
     if (next !== 'browse') setFeedSection('reviews');
@@ -448,6 +457,7 @@ export function MyPage(props: Props) {
         applyDiscoverySearch(readSavedDiscoverySearch(ownerKey) ?? emptyDiscoverySearch(preset));
       }
       discoveryPreset.current = preset;
+      if (nextTab !== 'discover') setSearchOpen(false);
       setFromShelf(readShelfOrigin());
       setTab(nextTab);
       if (nextTab !== 'browse') setFeedSection('reviews');
@@ -860,7 +870,7 @@ export function MyPage(props: Props) {
       {panel === 'offline' && <ManageModal onClose={() => setPanel(null)} onUpdate={() => setPanel(null)} theme={theme} />}
       <div className="sm:hidden">
         <div className="relative z-10"><ShelfMenuEdgeShade /></div>
-        <footer className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-[80] mx-auto w-[94%] max-w-sm">
+        {!(discovering && !bookId && searchOpen) && <footer className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-[80] mx-auto w-[94%] max-w-sm">
           {!bookId && !discovering && <ResumeBook books={books} progress={progress} onOpen={openDeviceBook} />}
           {personal && fromShelf
             ? <ShelfDock dockStyle={dockStyle} viewMode={shelfViewMode} personal
@@ -869,11 +879,13 @@ export function MyPage(props: Props) {
             : <LibraryDock dockStyle={dockStyle} label="마이페이지 하단 메뉴" items={[
                 { label: '서재', icon: Library, onClick: () => onBack() },
                 { label: '홈', icon: House, onClick: () => navigate('overview'), selected: showOverview || showRecommendationList },
-                { label: '도서', icon: BookCopy, onClick: showCatalog, selected: discovering },
                 { label: '피드', icon: Compass, onClick: () => navigate('browse'), selected: tab === 'browse' },
+                discovering && !bookId
+                  ? { label: '검색', icon: Search, onClick: () => setSearchOpen(true), selected: true }
+                  : { label: '도서', icon: BookCopy, onClick: showCatalog, selected: discovering },
                 { label: '내 정보', icon: UserRound, onClick: () => navigate('calendar'), selected: personal },
               ]} />}
-        </footer>
+        </footer>}
       </div>
       <div className={`mx-auto max-w-5xl px-5 ${discovering && !bookId ? 'pb-[calc(45dvh+5rem+env(safe-area-inset-bottom))]' : 'pb-[calc(10rem+env(safe-area-inset-bottom))]'} sm:px-8 sm:pb-14 ${showSectionTabs ? 'pt-[1.05rem] sm:pt-[1.4rem]' : 'pt-6 sm:pt-8'}`}>
         {personal && !bookId && (
@@ -987,7 +999,7 @@ export function MyPage(props: Props) {
                 {tab === 'wishlist' && <button type="button" onClick={() => openTab('discover')} className="flex min-h-9 shrink-0 items-center gap-1 px-1 text-xs font-semibold text-accent-500"><Plus size={15} aria-hidden="true" />추가</button>}
               </div>
             </div>
-            {discovering && <section ref={searchPanel} aria-label="도서 검색 및 필터"
+            {discovering && <section ref={searchPanel} data-search-open={searchOpen} aria-label="도서 검색 및 필터"
               className="catalog-search app-radius-exempt pointer-events-none fixed inset-x-0 z-[81] mx-auto flex w-[94%] max-w-sm flex-col gap-1.5 sm:static sm:w-full sm:max-w-none sm:gap-2.5">
               <div className={`${filtersOpen ? 'block' : 'hidden'} pointer-events-auto space-y-2 sm:block max-sm:max-h-[min(40dvh,calc(var(--visible-height,100dvh)-12rem))] max-sm:overflow-y-auto max-sm:overscroll-contain max-sm:rounded-3xl max-sm:border max-sm:border-current/10 max-sm:bg-[var(--viewer-theme-bg)]/95 max-sm:p-3 max-sm:shadow-lg max-sm:backdrop-blur-lg`}>
                 <div className={`grid grid-cols-2 gap-2 ${aiTagGroups.length ? 'sm:grid-cols-4' : 'sm:grid-cols-3'}`}>
@@ -1015,8 +1027,14 @@ export function MyPage(props: Props) {
                   }} />}
               </div>
               <div className={`flex min-w-0 items-center justify-end gap-2 ${chips.length ? '' : 'sm:hidden'}`}>
-                {chips.length > 0 && <div role="group" aria-label="선택한 필터"
+                {(chips.length > 0 || (!searchOpen && query)) && <div role="group" aria-label="선택한 필터"
                   className="pointer-events-auto flex min-w-0 flex-1 gap-1.5 overflow-x-auto overscroll-x-contain py-1 [scrollbar-width:none] sm:flex-wrap">
+                  {!searchOpen && query && (
+                    <button type="button" aria-label="검색어 지우기" className={`${searchSurface} flex h-9 max-w-full shrink-0 items-center gap-1.5 px-3 text-xs font-semibold sm:hidden`}
+                      onClick={() => { setQuery(''); setExactAuthor(false); setVisibleCount(60); }}>
+                      <span className="truncate">{query}</span><X size={14} className="shrink-0" />
+                    </button>
+                  )}
                   {chips.map(chip => (
                     <button key={chip.label} type="button"
                       aria-label={chip.accessibleName ?? chip.label + ' 제거'}
@@ -1033,14 +1051,19 @@ export function MyPage(props: Props) {
                 </button>
               </div>
               {(showSuggestions || reserveSuggestionRow) && (
-                <div className="pointer-events-auto min-h-9 max-sm:rounded-2xl max-sm:bg-[var(--viewer-theme-bg)]/90 max-sm:p-1 max-sm:backdrop-blur-md">
+                <div className="catalog-suggestions pointer-events-auto min-h-9 max-sm:rounded-2xl max-sm:bg-[var(--viewer-theme-bg)]/90 max-sm:p-1 max-sm:backdrop-blur-md">
                   {showSuggestions && (
                     <DiscoverySuggestions key={searchByTag ? `#${tagQuery}` : deferredSearch.query} suggestions={suggestions}
                       tagMode={tagMode} pending={searchPending} onSelect={selectSuggestion} />
                   )}
                 </div>
               )}
-              <label className={`${searchSurface} pointer-events-auto flex h-[2.8875rem] shrink-0 items-center gap-2 px-[1.125rem] focus-within:ring-2 focus-within:ring-accent-500/60`}>
+              <DockSearch dockStyle={dockStyle} onClose={closeSearch} catalog>
+                <span className="ml-3 shrink-0 opacity-80">
+                  {tagMode ? <Hash size={21} className="text-accent-500" />
+                    : authorMode ? <AtSign size={21} className="text-accent-500" />
+                    : <Search size={21} />}
+                </span>
                 <input ref={discoverySearchRef} aria-label="도서 제목, 작가 또는 태그 검색" value={query}
                   onFocus={() => setFiltersOpen(false)}
                   onChange={(event) => {
@@ -1073,10 +1096,7 @@ export function MyPage(props: Props) {
                     }
                   }}
                   placeholder="제목, @작가명 또는 #태그 검색" className="h-full min-w-0 flex-1 bg-transparent text-base font-medium outline-none placeholder:text-current placeholder:opacity-85 sm:text-sm" />
-                {tagMode ? <Hash size={21} aria-hidden="true" className="text-accent-500" />
-                  : authorMode ? <AtSign size={21} aria-hidden="true" className="text-accent-500" />
-                  : <Search size={24} aria-hidden="true" />}
-              </label>
+              </DockSearch>
             </section>}
             <section aria-label="도서 목록" aria-busy={discovering && searchPending}>
               {loading ? <div role="status" className="py-10 text-center text-sm opacity-65">{tab === 'discover' ? '도서 정보를 불러오는 중…' : '위시리스트를 불러오는 중…'}</div>

@@ -552,6 +552,14 @@ html[data-viewer-menu-style] .app-modal-close {
     bottom: max(calc(4.75rem + env(safe-area-inset-bottom)), calc(var(--keyboard-inset, 0px) + 0.5rem));
   }
 
+  .catalog-search[data-search-open='true'] {
+    bottom: max(calc(0.75rem + env(safe-area-inset-bottom)), calc(var(--keyboard-inset, 0px) + 0.5rem));
+  }
+
+  .catalog-search[data-search-open='false'] :is([role='search'], .catalog-suggestions) {
+    display: none;
+  }
+
   html[data-viewer-menu-style='glass'] .catalog-search {
     --app-menu-reader-filter: blur(5px) saturate(90%) contrast(82%);
     --app-menu-reader-surface: color-mix(in srgb, var(--viewer-theme-bg) 25%, var(--app-menu-dock-surface));

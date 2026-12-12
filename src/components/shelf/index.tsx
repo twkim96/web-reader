@@ -443,7 +443,7 @@ export const Shelf: React.FC<ShelfProps> = ({
         setShowThemeModal={setShowThemeModal}
         setShowManage={setShowManage}
         setShowImportConfirm={handleShowImportConfirm}
-        resume={<ResumeBook books={books} progress={progress} onOpen={openFromShelf} />}
+        resume={!showSearch && <ResumeBook books={books} progress={progress} onOpen={openFromShelf} />}
         onShowMyPage={onShowMyPage}
         onShowStatistics={onShowStatistics}
       />
@@ -572,6 +572,7 @@ export const Shelf: React.FC<ShelfProps> = ({
 
       {showSearch && (
         <ShelfSearchModal
+          dockStyle={settings.shelfDockStyle}
           themeBackgroundColor={themeBackgroundColor}
           onClose={() => setShowSearch(false)}
           onSearch={(keyword) => setSearchKeyword(keyword)}

@@ -1,9 +1,10 @@
 import React, { useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Search, X, CheckCircle2, Hash } from 'lucide-react';
+import { Search, Eraser, CheckCircle2, Hash } from 'lucide-react';
 import Image from 'next/image';
 import { useShelfBookCovers } from './shelf/useShelfBookCovers';
 import { GeneratedBookCover } from './shelf/GeneratedBookCover';
-import { Book, UserProgress } from '../types';
+import { DockSearch } from './shelf/ShelfHeader';
+import { Book, UserProgress, ShelfDockStyle } from '../types';
 import type { PublicBookCatalogSnapshot } from '../lib/publicBookCatalog';
 import {
   filterAndSortPreparedBooks,
@@ -26,6 +27,7 @@ import {
 } from './shelf/tagSearch';
 
 interface ShelfSearchModalProps {
+  dockStyle: ShelfDockStyle;
   onClose: () => void;
   onSearch: (keyword: string) => void;
   onSelectTag: (tagId: number) => void;
@@ -44,6 +46,7 @@ interface ShelfSearchModalProps {
 }
 
 export const ShelfSearchModal: React.FC<ShelfSearchModalProps> = ({
+  dockStyle,
   onClose,
   onSearch,
   onSelectTag,
@@ -152,22 +155,18 @@ export const ShelfSearchModal: React.FC<ShelfSearchModalProps> = ({
   };
 
   return (
-    <div ref={backdrop} className="app-dialog-backdrop fixed inset-0 z-[110] flex items-end justify-center bg-black/40 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] backdrop-blur-sm" onClick={onClose}>
+    <div ref={backdrop} className="fixed inset-0 z-[110] flex items-end justify-center pb-[calc(0.75rem+env(safe-area-inset-bottom))]" onClick={onClose}>
       <div
         data-shelf-search-modal="true"
-        className={`app-panel-radius app-search-modal-radius app-search-surface app-radius-exempt flex max-h-full w-full app-dialog-search flex-col-reverse overflow-hidden border ${theme.border} ${theme.bg} ${theme.text} shadow-2xl`}
+        className="flex max-h-full w-[94%] max-w-sm flex-col-reverse gap-1.5"
         onClick={(event) => event.stopPropagation()}
       >
-        <form
-          data-shelf-search-input-row="true"
-          onSubmit={handleSubmit}
-          className="relative flex h-[3.75rem] shrink-0 items-center px-1 sm:h-[4.25rem] sm:px-2"
-        >
-          <div className="pl-3 pr-1.5 sm:pl-5 sm:pr-2">
-            {tagMode ? <Hash className="size-5 text-accent-500 sm:size-6" /> : <Search className="size-5 opacity-50 sm:size-6" />}
-          </div>
+        <DockSearch dockStyle={dockStyle} onClose={onClose} onSubmit={handleSubmit}>
+          <span className="ml-3 shrink-0 opacity-80">
+            {tagMode ? <Hash size={21} className="text-accent-500" /> : <Search size={21} />}
+          </span>
           <input
-            data-shelf-search-input="true"
+            data-shelf-search-input="true" aria-label="서재 검색"
             autoFocus
             type="text"
             value={keyword}
@@ -175,7 +174,7 @@ export const ShelfSearchModal: React.FC<ShelfSearchModalProps> = ({
             onCompositionStart={() => { composingRef.current = true; }}
             onCompositionEnd={() => { composingRef.current = false; }}
             placeholder="도서 이름 또는 #태그 검색..."
-            className="h-full min-w-0 w-full bg-transparent pr-2 text-base font-bold focus:outline-none placeholder:opacity-30 sm:pr-4 sm:text-lg"
+            className="h-full bg-transparent text-base font-medium placeholder:text-current placeholder:opacity-85"
           />
           {keyword && (
             <button
@@ -184,13 +183,13 @@ export const ShelfSearchModal: React.FC<ShelfSearchModalProps> = ({
               aria-label="도서 검색어 지우기"
               className="mr-0.5 flex size-11 shrink-0 items-center justify-center rounded-full opacity-50 transition-all hover:bg-black/10 hover:opacity-100 sm:mr-1"
             >
-              <X size={20} />
+              <Eraser size={18} />
             </button>
           )}
-        </form>
+        </DockSearch>
 
         {trimmed && (
-          <div className={`min-h-0 overflow-y-auto border-b ${theme.border}`}>
+          <div className={`app-panel-radius app-search-modal-radius app-search-surface app-radius-exempt min-h-0 overflow-y-auto border ${theme.border} ${theme.bg} ${theme.text} shadow-2xl`}>
             {tagMode && matchingTags.length > 0 && (
               <section data-shelf-tag-search-results="true" className={`border-b ${theme.border} px-4 py-3 sm:px-6`}>
                 <h3 className="text-[10px] font-black uppercase tracking-widest text-accent-500">태그</h3>
