@@ -236,7 +236,7 @@ test('keeps account controls in the header and filters above the shelf dock', as
   ]);
   const shelfContent = shelfSource.match(/data-shelf-content="true"[^>]+/)?.[0] ?? '';
 
-  assert.match(shelfHeaderSource, /<LibraryActions[\s\S]*?<LibraryFooter>[\s\S]*?data-shelf-filter-control[\s\S]*?<ShelfDock/);
+  assert.match(shelfHeaderSource, /<LibraryActions[\s\S]*?<LibraryFooter>[\s\S]*?filterRow[\s\S]*?<ShelfDock/);
   assert.match(shelfHeaderSource, /data-shelf-bottom-dock[\s\S]*?viewControl: true/);
   assert.match(shelfHeaderSource, /\bpb-2\b/);
   assert.match(shelfContent, /\bpt-3\b/);

@@ -13,7 +13,7 @@ test('additional bundled fonts decode Korean and Latin text', async ({ page }) =
   }
 });
 
-test('reader fonts stay on one scrollable row and selected local font reaches the book', async ({ page }) => {
+test('reader fonts expand into a vertical list and selected local font reaches the book', async ({ page }) => {
   const remoteFontRequests: string[] = [];
   await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, route => {
     remoteFontRequests.push(route.request().url());
@@ -52,21 +52,8 @@ test('reader fonts stay on one scrollable row and selected local font reaches th
   await page.getByRole('button', { name: /^글꼴/ }).click();
   const row = page.locator('[data-reader-font-options]');
   await expect(row.locator('button')).toHaveText(['리디 바탕', '조선 명조', '조선 굴림', '고운바탕', '고운돋움']);
-  const geometry = await row.evaluate(element => ({
-    tops: [...element.children].map(button => button.getBoundingClientRect().top),
-    scrollable: element.scrollWidth > element.clientWidth,
-    scrollbar: getComputedStyle(element).scrollbarWidth,
-  }));
-  expect(new Set(geometry.tops).size).toBe(1);
-  expect(geometry.scrollable).toBe(true);
-  expect(geometry.scrollbar).toBe('none');
-  const rowBounds = (await row.boundingBox())!;
-  const start = { x: rowBounds.x + rowBounds.width * 0.8, y: rowBounds.y + rowBounds.height / 2 };
-  await page.mouse.move(start.x, start.y);
-  await page.mouse.down();
-  await page.mouse.move(start.x - 130, start.y, { steps: 8 });
-  await page.mouse.up();
-  await expect.poll(() => row.evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
+  const rows = await row.locator('button').evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().toJSON()));
+  for (let i = 1; i < rows.length; i++) expect(rows[i].top).toBeGreaterThanOrEqual(rows[i - 1].bottom);
   await expect(row.getByRole('button', { name: '리디 바탕', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await row.getByRole('button', { name: '고운돋움', exact: true }).focus();
   await row.getByRole('button', { name: '고운돋움', exact: true }).press('Enter');
@@ -169,8 +156,15 @@ test('Korean spacing controls apply and persist seven levels without texturing d
   const dialog = page.getByRole('dialog', { name: '리더 설정', exact: true });
   await expect(dialog).not.toHaveCSS('background-image', gridTexture);
   await expect(page.locator('[data-reader-shell]')).not.toHaveCSS('background-image', 'none');
+  const tabs = dialog.getByRole('group', { name: '읽기 설정 분류' });
+  const before = await tabs.boundingBox();
   await dialog.getByRole('button', { name: '화면과 동작' }).click();
-  await expect(page.locator('[data-reader-settings-navigation] button')).toHaveText(['스크롤', '상/하', '좌/우', '4방향']);
+  expect(await tabs.boundingBox()).toEqual(before);
+  const mode = dialog.getByRole('button', { name: /^열람방식/ });
+  await expect(mode).toHaveAttribute('aria-expanded', 'false');
+  await mode.click();
+  expect(await tabs.boundingBox()).toEqual(before);
+  await expect(dialog.getByRole('group', { name: '열람방식 선택' }).getByRole('button')).toHaveText(['스크롤', '상/하', '좌/우', '4방향']);
   for (const label of ['열람방식', '상/하 탭 영역', '좌/우 탭 영역']) {
     await expect(dialog.getByText(label, { exact: true })).toBeVisible();
   }

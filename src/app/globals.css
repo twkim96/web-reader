@@ -372,15 +372,6 @@ html[data-viewer-menu-style='glass'] .app-dialog-backdrop,
 .app-dialog-content { max-width: 36rem; }
 .app-dialog-search { max-width: 42rem; }
 
-.app-font-options {
-  scrollbar-width: none;
-  cursor: grab;
-  user-select: none;
-}
-.app-font-options::-webkit-scrollbar { display: none; }
-.app-font-options button { cursor: inherit; }
-.app-font-options[data-mouse-dragging='true'] { cursor: grabbing; }
-
 .app-size-disclosure {
   color: var(--accent-500, var(--color-sky-500));
 }
@@ -531,7 +522,7 @@ html[data-viewer-menu-style='glass'] .app-dialog-backdrop,
 .app-control-radius-2xl { border-radius: var(--app-radius-2xl); }
 
 /* Resolve the theme color on the surface, inside the active theme provider. */
-html[data-viewer-menu-style='glass'] :is(.catalog-search, .library-filter-button, .app-menu-dock, .shelf-mobile-header-pill, [data-shelf-filter-modal]),
+html[data-viewer-menu-style='glass'] :is(.catalog-search, .library-filter-row, .library-filter-button, .app-menu-dock, .shelf-mobile-header-pill, [data-shelf-filter-modal]),
 .app-menu-style-preview[data-menu-style-material='glass'] {
   --library-glass: linear-gradient(157deg, #ffffff14, transparent 42%, #ffffff05), var(--viewer-library-glass, #28282e7a);
 }
@@ -564,6 +555,10 @@ html[data-viewer-menu-style='glass'] :is(.catalog-search, .library-filter-button
 .catalog-search {
   margin-block-end: 0;
   bottom: max(calc(var(--catalog-offset, 4.75rem) + env(safe-area-inset-bottom)), calc(var(--keyboard-inset, 0px) + 0.5rem));
+}
+
+.catalog-search > .app-menu-dock {
+  margin-bottom: 0;
 }
 
 .catalog-search[data-search-open='true'] {
@@ -778,7 +773,7 @@ body.reader-paged-navigation {
 }
 
 /* Library chrome and filters share one finish without changing reader controls. */
-html[data-viewer-menu-style='glass'] :is(.app-menu-dock, .shelf-mobile-header-pill, [data-shelf-filter-modal], .library-filter-button, .catalog-search .app-reader-menu-surface),
+html[data-viewer-menu-style='glass'] :is(.app-menu-dock, .shelf-mobile-header-pill, [data-shelf-filter-modal], .library-filter-button, :is(.library-filter-row, .catalog-search) .app-reader-menu-surface),
 .app-menu-style-preview[data-menu-style-material='glass'] {
   border-color: var(--library-rim) !important;
   background: var(--library-glass) !important;
@@ -787,7 +782,7 @@ html[data-viewer-menu-style='glass'] :is(.app-menu-dock, .shelf-mobile-header-pi
   backdrop-filter: var(--library-filter);
 }
 
-html[data-viewer-menu-style='glass'] :is(.app-menu-dock, .shelf-mobile-header-pill, [data-shelf-filter-modal], .library-filter-button, .catalog-search .app-reader-menu-surface)::before {
+html[data-viewer-menu-style='glass'] :is(.app-menu-dock, .shelf-mobile-header-pill, [data-shelf-filter-modal], .library-filter-button, :is(.library-filter-row, .catalog-search) .app-reader-menu-surface)::before {
   content: none;
 }
 

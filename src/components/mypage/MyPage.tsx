@@ -1055,6 +1055,7 @@ export function MyPage(props: Props) {
                   }}
                   placeholder="제목, @작가명 또는 #태그 검색" className="h-full min-w-0 flex-1 bg-transparent text-base font-medium outline-none placeholder:text-current placeholder:opacity-85" />
               </DockSearch>
+              {!searchOpen && <ResumeBook books={books} progress={progress} onOpen={openDeviceBook} />}
             </section>}
             <section aria-label="도서 목록" aria-busy={discovering && searchPending}>
               {loading ? <div role="status" className="py-10 text-center text-sm opacity-65">{tab === 'discover' ? '도서 정보를 불러오는 중…' : '위시리스트를 불러오는 중…'}</div>

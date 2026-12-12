@@ -3,7 +3,7 @@ import { ShelfMenuEdgeShade } from './ShelfMenuEdgeShade';
 import { LibraryActions } from '../LibraryActions';
 import { Library, Search, Compass, UserRound, LayoutGrid, List, SlidersHorizontal, FilePlus, CloudLightning, X } from 'lucide-react';
 import type { CloudSyncStatus } from './FileUploader';
-import type { ShelfSortMode, ShelfViewMode } from './bookUtils';
+import type { ShelfViewMode } from './bookUtils';
 import type { ShelfDockStyle } from '../../types';
 
 interface ShelfHeaderProps {
@@ -13,15 +13,13 @@ interface ShelfHeaderProps {
   userEmail: string;
   showSearch: boolean;
   searchKeyword: string;
-  sortMode: ShelfSortMode;
-  activeFilterCount: number;
+  filterRow: React.ReactNode;
   viewMode: ShelfViewMode;
   dockStyle: ShelfDockStyle;
   onToggleCloud: () => void;
   onLogin: () => void;
   onLogout: () => void;
   setShowSearch: (show: boolean) => void;
-  onShowFilters: () => void;
   onToggleViewMode: () => void;
   onSettings: () => void;
   onManage: () => void;
@@ -77,15 +75,13 @@ export const ShelfHeader: React.FC<ShelfHeaderProps> = ({
   userEmail,
   showSearch,
   searchKeyword,
-  sortMode,
-  activeFilterCount,
+  filterRow,
   viewMode,
   dockStyle,
   onToggleCloud,
   onLogin,
   onLogout,
   setShowSearch,
-  onShowFilters,
   onToggleViewMode,
   onSettings,
   onManage,
@@ -95,16 +91,6 @@ export const ShelfHeader: React.FC<ShelfHeaderProps> = ({
   onShowStatistics,
   onCancelSync
 }) => {
-  const sortLabel = sortMode === 'alpha'
-    ? '가나다순'
-    : sortMode === 'popularity'
-      ? '통합 인기순'
-      : '최근에 읽은 순';
-  const filterActive = sortMode !== 'recent' || activeFilterCount > 0;
-  const filterTitle = `책장 정렬·필터: ${sortLabel}${
-    activeFilterCount > 0 ? `, 필터 ${activeFilterCount}개` : ''
-  }`;
-
   return (
     <>
       <LibraryHeader title="서재" icon={Library}
@@ -131,11 +117,7 @@ export const ShelfHeader: React.FC<ShelfHeaderProps> = ({
           onProfile={() => onShowMyPage('sharing')} onStatistics={onShowStatistics} />
       </LibraryHeader>
       {!showSearch && <LibraryFooter>
-        <div className="mb-1.5 flex justify-end">
-          <LibraryFilterButton dockStyle={dockStyle} active={filterActive} count={activeFilterCount}
-            data-shelf-filter-control="true" title={filterTitle} aria-label={filterTitle}
-            aria-haspopup="dialog" onClick={onShowFilters} />
-        </div>
+        <div className="mb-1.5">{filterRow}</div>
         {resume}
         <ShelfDock dockStyle={dockStyle} viewMode={viewMode} onToggleViewMode={onToggleViewMode}
           onExplore={() => onShowMyPage()} onProfile={() => onShowMyPage('records')}
@@ -145,16 +127,14 @@ export const ShelfHeader: React.FC<ShelfHeaderProps> = ({
   );
 };
 
-export function LibraryFilterButton({ dockStyle, active, count = 0, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
+export function LibraryFilterButton({ dockStyle, active, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
   dockStyle: ShelfDockStyle;
   active: boolean;
-  count?: number;
 }) {
   return (
     <button type="button" {...props}
       className={`library-filter-button app-radius-exempt app-reader-menu-surface relative pointer-events-auto flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-semibold shadow-lg ${dockStyle === 'glass' ? 'viewer-cime-glass' : ''}`}>
       <SlidersHorizontal size={18} className={active ? 'text-accent-500' : ''} />필터
-      {count > 0 && <span className="text-xs text-accent-500">{count}</span>}
     </button>
   );
 }

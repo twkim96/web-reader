@@ -27,6 +27,8 @@ import {
 } from './shelf/tagSearch';
 
 interface ShelfSearchModalProps {
+  filterRow: React.ReactNode;
+  filterOpen: boolean;
   dockStyle: ShelfDockStyle;
   onClose: () => void;
   onSearch: (keyword: string) => void;
@@ -47,6 +49,8 @@ interface ShelfSearchModalProps {
 
 export const ShelfSearchModal: React.FC<ShelfSearchModalProps> = ({
   dockStyle,
+  filterRow,
+  filterOpen,
   onClose,
   onSearch,
   onSelectTag,
@@ -72,6 +76,7 @@ export const ShelfSearchModal: React.FC<ShelfSearchModalProps> = ({
     const layer = backdrop.current;
     if (!viewport || !layer) return;
     const position = () => {
+      layer.style.setProperty('--search-height', viewport.height + 'px');
       layer.style.top = viewport.offsetTop + 'px';
       layer.style.height = viewport.height + 'px';
     };
@@ -155,7 +160,7 @@ export const ShelfSearchModal: React.FC<ShelfSearchModalProps> = ({
   };
 
   return (
-    <div ref={backdrop} className="fixed inset-0 z-[110] flex items-end justify-center pb-[calc(0.75rem+env(safe-area-inset-bottom))]" onClick={onClose}>
+    <div ref={backdrop} inert={filterOpen} className="fixed inset-0 z-[110] flex items-end justify-center pb-[calc(0.75rem+env(safe-area-inset-bottom))]" onClick={onClose}>
       <div
         data-shelf-search-modal="true" role="dialog" aria-modal="true" aria-label="서재 검색"
         onKeyDown={event => {
@@ -167,12 +172,10 @@ export const ShelfSearchModal: React.FC<ShelfSearchModalProps> = ({
           if (event.key !== 'Tab') return;
           const controls = [...event.currentTarget.querySelectorAll<HTMLElement>('input:enabled, button:enabled, a[href]')]
             .filter(element => element.tabIndex >= 0 && element.getClientRects().length);
-          const first = controls[0];
-          const last = controls.at(-1);
-          if (event.target === (event.shiftKey ? first : last)) {
-            event.preventDefault();
-            (event.shiftKey ? last : first)?.focus();
-          }
+          event.preventDefault();
+          const index = controls.indexOf(event.target as HTMLElement);
+          const next = index + (event.shiftKey ? -1 : 1);
+          controls[(next + controls.length) % controls.length]?.focus();
         }}
         className="flex max-h-full w-[94%] max-w-sm flex-col-reverse gap-1.5"
         onClick={(event) => event.stopPropagation()}
@@ -203,11 +206,101 @@ export const ShelfSearchModal: React.FC<ShelfSearchModalProps> = ({
             </button>
           )}
         </DockSearch>
+        {filterRow}
 
         {trimmed && (
-          <div className={`app-panel-radius app-search-modal-radius app-search-surface app-radius-exempt min-h-0 overflow-y-auto border ${theme.border} ${theme.bg} ${theme.text} shadow-2xl`}>
+          <div className={`app-panel-radius app-search-modal-radius app-search-surface app-radius-exempt flex min-h-0 flex-col overflow-hidden border ${theme.border} ${theme.bg} ${theme.text} shadow-2xl`}>
+            <div className="min-h-0 overflow-y-auto overscroll-contain">
+              {filteredBooks.length > 0 ? (
+                <div className="py-2">
+                  <div className="px-6 py-2 text-[10px] font-black uppercase tracking-widest text-accent-500">
+                    {tagMode ? '이 태그를 사용하는 도서' : 'Books'}
+                  </div>
+                  {filteredBooks.map((book) => {
+                    const bookProgress = progress[book.id];
+                    const isDownloaded = isOfflineMode || offlineIds.has(book.id);
+                    const lastDate = formatDate(bookProgress?.lastRead);
+                    const percent = bookProgress?.progressPercent;
+                    const prepared = preparedById.get(book.id);
+                    const tagPreview = previewTagsForBook(getShelfDisplayTags(prepared?.catalog), matchedSlots).slice(0, 2);
+                    return (
+                      <button
+                        key={book.id}
+                        type="button"
+                        onClick={() => { onClose(); onOpen(book); }}
+                        className="group flex w-full items-center gap-2 px-4 py-3 text-left transition-colors hover:bg-accent-500/10 sm:gap-4 sm:px-6"
+                      >
+                        <div className="relative shrink-0">
+                          <div className="relative h-[60px] w-10 overflow-hidden rounded-sm sm:h-[66px] sm:w-11">
+                            {coverUrls.get(book.id) ? (
+                              <Image src={coverUrls.get(book.id)!} alt="" fill sizes="44px" unoptimized className="object-cover" />
+                            ) : (
+                              <GeneratedBookCover identity={book.id} title={formatBookTitle(book.name)} variant="list" surroundingBackgroundColor={themeBackgroundColor} />
+                            )}
+                          </div>
+                          {isDownloaded && (
+                            <div className="absolute -right-1.5 -top-1.5 rounded-full border-2 border-white bg-green-500 p-0.5 text-white shadow-sm dark:border-slate-900">
+                              <CheckCircle2 size={10} strokeWidth={4} />
+                            </div>
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <span className="line-clamp-2 break-words text-sm font-normal leading-snug transition-colors group-hover:text-accent-500">{formatBookTitle(book.name)}</span>
+                          <div className="mt-1.5 flex min-w-0 items-center gap-2">
+                            {(prepared?.catalog?.genreLabel || tagPreview.length > 0) && (
+                              <div className="flex min-w-0 flex-1 gap-1 overflow-hidden text-[9px] font-medium">
+                                {prepared?.catalog?.genreLabel && (
+                                  <span className="app-tag-radius app-tag-material shrink-0 px-1.5 py-0.5 [--app-tag-color:var(--accent-500)]">{prepared.catalog.genreLabel}</span>
+                                )}
+                                {tagPreview.map((tag) => (
+                                  <span
+                                    key={tag.key}
+                                    data-ai-tag={tag.isAi ? 'true' : undefined}
+                                    className={`app-tag-radius app-tag-material shrink-0 px-1.5 py-0.5 ${
+                                      tag.isAi ? '[--app-tag-color:var(--accent-500)]' : ''
+                                    }`}
+                                  >
+                                    #{tag.label}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                            {(lastDate || percent !== undefined) && (
+                              <div className="ml-auto flex shrink-0 items-center gap-1.5 whitespace-nowrap sm:gap-2">
+                                {lastDate && <span className="text-xs font-bold app-menu-secondary">{lastDate}</span>}
+                                {percent !== undefined && percent > 0 && (
+                                  <span className="rounded-md bg-accent-500/10 px-1.5 py-0.5 text-[10px] font-medium text-accent-500">{percent.toFixed(1)}%</span>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="py-12 text-center text-sm font-bold app-menu-secondary">검색 결과가 없습니다.</div>
+              )}
+
+              {!tagMode && filteredBooks.length > 0 && (
+                <div
+                  data-shelf-search-results-footer="true"
+                  className={`app-search-results-footer flex justify-center border-t p-4 ${theme.border}`}
+                >
+                  <button
+                    type="button"
+                    data-shelf-search-results-action="true"
+                    onClick={handleSubmit}
+                    className={`app-search-results-action relative z-[1] flex items-center gap-2 rounded-full border px-4 py-2 text-[10px] font-black uppercase tracking-widest transition-[filter] hover:brightness-110 ${theme.border}`}
+                  >
+                    <Search size={14} /> 전체 검색 결과 화면 보기
+                  </button>
+                </div>
+              )}
+            </div>
             {tagMode && matchingTags.length > 0 && (
-              <section data-shelf-tag-search-results="true" className={`border-b ${theme.border} px-4 py-3 sm:px-6`}>
+              <section data-shelf-tag-search-results="true" className={`max-h-[min(13rem,calc((var(--search-height,100dvh)-9rem)*0.5))] shrink-0 overflow-y-auto overscroll-contain border-t ${theme.border} px-4 py-3 sm:px-6`}>
                 <h3 className="text-[10px] font-black uppercase tracking-widest text-accent-500">태그</h3>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {matchingTags.map((tag) => (
@@ -228,94 +321,6 @@ export const ShelfSearchModal: React.FC<ShelfSearchModalProps> = ({
                   ))}
                 </div>
               </section>
-            )}
-
-            {filteredBooks.length > 0 ? (
-              <div className="py-2">
-                <div className="px-6 py-2 text-[10px] font-black uppercase tracking-widest text-accent-500">
-                  {tagMode ? '이 태그를 사용하는 도서' : 'Books'}
-                </div>
-                {filteredBooks.map((book) => {
-                  const bookProgress = progress[book.id];
-                  const isDownloaded = isOfflineMode || offlineIds.has(book.id);
-                  const lastDate = formatDate(bookProgress?.lastRead);
-                  const percent = bookProgress?.progressPercent;
-                  const prepared = preparedById.get(book.id);
-                  const tagPreview = previewTagsForBook(getShelfDisplayTags(prepared?.catalog), matchedSlots).slice(0, 2);
-                  return (
-                    <button
-                      key={book.id}
-                      type="button"
-                      onClick={() => { onClose(); onOpen(book); }}
-                      className="group flex w-full items-center gap-2 px-4 py-3 text-left transition-colors hover:bg-accent-500/10 sm:gap-4 sm:px-6"
-                    >
-                      <div className="relative shrink-0">
-                        <div className="relative h-[60px] w-10 overflow-hidden rounded-sm sm:h-[66px] sm:w-11">
-                          {coverUrls.get(book.id) ? (
-                            <Image src={coverUrls.get(book.id)!} alt="" fill sizes="44px" unoptimized className="object-cover" />
-                          ) : (
-                            <GeneratedBookCover identity={book.id} title={formatBookTitle(book.name)} variant="list" surroundingBackgroundColor={themeBackgroundColor} />
-                          )}
-                        </div>
-                        {isDownloaded && (
-                          <div className="absolute -right-1.5 -top-1.5 rounded-full border-2 border-white bg-green-500 p-0.5 text-white shadow-sm dark:border-slate-900">
-                            <CheckCircle2 size={10} strokeWidth={4} />
-                          </div>
-                        )}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <span className="line-clamp-2 break-words text-sm font-normal leading-snug transition-colors group-hover:text-accent-500">{formatBookTitle(book.name)}</span>
-                        <div className="mt-1.5 flex min-w-0 items-center gap-2">
-                          {(prepared?.catalog?.genreLabel || tagPreview.length > 0) && (
-                            <div className="flex min-w-0 flex-1 gap-1 overflow-hidden text-[9px] font-medium">
-                              {prepared?.catalog?.genreLabel && (
-                                <span className="app-tag-radius app-tag-material shrink-0 px-1.5 py-0.5 [--app-tag-color:var(--accent-500)]">{prepared.catalog.genreLabel}</span>
-                              )}
-                              {tagPreview.map((tag) => (
-                                <span
-                                  key={tag.key}
-                                  data-ai-tag={tag.isAi ? 'true' : undefined}
-                                  className={`app-tag-radius app-tag-material shrink-0 px-1.5 py-0.5 ${
-                                    tag.isAi ? '[--app-tag-color:var(--accent-500)]' : ''
-                                  }`}
-                                >
-                                  #{tag.label}
-                                </span>
-                              ))}
-                            </div>
-                          )}
-                          {(lastDate || percent !== undefined) && (
-                            <div className="ml-auto flex shrink-0 items-center gap-1.5 whitespace-nowrap sm:gap-2">
-                              {lastDate && <span className="text-xs font-bold app-menu-secondary">{lastDate}</span>}
-                              {percent !== undefined && percent > 0 && (
-                                <span className="rounded-md bg-accent-500/10 px-1.5 py-0.5 text-[10px] font-medium text-accent-500">{percent.toFixed(1)}%</span>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="py-12 text-center text-sm font-bold app-menu-secondary">검색 결과가 없습니다.</div>
-            )}
-
-            {!tagMode && filteredBooks.length > 0 && (
-              <div
-                data-shelf-search-results-footer="true"
-                className={`app-search-results-footer flex justify-center border-t p-4 ${theme.border}`}
-              >
-                <button
-                  type="button"
-                  data-shelf-search-results-action="true"
-                  onClick={handleSubmit}
-                  className={`app-search-results-action relative z-[1] flex items-center gap-2 rounded-full border px-4 py-2 text-[10px] font-black uppercase tracking-widest transition-[filter] hover:brightness-110 ${theme.border}`}
-                >
-                  <Search size={14} /> 전체 검색 결과 화면 보기
-                </button>
-              </div>
             )}
           </div>
         )}

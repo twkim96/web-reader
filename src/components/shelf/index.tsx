@@ -1,4 +1,5 @@
 import { useLibraryPanel } from '../../hooks/useLibraryPanel';
+import { X } from 'lucide-react';
 import { ResumeBook } from '../LibraryActions';
 import React, { useCallback, useState, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { Book, UserProgress, ViewerSettings } from '../../types';
@@ -10,13 +11,13 @@ import { getThemeClasses, getThemeColors } from '../../lib/themeUtils';
 
 import { queryTagSlotMatches } from '../../lib/discoveryTagSlots';
 import { EMPTY_TAG_GRAPH } from '../../lib/discoveryTagGraph';
-import { ShelfHeader } from './ShelfHeader';
+import { LibraryFilterButton, ShelfHeader } from './ShelfHeader';
 import { BookCard } from './BookCard';
 import { EmptyState } from './EmptyState';
 import { CloudSyncStatus, FileUploader, FileUploaderHandle } from './FileUploader';
 import { ImportBookModal } from './ImportBookModal';
 import { BookInfoModal } from './BookInfoModal';
-import { ShelfFilterModal } from './ShelfFilterModal';
+import { formatOptions, sourceOptions, sortOptions, ShelfFilterModal } from './ShelfFilterModal';
 import { useFilteredBooks, usePreparedShelfBooks } from './useFilteredBooks';
 import { useOfflineBookIds } from './useOfflineBookIds';
 import { useShelfPreferences } from './useShelfPreferences';
@@ -406,8 +407,8 @@ export const Shelf: React.FC<ShelfProps> = ({
         isDeletingBook,
       } = stateRef.current;
       if (showSearch || showFilter || selectedBookInfo) {
-        if (showSearch) setShowSearch(false);
         if (showFilter) setShowFilter(false);
+        else if (showSearch) setShowSearch(false);
         if (selectedBookInfo && !isDeletingBook) setSelectedBookInfo(null);
         window.history.pushState({ panel: 'shelf' }, '', '');
       }
@@ -415,6 +416,49 @@ export const Shelf: React.FC<ShelfProps> = ({
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, [handleShowImportConfirm, toggleViewMode]);
+
+  const snapshot = catalog.snapshot;
+  function filterChips<K extends keyof ShelfFilters>(key: K, label: (id: NonNullable<ShelfFilters[K]>[number]) => string) {
+    const values = (filters[key] ?? []) as NonNullable<ShelfFilters[K]>[number][];
+    return values.map(id => ({
+      label: label(id),
+      remove: () => setFilters(current => ({
+        ...current, [key]: current[key]?.filter(value => value !== id),
+      })),
+    }));
+  }
+  const chips = [
+    ...filterChips('formats', id => formatOptions.find(option => option.id === id)?.label ?? id),
+    ...filterChips('sources', id => sourceOptions.find(option => option.id === id)?.label ?? id),
+    ...filterChips('genreIds', id => snapshot?.genres.get(id) ?? '장르'),
+    ...filterChips('tagIds', id => '#' + (snapshot?.tags.get(id)?.label ?? '태그')),
+    ...filterChips('aiSlotIds', id => '#' + (snapshot?.tagSlots?.values[id]?.label ?? 'AI 태그')),
+    ...filterChips('excludedTags', tag => '제외 #' + tag),
+  ];
+  if (searchKeyword && !showSearch) chips.unshift({ label: searchKeyword, remove: () => setSearchKeyword('') });
+  const filterTitle = `책장 정렬·필터: ${sortOptions.find(option => option.id === sortMode)?.label}${activeFilterCount ? ', 필터 ' + activeFilterCount + '개' : ''}`;
+  const filterRow = (
+    <div className="library-filter-row app-radius-exempt flex shrink-0 items-center justify-end gap-2">
+      {hasActiveShelfQuery && (
+        <div data-shelf-results-summary="true" data-shelf-active-filter-count={activeFilterCount}
+          className="pointer-events-auto flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto overscroll-x-contain py-1 [scrollbar-width:none]">
+          {chips.map(({ label, remove }, index) => (
+            <button type="button" key={index + label} aria-label={label + ' 제거'} onClick={remove}
+              className="app-reader-menu-surface relative flex h-9 max-w-full shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold shadow-lg">
+              <span className="truncate">{label}</span><X size={14} aria-hidden="true" className="shrink-0" />
+            </button>
+          ))}
+          {!showSearch && <button type="button" data-shelf-clear-filter="true" aria-label="검색 및 필터 초기화"
+            onClick={clearShelfQuery} className="app-reader-menu-surface relative flex h-9 shrink-0 items-center gap-1 rounded-full border px-3 text-xs font-semibold">
+            {filteredBooks.length}권 · 초기화
+          </button>}
+        </div>
+      )}
+      <LibraryFilterButton dockStyle={settings.shelfDockStyle} active={sortMode !== 'recent' || activeFilterCount > 0}
+        data-shelf-filter-control="true" title={filterTitle} aria-label={filterTitle}
+        aria-haspopup="dialog" onClick={() => setShowFilter(true)} />
+    </div>
+  );
 
   return (
     <div
@@ -428,15 +472,13 @@ export const Shelf: React.FC<ShelfProps> = ({
         onCancelSync={() => fileUploaderRef.current?.cancelUpload()}
         userEmail={userEmail}
         searchKeyword={searchKeyword}
-        sortMode={sortMode}
-        activeFilterCount={activeFilterCount}
+        filterRow={filterRow}
         viewMode={viewMode}
         dockStyle={settings.shelfDockStyle}
         onToggleCloud={onToggleCloud}
         onLogin={onLogin}
         onLogout={onLogout}
         setShowSearch={setShowSearch}
-        onShowFilters={() => setShowFilter(true)}
         onToggleViewMode={toggleViewMode}
         onSettings={() => open('settings')}
         onManage={() => open('offline')}
@@ -458,48 +500,6 @@ export const Shelf: React.FC<ShelfProps> = ({
         isCloudTokenValid={isCloudTokenValid}
         onCloudAuthExpired={handleCloudAuthExpired}
       />
-
-      {hasActiveShelfQuery && (
-        <div
-          data-shelf-results-summary="true"
-          data-shelf-active-filter-count={activeFilterCount}
-          className="max-w-7xl mx-auto px-6 pt-4 pb-0"
-        >
-          <div className="flex flex-wrap items-center gap-2 text-sm text-slate-400">
-            {searchKeyword ? (
-              <>
-                <span className="text-accent-400 font-bold">&quot;{searchKeyword}&quot;</span>
-                <span>검색 결과</span>
-              </>
-            ) : (
-              <span className="text-accent-400 font-bold">필터 결과</span>
-            )}
-            {activeFilterCount > 0 && (
-              <span
-                data-shelf-active-filters="true"
-                className="rounded-md bg-accent-500/10 px-2 py-0.5 text-xs font-bold text-accent-400"
-              >
-                필터 {activeFilterCount}개
-              </span>
-            )}
-            <span className="bg-white/10 px-2 py-0.5 rounded-md text-xs font-bold text-white">
-              {filteredBooks.length}
-            </span>
-            <span className="text-xs">
-              {visibleBooks.length}개 표시
-            </span>
-            <button
-              type="button"
-              data-shelf-clear-filter="true"
-              aria-label="검색 및 필터 초기화"
-              onClick={clearShelfQuery}
-              className="ml-auto whitespace-nowrap text-xs font-bold text-slate-500 hover:text-white uppercase tracking-wider"
-            >
-              Clear Filter
-            </button>
-          </div>
-        </div>
-      )}
 
       <main data-shelf-content="true" className="max-w-7xl mx-auto px-6 pt-3 pb-8">
         {filteredBooks.length > 0 ? (
@@ -571,6 +571,8 @@ export const Shelf: React.FC<ShelfProps> = ({
 
       {showSearch && (
         <ShelfSearchModal
+          filterRow={filterRow}
+          filterOpen={showFilter}
           dockStyle={settings.shelfDockStyle}
           themeBackgroundColor={themeBackgroundColor}
           onClose={() => setShowSearch(false)}

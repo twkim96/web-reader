@@ -3156,7 +3156,9 @@ try {
     const settingsFrame = document.querySelector(settingsSelector);
     settingsFrame?.querySelector('[data-settings-panel="behavior"]')?.click();
     await window.__regressionNextFrame();
-    const navButtons = settingsFrame?.querySelectorAll('[data-reader-settings-navigation] button') ?? [];
+    settingsFrame?.querySelector('[data-reader-settings-navigation] button[aria-expanded="false"]')?.click();
+    await window.__regressionNextFrame();
+    const navButtons = settingsFrame?.querySelectorAll('[data-reader-settings-navigation] button[aria-pressed]') ?? [];
     const scrollModeButton = [...navButtons]
       .find((button) => button.textContent?.trim() === '스크롤');
     scrollModeButton?.click();
@@ -4855,7 +4857,7 @@ try {
   assert.equal(settingsModalHeader.close, true, JSON.stringify(settingsModalHeader));
   assert.equal(settingsModalHeader.divider, '0px', JSON.stringify(settingsModalHeader));
   assert.ok(
-    settingsModalHeader.navigationGap >= 19 && settingsModalHeader.navigationGap <= 21,
+    Math.abs(settingsModalHeader.navigationGap) <= 1,
     JSON.stringify(settingsModalHeader),
   );
   assert.ok(

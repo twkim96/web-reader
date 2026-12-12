@@ -1244,9 +1244,14 @@ test('shelf actions continue through personal tabs and search grows above its in
   await expect(input).toBeFocused();
   await expect(shelf).toBeHidden();
   const close = page.getByRole('button', { name: '검색 닫기' });
+  const searchFilter = page.locator('[data-shelf-search-modal] [data-shelf-filter-control]');
   await input.press('Shift+Tab');
+  await expect(searchFilter).toBeFocused();
+  await searchFilter.press('Shift+Tab');
   await expect(close).toBeFocused();
   await close.press('Tab');
+  await expect(searchFilter).toBeFocused();
+  await searchFilter.press('Tab');
   await expect(input).toBeFocused();
   const bar = page.getByRole('search');
   expect(await material(bar)).toEqual(original);
@@ -1298,7 +1303,7 @@ test('Back dismisses library panels without changing the catalog query, route or
   await expect(page.getByRole('heading', { name: '홈', exact: true })).toBeVisible();
 });
 
-bookTest('removing a local copy updates resume, guest reading list and shelf without reloading', async ({ page }) => {
+async function seedReadingPosition(page: Page) {
   await page.goto('/');
   await page.getByRole('button', { name: '샘플 도서를 추가', exact: true }).click();
   const card = page.locator('[data-shelf-book-id]').first();
@@ -1320,6 +1325,47 @@ bookTest('removing a local copy updates resume, guest reading list and shelf wit
     db.close();
   }, id);
   await page.reload();
+  return id;
+}
+
+bookTest('shelf and catalog put filters above resume and drop them to the search bar while searching', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  await seedReadingPosition(page);
+  const tap = (name: string) => page.getByRole('button', { name, exact: true }).click();
+  const resume = page.getByRole('button', { name: /이어 읽기/ });
+  const filter = page.locator('.library-filter-button');
+  const dock = page.locator('[data-shelf-bottom-dock]');
+  const above = async (upper: Locator, lower: Locator) => {
+    const box = (await upper.boundingBox())!;
+    expect(box.y + box.height).toBeLessThan((await lower.boundingBox())!.y);
+  };
+  for (const shelf of [true, false]) {
+    if (!shelf) { await tap('탐색'); await tap('도서'); }
+    await expect(resume).toBeVisible();
+    await above(filter, resume);
+    await above(resume, dock);
+    await tap(shelf ? 'Search Books' : '검색');
+    await expect(resume).toBeHidden();
+    await above(filter, page.getByRole('search'));
+    if (shelf) {
+      await filter.click();
+      await page.locator('[data-shelf-filter-format="epub"]').click();
+      await page.locator('[data-shelf-filter-apply]').click();
+      await expect(page.getByRole('search')).toBeVisible();
+    }
+    await tap('검색 닫기');
+    await expect(resume).toBeVisible();
+    if (shelf) {
+      const chip = page.getByRole('button', { name: 'EPUB 제거' });
+      await above(chip, resume);
+      await chip.click();
+      await expect(chip).toHaveCount(0);
+    }
+  }
+});
+
+bookTest('removing a local copy updates resume, guest reading list and shelf without reloading', async ({ page }) => {
+  const id = await seedReadingPosition(page);
   await page.getByRole('button', { name: '탐색', exact: true }).click();
   const resume = page.getByRole('button', { name: /이어 읽기/ });
   await expect(resume).toBeVisible();

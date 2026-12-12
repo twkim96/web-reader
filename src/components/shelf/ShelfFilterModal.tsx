@@ -42,21 +42,21 @@ type Props = {
   onClose: () => void;
 };
 
-const sourceOptions: Array<{ id: ShelfSourceFilter; label: string }> = [
+export const sourceOptions: Array<{ id: ShelfSourceFilter; label: string }> = [
   { id: 'series', label: '시리즈' },
   { id: 'kakao', label: '카카오' },
   { id: 'novelpia', label: '노벨피아' },
   { id: 'none', label: '없음(기타)' },
 ];
 
-const formatOptions: Array<{ id: ShelfFormatFilter; label: string }> = [
+export const formatOptions: Array<{ id: ShelfFormatFilter; label: string }> = [
   { id: 'txt', label: 'TXT' },
   { id: 'epub', label: 'EPUB' },
   { id: 'pdf', label: 'PDF' },
   { id: 'zip', label: 'ZIP' },
 ];
 
-const sortOptions: Array<{
+export const sortOptions: Array<{
   id: ShelfSortMode;
   label: string;
   icon: typeof Clock3;

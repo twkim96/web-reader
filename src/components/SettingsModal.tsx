@@ -1,6 +1,6 @@
 // src/components/SettingsModal.tsx
 import React, { useState } from 'react';
-import { ChevronDown, Languages, RotateCcw, Minus, Plus } from 'lucide-react';
+import { Check, ChevronDown, Languages, RotateCcw, Minus, Plus } from 'lucide-react';
 import type {
   AnnotationPaletteItem,
   HighlightColorId,
@@ -17,7 +17,6 @@ import {
 import { clampReaderMarginStep } from '../lib/readerSpacing';
 import { ReaderModalFrame } from './reader/ReaderModalFrame';
 import { MenuSheetHeader } from './MenuSheetHeader';
-import { useMouseDragScroll } from '../hooks/useMouseDragScroll';
 import { getHighlightColor } from '../lib/annotationPolicy';
 import {
   ANNOTATION_PALETTE_LABEL_MAX_LENGTH,
@@ -35,6 +34,37 @@ const fonts = [
   ['ridi', '리디 바탕'], ['chosunIlboMyungjo', '조선 명조'],
   ['chosunGu', '조선 굴림'], ['gowunBatang', '고운바탕'], ['gowunDodum', '고운돋움'],
 ] as const;
+
+function SettingChoices<T extends string>({ label, options, value, onSelect, border, fontOptions }: {
+  label: string;
+  options: readonly { value: T; label: string }[];
+  value: string;
+  onSelect: (value: T) => void;
+  border: string;
+  fontOptions?: boolean;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const current = options.find(option => option.value === value) ?? options[0];
+  return <>
+    <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}
+      className="flex min-h-12 w-full items-center justify-between gap-2 text-sm">
+      <span>{label}</span>
+      <span className="flex items-center gap-1 font-semibold">{current.label}
+        <ChevronDown size={15} className={expanded ? 'rotate-180' : '-rotate-90'} />
+      </span>
+    </button>
+    {expanded && <div data-reader-font-options={fontOptions} role="group" aria-label={label + ' 선택'} className="pl-3">
+      {options.map(option => (
+        <button key={option.value} type="button" aria-pressed={option.value === current.value}
+          onClick={() => onSelect(option.value)}
+          className={`flex min-h-11 w-full items-center justify-between border-t ${border} px-1 text-sm hover:text-accent-500`}>
+          {option.label}
+          {option.value === current.value && <Check size={18} aria-hidden="true" />}
+        </button>
+      ))}
+    </div>}
+  </>;
+}
 
 interface SettingsModalProps {
   settings: ViewerSettings;
@@ -61,7 +91,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onResetPalette,
 }) => {
   const [screenOptions, setScreenOptions] = useState(false);
-  const [showFonts, setShowFonts] = useState(false);
   const behavior = isFixedLayout || screenOptions;
   const [showAdvancedSizing, setShowAdvancedSizing] = useState(false);
   const [showAnnotationPalette, setShowAnnotationPalette] = useState(false);
@@ -74,7 +103,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     onUpdateSettings({ fontSize, lineHeight, fontFamily, paragraphSpacing, horizontalMarginStep, verticalMarginStep, firstLineIndent, koreanWordWrap });
   };
   const toggleAdvancedSizing = () => setShowAdvancedSizing((current) => !current);
-  const fontDragHandlers = useMouseDragScroll();
   const paragraphSpacing = settings.paragraphSpacing ?? 1;
   const horizontalMarginStep = clampReaderMarginStep(settings.horizontalMarginStep);
   const verticalMarginStep = clampReaderMarginStep(settings.verticalMarginStep);
@@ -199,7 +227,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       theme={theme}
       onClose={onClose}
       size="content"
-      className="font-sans sm:h-[36rem] max-h-[85dvh] p-0 flex flex-col"
+      className="font-sans h-[36rem] max-h-[85dvh] p-0 flex flex-col"
     >
       <MenuSheetHeader kind="settings" title="읽기 설정" closeLabel="리더 설정 닫기" onClose={onClose}
         borderClass={theme.border} secondaryClass={theme.secondary} />
@@ -213,29 +241,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           ))}
         </div>
       )}
-      <div key={String(behavior)} data-reader-settings-content="true" className="min-h-0 overflow-y-auto overscroll-contain px-5 pb-4 sm:px-6">
+      <div key={String(behavior)} data-reader-settings-content="true" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4 sm:px-6">
         {!isFixedLayout && <div hidden={behavior}>
-          <button type="button" aria-expanded={showFonts} onClick={() => setShowFonts(value => !value)}
-            className="flex min-h-12 w-full items-center justify-between gap-2 text-sm">
-            <span>글꼴</span>
-            <span className="flex items-center gap-1 font-semibold">{fonts.find(([key]) => key === settings.fontFamily)?.[1] ?? '리디 바탕'}
-              <ChevronDown size={15} className={showFonts ? 'rotate-180' : ''} />
-            </span>
-          </button>
-          <div hidden={!showFonts}>
-            <div {...fontDragHandlers} data-reader-font-options="true" className="app-font-options flex flex-nowrap items-center justify-start gap-2 overflow-x-auto overscroll-x-contain py-1.5">
-              {fonts.map(([f, label]) => (
-                <button
-                  key={f}
-                  aria-pressed={settings.fontFamily === f}
-                  onClick={() => onUpdateSettings({ fontFamily: f })}
-                  className={`${optionBtnStyle} shrink-0 whitespace-nowrap ${settings.fontFamily === f ? 'bg-accent-600 text-white' : ''}`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
+          <SettingChoices label="글꼴" fontOptions border={theme.border} value={settings.fontFamily}
+            options={fonts.map(([value, label]) => ({ value, label }))}
+            onSelect={fontFamily => onUpdateSettings({ fontFamily })} />
           {renderStepperRow({
             label: '글자 크기', value: settings.fontSize,
             decreaseLabel: '글자 크기 줄이기', increaseLabel: '글자 크기 늘리기',
@@ -297,23 +307,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <RotateCcw size={14} />기본값으로 복원
           </button>
         </div>}
-        <div hidden={!behavior} className="space-y-4 pt-5">
-          <div data-reader-settings-navigation="true">
-            <label className={labelStyle}>열람방식</label>
-            <div className="flex flex-wrap items-center justify-start gap-2 pt-1.5">
-              {navOptions.map(opt => (
-                <button
-                  key={opt.value}
-                  aria-pressed={selectedNavMode === opt.value}
-                  onClick={() => onUpdateSettings({ navMode: opt.value })}
-                  className={`${optionBtnStyle} uppercase ${selectedNavMode === opt.value ? 'bg-accent-600 text-white' : ''}`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
+        <div hidden={!behavior} className="space-y-4">
+          <div data-reader-settings-navigation="true" className={`border-b ${theme.border}`}>
+            <SettingChoices label="열람방식" border={theme.border} value={selectedNavMode}
+              options={navOptions} onSelect={navMode => onUpdateSettings({ navMode })} />
           </div>
-
           <div>{tapAreaControls}</div>
           <div data-reader-settings-toggle-group="true" className="space-y-3">
             <label
