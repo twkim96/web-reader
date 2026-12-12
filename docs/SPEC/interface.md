@@ -52,7 +52,7 @@ Google 계정 로그인을 시작하면 배경 입력과 스크롤을 막고 중
 
 EPUB·TXT에서는 글자와 간격 탭에서 **첫 줄 들여쓰기**(책 기본 / 없음 / 한 글자)와 **한글 줄바꿈**(책 기본 / 글자 단위 / 단어 유지)을 따로 선택합니다. 두 설정 모두 기본값은 책 기본이며, 책의 기존 서식을 덮어쓰지 않습니다. 한 글자는 본문 단락의 첫 줄만 한 글자 폭만큼 들여씁니다. 단어 유지는 띄어쓰기 단위를 먼저 다음 줄로 넘기고, 한 줄보다 긴 단어는 줄 안에서 나눕니다. 선택은 이 브라우저에 저장되며 책 파일이나 본문 문자는 바꾸지 않습니다.
 
-리더 설정의 크기 상세 펼침은 기존 구분선과 작은 화살표 형태에 포인트색만 적용합니다. 펼침과 헤더 액션의 포인트색은 현재 화면의 `--accent-500`을 직접 참조해 상위 화면에서 계산된 색을 상속하지 않습니다. 글꼴과 열람방식은 행에 현재 값을 표시합니다. 행을 누르면 아래로 선택 목록이 펼쳐지며 항목 사이에 구분선을 두고 현재 값 오른쪽에 체크를 표시합니다.
+글자 크기·간격에는 별도 상세 펼침이 없습니다. 글꼴과 열람방식은 행에 현재 값을 표시합니다. 행을 누르면 아래로 세로 선택 목록이 펼쳐지며 항목 사이에 구분선을 두고 현재 값 오른쪽에 체크를 표시합니다. 탭을 바꾸면 새 탭의 목록은 접힌 상태로 시작합니다.
 
 [자동읽기](annotations-and-tools.md#자동읽기)는 모바일에서도 중앙 배치를 사용하는 컴팩트한 텍스트 모달입니다. 설정 폰트의 큰 단어 표시와 조밀한 컨트롤 간격을 사용하며, 공통 `MenuSheetHeader`·메뉴 재질·액션·강조 버튼 스타일로 기존 테마를 따릅니다. 복기 옵션 영역과 하단 사용 설명은 표시하지 않습니다. 배경 blur와 공통 포커스 잠금/복귀를 사용하며 작은 화면에서는 모달 내부를 스크롤합니다.
 
@@ -78,4 +78,5 @@ PDF·이미지 도서 확대·pan은 투명 interaction overlay를 사용합니�
 
 - 공통 스타일: `src/app/globals.css`, `src/lib/themeUtils.ts`, `src/lib/constants.ts`, `src/app/layout.tsx`
 - UI: `ReaderModalFrame`, `MenuSheetHeader`, `ShelfSearchModal`, `ReaderToolbar`, `src/components/EpubReader.tsx`의 interaction overlay
+- 읽기 설정: [SettingsModal.tsx](../../src/components/SettingsModal.tsx)의 `SettingChoices`, [설정 화면 검사](../../tests/e2e/readerSettingsLayout.spec.ts), [단락 흐름 검사](../../tests/e2e/readerParagraphFlow.spec.ts)
 - 검증: `npm run test:shelf-ui`, `npm run test:browser:ci` 및 기기별 시각 확인. 순수 문구/스타일 변경에는 값을 복사한 새 테스트를 추가하지 않습니다.
