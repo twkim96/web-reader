@@ -29,14 +29,14 @@ export function LibraryActions({ account, onManage, onSettings, onProfile, onSta
   );
   return <>
     <div role="group" aria-label="서재 바로가기" data-shelf-mobile-layout-controls="true"
-      className="shelf-mobile-header-pill pointer-events-auto flex h-11 shrink-0 items-center px-1 [&>button]:relative [&>button]:grid [&>button]:size-10 [&>button]:place-items-center [&>button]:rounded-full [&>button:hover]:bg-current/10">
+      className="shelf-mobile-header-pill pointer-events-auto flex h-12 shrink-0 items-center gap-0.5 px-1 md:h-14 md:gap-1 md:px-2 md:[&>button]:size-11 md:[&>button>svg:first-child]:size-[26px] [&>button]:relative [&>button]:grid [&>button]:size-10 [&>button]:place-items-center [&>button]:rounded-full [&>button:hover]:bg-current/10">
       <button type="button" data-shelf-auth-control="true" aria-label="계정 정보" title={status}
         onClick={() => dialog.current?.showModal()}>
-        <UserRound size={21} className={isGuest ? '' : 'text-accent-500'} />
+        <UserRound size={23} className={isGuest ? '' : 'text-accent-500'} />
         {!isGuest && <Badge size={14} className="absolute right-0.5 bottom-1 rounded bg-[var(--viewer-theme-bg)] text-accent-500" />}
       </button>
-      <button type="button" aria-label="오프라인 도서" title="Manage Offline Books" onClick={onManage}><HardDrive size={20} /></button>
-      <button type="button" aria-label="사이트 설정" title="Change Theme" onClick={onSettings}><Settings size={20} /></button>
+      <button type="button" aria-label="오프라인 도서" title="Manage Offline Books" onClick={onManage}><HardDrive size={23} /></button>
+      <button type="button" aria-label="사이트 설정" title="Change Theme" onClick={onSettings}><Settings size={23} /></button>
     </div>
     <dialog ref={dialog} aria-label="계정 정보" className="pointer-events-auto m-auto w-[min(90vw,22rem)] rounded-3xl bg-[var(--viewer-theme-bg)] p-5 text-[var(--viewer-theme-text)] shadow-xl backdrop:bg-black/50"
       onClick={event => { if (event.target === event.currentTarget) dialog.current?.close(); }}>

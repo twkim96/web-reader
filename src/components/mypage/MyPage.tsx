@@ -688,7 +688,7 @@ export function MyPage(props: Props) {
   const loading = tab === 'discover' ? !catalog && !catalogError : wishlist.loading;
   const headerActionPosition = compactMenu ? '' : 'translate-y-[calc(-1.625rem_-_var(--mypage-title-height)/2)]';
   const headerActionMotion = 'motion-safe:transition-[translate,background-color] motion-safe:duration-200';
-  const headerButton = 'flex size-11 items-center justify-center rounded-full hover:bg-current/10';
+  const headerButton = 'flex h-12 w-11 md:h-14 items-center justify-center rounded-full hover:bg-current/10';
   const title = bookId ? '도서 상세정보' : showRecommendationList ? tabLabels.recommendations : '마이페이지';
   const closeRecommendations = () => {
     if (window.history.state?.myPageRecommendationsFromHome) window.history.back();
@@ -719,7 +719,7 @@ export function MyPage(props: Props) {
     return (
       <button key={firstTab} type="button" aria-current={selected ? 'page' : undefined}
         onClick={() => firstTab === 'discover' ? showCatalog() : navigate(selected && !showRecommendationList ? tab : firstTab)}
-        className={`flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 whitespace-nowrap px-1 text-[11px] transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-500 sm:min-h-11 sm:flex-row sm:gap-1.5 sm:rounded-xl sm:px-2.5 sm:text-sm ${selected ? 'font-semibold text-accent-500 sm:bg-accent-500/10' : 'font-medium opacity-65 hover:bg-current/5 hover:opacity-100'}`}>
+        className={`flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 whitespace-nowrap px-1 text-[11px] transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-500 sm:min-h-12 md:min-h-14 sm:flex-row sm:gap-1.5 sm:rounded-xl sm:px-2.5 sm:text-sm ${selected ? 'font-semibold text-accent-500 sm:bg-accent-500/10' : 'font-medium opacity-65 hover:bg-current/5 hover:opacity-100'}`}>
         <Icon size={19} aria-hidden="true" className="shrink-0" />
         <span>{label}</span>
       </button>
@@ -798,29 +798,31 @@ export function MyPage(props: Props) {
   };
 
   return (
-    <div data-my-page="true" className={`min-h-dvh [--mypage-title-height:4.8rem] [--mypage-title-half:calc(var(--mypage-title-height)/2)] [--mypage-connect-width:2.75rem]`} style={{ ...themeVariables, backgroundColor: 'var(--viewer-theme-bg)', color: 'var(--viewer-theme-text)' }}>
+    <div data-my-page="true" className={`min-h-dvh [--mypage-title-height:4.8rem] [--mypage-title-half:calc(var(--mypage-title-height)/2)] [--mypage-actions-space:9.5rem] md:[--mypage-actions-space:12rem]`} style={{ ...themeVariables, backgroundColor: 'var(--viewer-theme-bg)', color: 'var(--viewer-theme-text)' }}>
       <header ref={titleRow} className="hidden sm:block">
-        <div className="mx-auto flex h-[var(--mypage-title-height)] max-w-5xl items-center pl-[5.25rem] pr-[calc(8rem+var(--mypage-connect-width))]">
+        <div className="mx-auto flex h-[var(--mypage-title-height)] max-w-5xl items-center pl-[5.25rem] pr-[var(--mypage-actions-space)]">
           <h1 className="text-[1.4375rem] leading-8 font-semibold tracking-tight">{title}</h1>
         </div>
       </header>
       <div className="pointer-events-none sticky top-0 z-30 -mt-[var(--mypage-title-half)] hidden pt-[var(--mypage-title-half)] sm:block">
         <div data-mypage-menu={compactMenu ? 'compact' : 'expanded'}
-          className={`pointer-events-auto bg-[var(--viewer-theme-bg)] motion-safe:transition-[translate] motion-safe:duration-200 ${compactMenu ? '-translate-y-[var(--mypage-title-half)]' : ''}`}>
+          className={`relative pointer-events-auto bg-[var(--viewer-theme-bg)] motion-safe:transition-[translate] motion-safe:duration-200 ${compactMenu ? '-translate-y-[var(--mypage-title-half)]' : ''}`}>
           <div className="relative mx-auto max-w-5xl px-5 py-1 sm:px-8">
             <div className={`absolute left-8 top-1 ${headerActionMotion} ${headerActionPosition}`}>{backButton}</div>
-            <div className={`absolute right-8 top-1 z-10 ${headerActionMotion} ${headerActionPosition}`}>{shortcuts}</div>
             {compactMenu && (
-              <span aria-hidden="true" data-mypage-header-divider className="pointer-events-none absolute right-[calc(7.5rem+var(--mypage-connect-width))] top-4.5 h-4 w-px bg-current/25" />
+              <span aria-hidden="true" data-mypage-header-divider className="pointer-events-none absolute right-[var(--mypage-actions-space)] top-5 md:top-6 h-4 w-px bg-current/25" />
             )}
-            <nav aria-label="마이페이지 메뉴" className={`flex gap-1 motion-safe:transition-[margin] motion-safe:duration-200 ${compactMenu ? 'ml-[3.25rem] mr-[calc(6rem+var(--mypage-connect-width))]' : ''}`}>
+            <nav aria-label="마이페이지 메뉴" className={`flex gap-1 motion-safe:transition-[margin] motion-safe:duration-200 ${compactMenu ? 'ml-[3.25rem] mr-[calc(var(--mypage-actions-space)-1.5rem)]' : ''}`}>
               {mainItems}
             </nav>
+          </div>
+          <div className={`pointer-events-none absolute inset-x-0 top-1 z-10 mx-auto flex max-w-7xl justify-end px-2 md:px-6 ${headerActionMotion} ${compactMenu ? '' : 'translate-y-[calc(0.25rem_-_var(--mypage-title-height))]'}`}>
+            {shortcuts}
           </div>
         </div>
       </div>
       <header data-mypage-mobile-header className="sticky top-0 z-30 bg-[var(--viewer-theme-bg)] pt-[env(safe-area-inset-top)] sm:hidden">
-        <div className="flex h-14 items-center justify-between gap-2 px-3">
+        <div className="flex h-16 items-center justify-between gap-2 pl-4 pr-2">
           {(bookId || showRecommendationList) && backButton}
           <h1 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight">{mobileTitle}</h1>
           {shortcuts}
@@ -857,7 +859,7 @@ export function MyPage(props: Props) {
           </nav>
         )}
         {showSectionTabs && (
-          <nav aria-label={`${activeGroup?.label} 메뉴`} className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 mb-6 flex flex-wrap gap-x-5 bg-[var(--viewer-theme-bg)] sm:top-[3.25rem] sm:mb-8 sm:gap-x-7">
+          <nav aria-label={`${activeGroup?.label} 메뉴`} className="sticky top-[calc(4rem+env(safe-area-inset-top))] z-20 mb-6 flex flex-wrap gap-x-5 bg-[var(--viewer-theme-bg)] sm:top-14 md:top-16 sm:mb-8 sm:gap-x-7">
             {sectionTabs.map(({ id, label, selected, select }) => (
               <button key={id} type="button" onClick={select} aria-current={selected ? (tab === 'browse' ? 'true' : 'page') : undefined}
                 className={`min-h-11 whitespace-nowrap border-b-2 px-1 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-accent-500 ${selected ? 'border-accent-500 font-semibold text-accent-500' : 'border-transparent opacity-65 hover:opacity-100'}`}>
