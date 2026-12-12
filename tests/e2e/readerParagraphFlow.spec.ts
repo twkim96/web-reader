@@ -58,7 +58,6 @@ for (const format of ['epub', 'txt'] as const) {
       const settings = page.getByRole('button', { name: '설정', exact: true });
       if (!await settings.isVisible()) await page.locator('[data-reader-content]').click({ position: { x: 190, y: 350 } });
       await settings.click();
-      await page.getByRole('button', { name: '글자 크기 상세 펼치기', exact: true }).click();
     };
     const indent = page.getByRole('group', { name: '첫 줄 들여쓰기' });
     const wrap = page.getByRole('group', { name: '한글 줄바꿈' });

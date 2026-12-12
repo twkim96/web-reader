@@ -372,9 +372,6 @@ html[data-viewer-menu-style='glass'] .app-dialog-backdrop,
 .app-dialog-content { max-width: 36rem; }
 .app-dialog-search { max-width: 42rem; }
 
-.app-size-disclosure {
-  color: var(--accent-500, var(--color-sky-500));
-}
 .app-menu-sheet-header-actions button {
   display: flex;
   align-items: center;

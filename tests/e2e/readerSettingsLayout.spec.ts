@@ -35,20 +35,8 @@ test('reader fonts expand into a vertical list and selected local font reaches t
   const settings = page.getByRole('button', { name: '설정', exact: true });
   if (!await settings.isVisible()) await page.locator('[data-reader-content]').click({ position: { x: 150, y: 350 } });
   await settings.click();
-  const disclosure = page.getByRole('button', { name: '글자 크기 상세 펼치기', exact: true });
-  // Accent tokens may be scoped to the reader rather than the document root.
-  // Both the control and its currentColor SVG must follow that local theme.
-  const reader = page.locator('[data-reader-shell]');
-  const savedStyle = await reader.getAttribute('style');
-  for (const color of ['rgb(225, 29, 72)', 'rgb(212, 175, 55)']) {
-    await reader.evaluate((element, accent) => (element as HTMLElement).style.setProperty('--accent-500', accent), color);
-    await expect(disclosure).toHaveCSS('color', color);
-    await expect(disclosure.locator('svg')).toHaveCSS('stroke', color);
-  }
-  await reader.evaluate((element, style) => {
-    if (style === null) element.removeAttribute('style');
-    else element.setAttribute('style', style);
-  }, savedStyle);
+  await expect(page.getByRole('button', { name: /글자 크기 상세/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '단락 간격 늘리기' })).toBeVisible();
   await page.getByRole('button', { name: /^글꼴/ }).click();
   const row = page.locator('[data-reader-font-options]');
   await expect(row.locator('button')).toHaveText(['리디 바탕', '조선 명조', '조선 굴림', '고운바탕', '고운돋움']);
@@ -75,8 +63,6 @@ test('reader fonts expand into a vertical list and selected local font reaches t
     await doc.fonts.ready;
     return [...doc.fonts].some(font => font.family.includes('ChosunGu') && font.status === 'loaded');
   }), { timeout: 30000 }).toBe(true);
-  await page.getByRole('button', { name: '글자 크기 상세 펼치기', exact: true }).click();
-  await expect(page.getByRole('button', { name: '글자 크기 상세 접기', exact: true })).toHaveAttribute('aria-expanded', 'true');
   await page.getByRole('button', { name: '글자 크기 늘리기', exact: true }).click();
   await page.getByRole('button', { name: '리더 설정 닫기', exact: true }).click();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('viewer_settings')!).fontFamily)).toBe('chosunGu');
@@ -150,7 +136,6 @@ test('Korean spacing controls apply and persist seven levels without texturing d
     const open = page.getByRole('button', { name: '설정', exact: true });
     if (!await open.isVisible()) await page.locator('[data-reader-content]').click({ position: { x: 180, y: 300 } });
     await open.click();
-    await page.getByRole('button', { name: '글자 크기 상세 펼치기', exact: true }).click();
   };
   await openSettings();
   const dialog = page.getByRole('dialog', { name: '리더 설정', exact: true });

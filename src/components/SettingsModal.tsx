@@ -92,7 +92,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 }) => {
   const [screenOptions, setScreenOptions] = useState(false);
   const behavior = isFixedLayout || screenOptions;
-  const [showAdvancedSizing, setShowAdvancedSizing] = useState(false);
   const [showAnnotationPalette, setShowAnnotationPalette] = useState(false);
   const [showLanguageTools, setShowLanguageTools] = useState(false);
   const labelStyle = "text-xs font-semibold block text-left mb-1 app-menu-secondary";
@@ -102,7 +101,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     const { fontSize, lineHeight, fontFamily, paragraphSpacing, horizontalMarginStep, verticalMarginStep, firstLineIndent, koreanWordWrap } = defaultSettings;
     onUpdateSettings({ fontSize, lineHeight, fontFamily, paragraphSpacing, horizontalMarginStep, verticalMarginStep, firstLineIndent, koreanWordWrap });
   };
-  const toggleAdvancedSizing = () => setShowAdvancedSizing((current) => !current);
   const paragraphSpacing = settings.paragraphSpacing ?? 1;
   const horizontalMarginStep = clampReaderMarginStep(settings.horizontalMarginStep);
   const verticalMarginStep = clampReaderMarginStep(settings.verticalMarginStep);
@@ -204,20 +202,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       })}
     </>
   );
-  const renderSizeDisclosureToggle = () => (
-    <button
-      type="button"
-      aria-expanded={showAdvancedSizing}
-      aria-label={showAdvancedSizing ? '글자 크기 상세 접기' : '글자 크기 상세 펼치기'}
-      onClick={toggleAdvancedSizing}
-      className="app-size-disclosure flex w-full items-center gap-2 py-1 transition-opacity active:opacity-70"
-    >
-      <span className="h-px flex-1 bg-current/15" />
-      <ChevronDown size={14} className={`shrink-0 transition-transform ${showAdvancedSizing ? 'rotate-180' : 'rotate-0'}`} />
-      <span className="h-px flex-1 bg-current/15" />
-    </button>
-  );
-
   return (
     <ReaderModalFrame
       ariaLabel="리더 설정"
@@ -275,8 +259,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             onDecrease: () => onUpdateSettings({ horizontalMarginStep: clampReaderMarginStep(horizontalMarginStep - 1) }),
             onIncrease: () => onUpdateSettings({ horizontalMarginStep: clampReaderMarginStep(horizontalMarginStep + 1) }),
           })}
-          {renderSizeDisclosureToggle()}
-          {showAdvancedSizing && <div className="space-y-3">
+          <div className="space-y-3">
             {renderStepperRow({
               label: '단락 간격',
               value: paragraphSpacing.toFixed(1),
@@ -302,7 +285,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
             {textChoice('첫 줄 들여쓰기', 'firstLineIndent', [['book', '책 기본'], ['none', '없음'], ['one-em', '한 글자']])}
             {textChoice('한글 줄바꿈', 'koreanWordWrap', [['book', '책 기본'], ['syllable', '글자 단위'], ['word', '단어 유지']])}
-          </div>}
+          </div>
           <button type="button" onClick={resetTypography} className="mt-2 flex min-h-10 items-center gap-2 text-xs font-medium opacity-70 hover:opacity-100">
             <RotateCcw size={14} />기본값으로 복원
           </button>
