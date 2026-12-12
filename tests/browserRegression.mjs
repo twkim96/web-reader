@@ -387,7 +387,7 @@ try {
   assert.match(loginDisclosure.text, /현재 탭의 세션 저장소와 메모리/);
   assert.equal(loginDisclosure.confirmLabel, 'Sign in with Google', JSON.stringify(loginDisclosure));
   assert.ok(loginDisclosure.confirmTop < loginDisclosure.noticeTop, JSON.stringify(loginDisclosure));
-  assert.equal(loginDisclosure.noticeFontSize, '10px', JSON.stringify(loginDisclosure));
+  assert.equal(loginDisclosure.noticeFontSize, '12px', JSON.stringify(loginDisclosure));
   assert.deepEqual(loginDisclosure.confirmRect, { width: 180, height: 40 }, JSON.stringify(loginDisclosure));
   assert.deepEqual(loginDisclosure.brandAsset, {
     width: 180,
@@ -864,32 +864,27 @@ try {
   );
   assert.equal(secondPageCount, 100);
 
-  await evaluate(`(() => {
-    window.scrollTo(0, 0);
-    window.__regressionLongTasks = [];
-    const button = [...document.querySelectorAll('button')]
-      .find((node) => node.title === 'Search Books');
-    button?.click();
-    return Boolean(button);
-  })()`);
-  await waitFor(
-    'Boolean(document.querySelector(\'[data-shelf-search-input="true"]\'))',
-    'shelf search modal',
-  );
   const verifyShelfSearchDock = async () => {
-    const layout = await evaluate(`(() => {
-      const search = document.querySelector('[data-shelf-search-input-row]');
-      const dock = document.querySelector('[data-shelf-bottom-dock]');
-      const measure = element => {
-        const style = getComputedStyle(element);
-        return [style.width, style.height, style.borderRadius, style.backgroundColor, style.backdropFilter, style.boxShadow];
-      };
-      return { search: measure(search), dock: measure(dock), close: Boolean(search.querySelector('button[aria-label="검색 닫기"]')) };
+    const measure = selector => evaluate(`(() => {
+      const element = document.querySelector(${JSON.stringify(selector)});
+      const style = getComputedStyle(element);
+      return [style.width, style.height, style.borderRadius, style.backgroundColor, style.backdropFilter, style.boxShadow];
     })()`);
-    assert.deepEqual(layout.search, layout.dock);
-    assert.equal(layout.close, true);
+    const dock = await measure('[data-shelf-bottom-dock]');
+    assert.equal(await evaluate(`(() => {
+      window.scrollTo(0, 0);
+      window.__regressionLongTasks = [];
+      const button = document.querySelector('button[title="Search Books"]');
+      button?.click();
+      return Boolean(button);
+    })()`), true);
+    await waitFor(`Boolean(document.querySelector('[data-shelf-search-input="true"]'))`, 'shelf search modal');
+    assert.deepEqual(await measure('[data-shelf-search-input-row]'), dock);
+    assert.equal(await evaluate(`Boolean(document.querySelector('[data-shelf-search-input-row] button[aria-label="검색 닫기"]'))`), true);
   };
   await verifyShelfSearchDock();
+  await evaluate(`document.querySelector('[data-shelf-search-input-row] button[aria-label="검색 닫기"]').click()`);
+  await waitFor(`Boolean(document.querySelector('[data-shelf-bottom-dock]'))`, 'dock after search');
   await command('Emulation.setDeviceMetricsOverride', {
     width: 320,
     height: 640,
@@ -963,8 +958,7 @@ try {
   assert.ok(searchDurationMs < 2_000, `Search took ${searchDurationMs}ms`);
 
   await evaluate(`(() => {
-    const button = [...document.querySelectorAll('button')]
-      .find((node) => node.textContent?.trim() === 'Clear Filter');
+    const button = document.querySelector('[data-shelf-clear-filter="true"]');
     button?.click();
     return Boolean(button);
   })()`);
