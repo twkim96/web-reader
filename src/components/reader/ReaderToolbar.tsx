@@ -2,7 +2,7 @@
 
 import React from 'react';
 import {
-  BarChart3, Compass, Library,
+  BarChart3,
   Bookmark as BookmarkIcon,
   Info,
   GalleryVertical,
@@ -49,7 +49,6 @@ interface ReaderToolbarProps {
   webtoonMode?: boolean;
   onToggleWebtoonMode?: () => void;
   onBack: () => void;
-  onNavigate: (destination: 'shelf' | 'mypage') => void;
   onOpenSearch: () => void;
   onOpenSettings: () => void;
   onOpenTheme: () => void;
@@ -91,7 +90,6 @@ export const ReaderToolbar: React.FC<ReaderToolbarProps> = ({
   webtoonMode = false,
   onToggleWebtoonMode,
   onBack,
-  onNavigate,
   onOpenSearch,
   onOpenSettings,
   onOpenTheme,
@@ -506,11 +504,16 @@ export const ReaderToolbar: React.FC<ReaderToolbarProps> = ({
             />
           </div>
 
-          <div className={`flex min-h-11 items-stretch rounded-full border ${theme.border} ${surfaceClass} text-xs font-medium shadow-lg [&>button]:flex [&>button]:flex-1 [&>button]:items-center [&>button]:justify-center [&>button]:gap-1`}>
-            <button type="button" onClick={guardMenuClick(() => onNavigate('shelf'))}><Library size={17} />서재</button>
-            <button type="button" onClick={guardMenuClick(() => onNavigate('mypage'))}><Compass size={17} />탐색</button>
-            {!isFixedLayout && <button type="button" onClick={guardMenuClick(onOpenSearch)}><Search size={17} />책 검색</button>}
-          </div>
+          {!isFixedLayout && (
+            <button
+              type="button"
+              onClick={guardMenuClick(onOpenSearch)}
+              className={`relative flex h-[2.8875rem] items-center justify-between rounded-full border ${theme.border} ${surfaceClass} px-[1.125rem] text-[15px] font-medium shadow-[0_12px_30px_rgba(0,0,0,0.2)] transition-opacity hover:opacity-100 md:h-[3.17625rem] md:px-[1.2375rem] md:text-[16.5px]`}
+            >
+              <span>책 검색</span>
+              <Search className="size-6 md:size-[26px]" />
+            </button>
+          )}
 
           <div
             data-reader-toolbar-actions="true"

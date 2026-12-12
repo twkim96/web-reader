@@ -78,12 +78,12 @@ test('real guest book returns to its scrolled My Page list through reader Close 
     await expect.poll(async () => Math.abs((await page.evaluate(() => scrollY)) - y)).toBeLessThan(3);
   }
   const resume = page.getByRole('button', { name: /이어 읽기/ });
-  for (const destination of ['탐색', '서재']) {
-    await resume.click();
-    await expectBody();
-    const target = page.locator('[data-reader-toolbar-menu]').getByRole('button', { name: destination, exact: true });
-    if (!await target.isVisible()) await page.locator('[data-reader-content]').click({ position: { x: 190, y: 350 } });
-    await target.click();
-    await expect(page.getByRole('heading', { name: destination === '탐색' ? '홈' : '서재', exact: true })).toBeVisible();
-  }
+  await resume.click();
+  await expectBody();
+  const toolbar = page.locator('[data-reader-toolbar-menu]');
+  if (!await toolbar.isVisible()) await page.locator('[data-reader-content]').click({ position: { x: 190, y: 350 } });
+  await expect(toolbar.getByRole('button', { name: '책 검색', exact: true })).toBeVisible();
+  await expect(toolbar.getByRole('button', { name: /^(탐색|서재)$/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Close reader' }).click();
+  await expect(list.locator('li')).toHaveCount(80);
 });

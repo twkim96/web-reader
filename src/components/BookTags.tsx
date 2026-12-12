@@ -46,7 +46,8 @@ export function BookTags({ tags, onSearch }: {
   </div>;
 }
 
-export function ExcludedTags({ groups, selected, onChange }: {
+export function ExcludedTags({ groups, selected, onChange, showSelected = true }: {
+  showSelected?: boolean;
   groups: readonly { slotName: string; values: readonly { label: string }[] }[];
   selected: string[];
   onChange: (labels: string[]) => void;
@@ -60,7 +61,7 @@ export function ExcludedTags({ groups, selected, onChange }: {
           <option key={label} value={label}>{label}</option>)}
       </optgroup>)}
     </select>
-    {selected.map(label => <button key={label} type="button" aria-label={`#${label} 제외 해제`}
+    {showSelected && selected.map(label => <button key={label} type="button" aria-label={`#${label} 제외 해제`}
       className="min-h-9 rounded-lg bg-current/5 px-2 font-medium"
       onClick={() => onChange(selected.filter(item => item !== label))}>
       제외 #{label} ×

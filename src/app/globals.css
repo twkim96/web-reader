@@ -546,6 +546,18 @@ html[data-viewer-menu-style] .app-modal-close {
   backdrop-filter: var(--app-menu-reader-filter, blur(18px) saturate(1.18));
 }
 
+@media (width < 640px) {
+  .catalog-search {
+    margin-block-end: 0;
+    bottom: max(calc(4.75rem + env(safe-area-inset-bottom)), calc(var(--keyboard-inset, 0px) + 0.5rem));
+  }
+
+  html[data-viewer-menu-style='glass'] .catalog-search {
+    --app-menu-reader-filter: blur(5px) saturate(90%) contrast(82%);
+    --app-menu-reader-surface: color-mix(in srgb, var(--viewer-theme-bg) 25%, var(--app-menu-dock-surface));
+  }
+}
+
 .viewer-cime-glass {
   color: var(--app-menu-ink, var(--viewer-shelf-glass-ink, var(--viewer-theme-text)));
 }

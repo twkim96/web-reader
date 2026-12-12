@@ -1144,8 +1144,8 @@ test('mobile shelf opens home, catalog keeps filters, and account actions stay a
   expect(uuid).toMatch(/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/);
   await tap('도서');
   const search = page.getByRole('textbox', { name: '도서 제목, 작가 또는 태그 검색' });
-  await page.getByRole('button', { name: /전체 도서.*필터/ }).click();
-  const platform = page.getByRole('combobox', { name: '도서 플랫폼 필터' });
+  await tap('필터');
+  const platform = page.getByLabel('도서 플랫폼 필터');
   await platform.selectOption('series');
   expect((await platform.boundingBox())!.y).toBeLessThan((await search.boundingBox())!.y);
   await search.fill('테스트 도서 12');
@@ -1153,6 +1153,12 @@ test('mobile shelf opens home, catalog keeps filters, and account actions stay a
   await tap('도서');
   await expect(search).toHaveValue('테스트 도서 12');
   await expect(platform).toHaveValue('series');
+  await expect(platform).toBeHidden();
+  const chip = page.getByRole('button', { name: '네이버 시리즈 제거' });
+  await expect(chip).toBeVisible();
+  expect((await chip.boundingBox())!.y).toBeLessThan((await search.boundingBox())!.y);
+  await chip.click();
+  await expect(platform).toHaveValue('');
   await page.getByRole('link', { name: '테스트 도서 12', exact: true }).click();
   await tap('도서 목록으로 돌아가기');
   await expect(search).toHaveValue('테스트 도서 12');

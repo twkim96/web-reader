@@ -292,6 +292,7 @@ export function MyPage(props: Props) {
   const [selectedTags, setSelectedTags] = useState(initialSearch.selectedTags);
   const [openDemotedKey, setOpenDemotedKey] = useState<string | null>(null);
   const discoverySearchRef = useRef<HTMLInputElement>(null);
+  const searchPanel = useRef<HTMLElement>(null);
   const [wishlistSort, setWishlistSort] = useMyPageSort(ownerKey, 'wishlist', wishlistSorts, 'saved');
   const [discoverySort, setDiscoverySort] = useMyPageSort(ownerKey, 'discover', catalogSorts, 'popular');
   const [recommendationSort, setRecommendationSort] = useMyPageSort(ownerKey, 'recommendations', recommendationSorts, 'recommended');
@@ -300,6 +301,23 @@ export function MyPage(props: Props) {
   const [panel, setPanel] = useState<'settings' | 'offline' | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const discovering = tab === 'discover';
+  useLayoutEffect(() => {
+    const panel = searchPanel.current;
+    const viewport = window.visualViewport;
+    if (!panel || !viewport) return;
+    const position = () => {
+      const inset = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+      panel.style.setProperty('--keyboard-inset', inset + 'px');
+      panel.style.setProperty('--visible-height', viewport.height + 'px');
+    };
+    position();
+    viewport.addEventListener('resize', position);
+    viewport.addEventListener('scroll', position);
+    return () => {
+      viewport.removeEventListener('resize', position);
+      viewport.removeEventListener('scroll', position);
+    };
+  }, [discovering, bookId]);
   const showOverview = tab === 'overview';
   const showRecommendationList = tab === 'recommendations';
   const needsWishlist = Boolean(bookId) || showOverview || discovering || tab === 'wishlist'
@@ -604,18 +622,17 @@ export function MyPage(props: Props) {
     return wishlist.entries.map(({ book }) => book).sort(bookOrder[wishlistSort]);
   }, [bookId, tab, wishlist.entries, wishlistSort]);
   const results = discovering ? discoveryResults : wishlistResults;
-  const addTag = (name: string, clearQuery = tagMode) => {
+  const addTag = (name: string, clearQuery = tagMode, focus = true) => {
     if (!name) return;
     setExcludedTags(current => current.filter(label => label !== name));
     setSelectedTags((current) => current.includes(name) ? current : [...current, name]);
     if (clearQuery) setQuery('');
     setVisibleCount(60);
-    discoverySearchRef.current?.focus();
+    if (focus) discoverySearchRef.current?.focus();
   };
   const removeTag = (name: string) => {
     setSelectedTags((current) => current.filter((tag) => tag !== name));
     setVisibleCount(60);
-    discoverySearchRef.current?.focus();
   };
   const openTab = (next: Tab) => {
     const search = emptyDiscoverySearch('');
@@ -708,6 +725,17 @@ export function MyPage(props: Props) {
   const mobileTitle = bookId ? '도서 상세정보' : personal ? '내 정보' : showOverview ? '홈' : discovering ? '도서' : detailLabel;
   const showCatalog = () => navigate('discover', '', currentDiscoverySearch);
   const dockStyle = props.settings?.shelfDockStyle ?? 'glass';
+  const searchSurface = `app-reader-menu-surface relative rounded-full border shadow-lg ${theme.border} ${dockStyle === 'glass' ? 'viewer-cime-glass' : ''}`;
+  const platformName = { series: '네이버 시리즈', kakao: '카카오페이지', novelpia: '노벨피아' }[source];
+  const chips: { label: string; clear: () => void; accessibleName?: string }[] = [
+    ...(platformName ? [{ label: platformName, clear: () => setSource('') }] : []),
+    ...(genre ? [{ label: genre, clear: () => setGenre('') }] : []),
+    ...selectedTags.map(name => ({ label: '#' + name, clear: () => removeTag(name) })),
+    ...excludedTags.map(name => ({
+      label: '제외 #' + name, clear: () => setExcludedTags(tags => tags.filter(tag => tag !== name)),
+      accessibleName: '#' + name + ' 제외 해제',
+    })),
+  ];
   const personalTabs: [Tab, string, boolean][] = [
     ['calendar', '기록', activeGroup?.label === '기록'],
     ['read', '보관', activeGroup?.label === '보관'],
@@ -959,20 +987,15 @@ export function MyPage(props: Props) {
                 {tab === 'wishlist' && <button type="button" onClick={() => openTab('discover')} className="flex min-h-9 shrink-0 items-center gap-1 px-1 text-xs font-semibold text-accent-500"><Plus size={15} aria-hidden="true" />추가</button>}
               </div>
             </div>
-            {discovering && <section aria-label="도서 검색 및 필터"
-              className="fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 mx-auto max-h-[45dvh] w-[94%] max-w-sm space-y-2 overflow-y-auto overscroll-contain rounded-3xl border border-current/10 bg-[var(--viewer-theme-bg)] p-3 shadow-xl sm:static sm:max-h-none sm:w-full sm:max-w-none sm:overflow-visible sm:rounded-none sm:border-0 sm:p-0 sm:shadow-none">
-              <button type="button" className="flex min-h-9 w-full items-center justify-between gap-2 text-xs sm:hidden"
-                aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}>
-                <span className="truncate opacity-70">{[source && ({ series: '시리즈', kakao: '카카오페이지', novelpia: '노벨피아' }[source]), genre, ...excludedTags.map(label => '제외 #' + label)].filter(Boolean).join(' · ') || '전체 도서'}</span>
-                <span className="flex shrink-0 items-center gap-1 font-semibold"><SlidersHorizontal size={16} />필터</span>
-              </button>
-              <div className={`${filtersOpen ? 'block' : 'hidden'} space-y-2 sm:block`}>
+            {discovering && <section ref={searchPanel} aria-label="도서 검색 및 필터"
+              className="catalog-search app-radius-exempt pointer-events-none fixed inset-x-0 z-[81] mx-auto flex w-[94%] max-w-sm flex-col gap-1.5 sm:static sm:w-full sm:max-w-none sm:gap-2.5">
+              <div className={`${filtersOpen ? 'block' : 'hidden'} pointer-events-auto space-y-2 sm:block max-sm:max-h-[min(40dvh,calc(var(--visible-height,100dvh)-12rem))] max-sm:overflow-y-auto max-sm:overscroll-contain max-sm:rounded-3xl max-sm:border max-sm:border-current/10 max-sm:bg-[var(--viewer-theme-bg)]/95 max-sm:p-3 max-sm:shadow-lg max-sm:backdrop-blur-lg`}>
                 <div className={`grid grid-cols-2 gap-2 ${aiTagGroups.length ? 'sm:grid-cols-4' : 'sm:grid-cols-3'}`}>
                   <select aria-label="도서 플랫폼 필터" value={source} onChange={(event) => { setSource(event.target.value); setVisibleCount(60); }} className={inputClass}><option value="">모든 플랫폼</option><option value="series">네이버 시리즈</option><option value="kakao">카카오페이지</option><option value="novelpia">노벨피아</option></select>
                   <select aria-label="도서 장르 필터" value={genre} onChange={(event) => { setGenre(event.target.value); setVisibleCount(60); }} className={inputClass}><option value="">모든 장르</option>{genres.map((name) => <option key={name}>{name}</option>)}</select>
-                  <select aria-label="도서 태그 필터" value="" onChange={(event) => addTag(event.target.value)} className={inputClass}><option value="">태그 추가</option>{tags.filter((name) => !selectedTags.includes(name)).map((name) => <option key={name}>{name}</option>)}</select>
+                  <select aria-label="도서 태그 필터" value="" onChange={(event) => addTag(event.target.value, tagMode, false)} className={inputClass}><option value="">태그 추가</option>{tags.filter((name) => !selectedTags.includes(name)).map((name) => <option key={name}>{name}</option>)}</select>
                   {aiTagGroups.length > 0 && (
-                    <select aria-label="AI 태그 필터" value="" onChange={(event) => addTag(event.target.value)} className={inputClass}>
+                    <select aria-label="AI 태그 필터" value="" onChange={(event) => addTag(event.target.value, tagMode, false)} className={inputClass}>
                       <option value="">AI 태그</option>
                       {aiTagGroups.map((group) => (
                         <optgroup key={group.slotName} label={group.slotName}>
@@ -984,24 +1007,42 @@ export function MyPage(props: Props) {
                     </select>
                   )}
                 </div>
-                {aiTagGroups.length > 0 && <ExcludedTags groups={aiTagGroups} selected={excludedTags}
+                {aiTagGroups.length > 0 && <ExcludedTags showSelected={false} groups={aiTagGroups} selected={excludedTags}
                   onChange={labels => {
                     setExcludedTags(labels);
                     setSelectedTags(current => current.filter(label => !labels.includes(label)));
                     setVisibleCount(60);
                   }} />}
               </div>
-              <div className="flex min-h-10 flex-wrap items-center gap-x-2 gap-y-1 rounded-lg px-3 py-1 ring-1 ring-inset ring-current/15 focus-within:outline-2 focus-within:outline-accent-500">
-                {tagMode ? <Hash size={17} aria-hidden="true" className="shrink-0 text-accent-500" />
-                  : authorMode ? <AtSign size={17} aria-hidden="true" className="shrink-0 text-accent-500" />
-                  : <Search size={17} aria-hidden="true" className="shrink-0 opacity-60" />}
-                {selectedTags.map((name) => (
-                  <button key={name} type="button" aria-label={`#${name} 제거`} onClick={() => removeTag(name)}
-                    className="inline-flex min-h-8 max-w-full items-center gap-1 rounded-md bg-accent-500/15 px-2 text-xs font-semibold text-accent-500 hover:bg-accent-500/25">
-                    <span className="truncate">#{name}</span><X size={12} aria-hidden="true" className="shrink-0" />
-                  </button>
-                ))}
+              <div className={`flex min-w-0 items-center justify-end gap-2 ${chips.length ? '' : 'sm:hidden'}`}>
+                {chips.length > 0 && <div role="group" aria-label="선택한 필터"
+                  className="pointer-events-auto flex min-w-0 flex-1 gap-1.5 overflow-x-auto overscroll-x-contain py-1 [scrollbar-width:none] sm:flex-wrap">
+                  {chips.map(chip => (
+                    <button key={chip.label} type="button"
+                      aria-label={chip.accessibleName ?? chip.label + ' 제거'}
+                      onClick={() => { chip.clear(); setVisibleCount(60); }}
+                      className={`${searchSurface} flex h-9 max-w-full shrink-0 items-center gap-1.5 px-3 text-xs font-semibold`}>
+                      <span className="truncate">{chip.label}</span><X size={14} aria-hidden="true" className="shrink-0" />
+                    </button>
+                  ))}
+                </div>}
+                <button type="button" aria-label="필터" aria-expanded={filtersOpen}
+                  onClick={() => setFiltersOpen(!filtersOpen)}
+                  className={`${searchSurface} pointer-events-auto grid size-11 shrink-0 place-items-center sm:hidden`}>
+                  <SlidersHorizontal size={19} className={filtersOpen ? 'text-accent-500' : ''} />
+                </button>
+              </div>
+              {(showSuggestions || reserveSuggestionRow) && (
+                <div className="pointer-events-auto min-h-9 max-sm:rounded-2xl max-sm:bg-[var(--viewer-theme-bg)]/90 max-sm:p-1 max-sm:backdrop-blur-md">
+                  {showSuggestions && (
+                    <DiscoverySuggestions key={searchByTag ? `#${tagQuery}` : deferredSearch.query} suggestions={suggestions}
+                      tagMode={tagMode} pending={searchPending} onSelect={selectSuggestion} />
+                  )}
+                </div>
+              )}
+              <label className={`${searchSurface} pointer-events-auto flex h-[2.8875rem] shrink-0 items-center gap-2 px-[1.125rem] focus-within:ring-2 focus-within:ring-accent-500/60`}>
                 <input ref={discoverySearchRef} aria-label="도서 제목, 작가 또는 태그 검색" value={query}
+                  onFocus={() => setFiltersOpen(false)}
                   onChange={(event) => {
                     const input = event.target;
                     const edit = event.nativeEvent as InputEvent;
@@ -1031,16 +1072,11 @@ export function MyPage(props: Props) {
                       selectSuggestion(label);
                     }
                   }}
-                  placeholder="제목, @작가명 또는 #태그 검색" className="min-h-8 min-w-0 flex-1 basis-36 bg-transparent text-sm outline-none" />
-              </div>
-              {(showSuggestions || reserveSuggestionRow) && (
-                <div className="min-h-9">
-                  {showSuggestions && (
-                    <DiscoverySuggestions key={searchByTag ? `#${tagQuery}` : deferredSearch.query} suggestions={suggestions}
-                      tagMode={tagMode} pending={searchPending} onSelect={selectSuggestion} />
-                  )}
-                </div>
-              )}
+                  placeholder="제목, @작가명 또는 #태그 검색" className="h-full min-w-0 flex-1 bg-transparent text-base font-medium outline-none placeholder:text-current placeholder:opacity-85 sm:text-sm" />
+                {tagMode ? <Hash size={21} aria-hidden="true" className="text-accent-500" />
+                  : authorMode ? <AtSign size={21} aria-hidden="true" className="text-accent-500" />
+                  : <Search size={24} aria-hidden="true" />}
+              </label>
             </section>}
             <section aria-label="도서 목록" aria-busy={discovering && searchPending}>
               {loading ? <div role="status" className="py-10 text-center text-sm opacity-65">{tab === 'discover' ? '도서 정보를 불러오는 중…' : '위시리스트를 불러오는 중…'}</div>

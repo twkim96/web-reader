@@ -822,22 +822,13 @@ export default function Page() {
     if (handleOpenBook(book)) shelfListReturn.current = position;
   }, [handleOpenBook]);
 
-  const handleReaderBack = useCallback((destination?: 'shelf' | 'mypage') => {
+  const handleReaderBack = useCallback(() => {
     const command = stagedRemoteProgressCommand;
     if (command) {
       cancelStagedRemoteProgressCommand(command.commandId);
     }
     if (activeBook) {
       clearLastReaderSession(undefined, activeBook.id);
-    }
-    if (destination) {
-      const target = destination === 'mypage' ? '#mypage' : '';
-      if (window.location.hash !== target) {
-        window.history.pushState(null, '', window.location.pathname + window.location.search + target);
-      }
-      setView(destination);
-      window.scrollTo({ top: 0, behavior: 'instant' });
-      return;
     }
     if (window.location.hash.startsWith('#mypage')) {
       setView('mypage'); // The source history entry owns list-scroll restoration.
