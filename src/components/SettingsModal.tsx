@@ -204,12 +204,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       <MenuSheetHeader kind="settings" title="읽기 설정" closeLabel="리더 설정 닫기" onClose={onClose}
         borderClass={theme.border} secondaryClass={theme.secondary} />
       {!isFixedLayout && (
-        <div role="group" aria-label="읽기 설정 분류" className="flex shrink-0 gap-2 px-5 pb-2 sm:px-6">
+        <div role="group" aria-label="읽기 설정 분류" className="flex shrink-0 gap-5 px-5 sm:px-6">
           {['글자와 간격', '화면과 동작'].map((label, index) => (
             <button type="button" key={label} data-settings-panel={index ? "behavior" : "text"} aria-pressed={behavior === (index === 1)}
               onClick={() => setScreenOptions(index === 1)}
-              className={`min-h-9 rounded-xl border px-3 text-xs font-semibold ${behavior === (index === 1)
-                ? 'border-accent-500/40 bg-accent-500/10 text-accent-500' : 'border-current/10 bg-current/5'}`}>{label}</button>
+              className={`min-h-11 border-b-2 text-sm font-semibold ${behavior === (index === 1)
+                ? 'border-accent-500 text-accent-500' : 'border-transparent opacity-70 hover:opacity-100'}`}>{label}</button>
           ))}
         </div>
       )}
