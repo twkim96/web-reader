@@ -156,7 +156,7 @@ test('uses a Spotlight-like 20px radius for both search modals', async () => {
   assert.match(epubSearchSource, /data-epub-search-modal="true"[\s\S]*?app-search-modal-radius/);
 });
 
-test('keeps the reader search surface aligned with the shelf search geometry', async () => {
+test('shares search materials while keeping reader and shelf placement independent', async () => {
   const [globals, shelfSearchSource, epubSearchSource] = await Promise.all([
     readFile(new URL('../src/app/globals.css', import.meta.url), 'utf8'),
     readFile(new URL('../src/components/ShelfSearchModal.tsx', import.meta.url), 'utf8'),
@@ -166,11 +166,12 @@ test('keeps the reader search surface aligned with the shelf search geometry', a
   for (const source of [shelfSearchSource, epubSearchSource]) {
     assert.match(source, /app-search-modal-radius app-search-surface app-radius-exempt/);
     assert.doesNotMatch(source, /app-menu-sheet/);
-    assert.match(source, /p-4 pt-\[15vh\] backdrop-blur-sm/);
-    assert.match(source, /max-h-\[72dvh\]/);
     assert.match(source, /h-\[3\.75rem\] shrink-0 items-center px-1 sm:h-\[4\.25rem\] sm:px-2/);
   }
 
+  assert.match(epubSearchSource, /p-4 pt-\[15vh\] backdrop-blur-sm/);
+  assert.match(epubSearchSource, /max-h-\[72dvh\]/);
+  assert.match(shelfSearchSource, /items-end[\s\S]*flex-col-reverse/);
   assert.match(globals, /data-viewer-menu-style='standard'\]\s*\{[^}]*--app-menu-filter:\s*blur\(28px\) saturate\(1\.32\)/);
   assert.match(globals, /data-viewer-menu-style='glass'\]\s*\{[^}]*--app-menu-filter:\s*blur\(1\.5px\) saturate\(90%\) contrast\(82%\)/);
   assert.match(globals, /data-viewer-menu-style='modern'\]\s*\{[^}]*--app-menu-filter:\s*blur\(24px\)/);
@@ -234,8 +235,8 @@ test('keeps the mobile filter and account controls in the header with view switc
   ]);
   const shelfContent = shelfSource.match(/data-shelf-content="true"[^>]+/)?.[0] ?? '';
 
-  assert.match(shelfHeaderSource, /<header[\s\S]*?control: 'filter'[\s\S]*?<LibraryActions/);
-  assert.match(shelfHeaderSource, /data-shelf-bottom-dock[\s\S]*?control: 'view'/);
+  assert.match(shelfHeaderSource, /<header[\s\S]*?data-shelf-filter-control[\s\S]*?<LibraryActions/);
+  assert.match(shelfHeaderSource, /data-shelf-bottom-dock[\s\S]*?viewControl: true/);
   assert.match(shelfHeaderSource, /\bpb-2\b/);
   assert.match(shelfContent, /\bpt-3\b/);
   assert.doesNotMatch(shelfContent, /\bmd:pt-/);

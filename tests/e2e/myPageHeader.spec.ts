@@ -857,16 +857,17 @@ test('My Page keeps all five mobile labels visible and opens its grouped tabs', 
     await expect(header.getByRole('button', { name: '계정 정보' })).toBeVisible();
     await expect(desktopMenu).toBeHidden();
     await expect(page.getByRole('link', { name: '테스트 도서 0', exact: true })).toBeVisible();
-    await expect(buttons).toHaveText(['서재', '홈', '피드', '검색', '내 정보']);
+    await expect(buttons).toHaveText(['서재', '홈', '도서', '피드', '내 정보']);
     const layout = await footer.evaluate(nav => ({
       width: nav.clientWidth,
       scrollWidth: nav.scrollWidth,
       columns: Array.from(nav.children, child => child.getBoundingClientRect().width),
+      padding: parseFloat(getComputedStyle(nav).paddingLeft) + parseFloat(getComputedStyle(nav).paddingRight),
     }));
     expect(layout.width).toBeGreaterThan(width * 0.9);
     expect(layout.scrollWidth).toBe(layout.width);
     expect(layout.columns).toHaveLength(5);
-    for (const column of layout.columns) expect(Math.abs(column - layout.width / 5)).toBeLessThan(1);
+    for (const column of layout.columns) expect(Math.abs(column - (layout.width - layout.padding) / 5)).toBeLessThan(1);
     const footerBox = (await footer.boundingBox())!;
     expect(footerBox.y + footerBox.height).toBe(688);
 
@@ -879,7 +880,9 @@ test('My Page keeps all five mobile labels visible and opens its grouped tabs', 
     await expect(page.locator('[data-mypage-menu]')).toHaveAttribute('data-mypage-menu', 'expanded');
 
     await footer.getByRole('button', { name: '내 정보' }).click();
-    const collection = footer.getByRole('button', { name: '보관' });
+    const personal = page.getByRole('navigation', { name: '내 정보 메뉴' });
+    await expect(buttons).toHaveText(['서재', '홈', '도서', '피드', '내 정보']);
+    const collection = personal.getByRole('button', { name: '보관' });
     await collection.click();
     await expect(page).toHaveURL(/#mypage\/read$/);
     const collectionTabs = page.getByRole('navigation', { name: '보관 메뉴', exact: true });
@@ -908,7 +911,7 @@ test('My Page keeps all five mobile labels visible and opens its grouped tabs', 
     await page.goBack();
     await expect(page).toHaveURL(/#mypage\/calendar$/);
 
-    const records = footer.getByRole('button', { name: '기록' });
+    const records = personal.getByRole('button', { name: '기록' });
     await records.click();
     await expect(page).toHaveURL(/#mypage\/calendar$/);
     const recordTabs = page.getByRole('navigation', { name: '기록 메뉴', exact: true });
@@ -933,7 +936,7 @@ test('My Page keeps all five mobile labels visible and opens its grouped tabs', 
     await page.goto('/#mypage/reviews');
     await expect(collection).toHaveAttribute('aria-current', 'page');
     await expect(collectionTabs.getByRole('button', { name: '내 평가' })).toHaveAttribute('aria-current', 'page');
-    await expect(buttons).toHaveText(['서재', '홈', '보관', '기록', '내 설정']);
+    await expect(buttons).toHaveText(['서재', '홈', '도서', '피드', '내 정보']);
     await expect(page.getByText('내 평가는 로그인 후 이용할 수 있습니다.')).toBeVisible();
   }
 });
@@ -1161,4 +1164,44 @@ test('mobile shelf opens home, catalog keeps filters, and account actions stay a
   await tap('서재');
   await tap('내 정보');
   await expect(page).toHaveURL(/#mypage\/calendar$/);
+});
+
+
+test('shelf actions continue through personal tabs and search grows above its input', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.addStyleTag({ content: 'nextjs-portal { display: none; }' });
+  const shelf = page.getByRole('navigation', { name: '서재 하단 메뉴' });
+  const explore = page.getByRole('navigation', { name: '마이페이지 하단 메뉴' });
+  const personal = page.getByRole('navigation', { name: '내 정보 메뉴' });
+  const material = (nav: Locator) => nav.evaluate(el => {
+    const style = getComputedStyle(el);
+    return [style.backgroundColor, style.backdropFilter, style.boxShadow, style.borderRadius, style.height, getComputedStyle(el, '::before').backgroundImage];
+  });
+  const original = await material(shelf);
+  await shelf.getByText('내 정보').click();
+  await personal.getByText('보관').click();
+  await expect(shelf.getByRole('button')).toHaveText(['탐색', '보기', '책 추가', '검색', '내 정보']);
+  await shelf.getByText('탐색').click();
+  expect(await material(explore)).toEqual(original);
+  await page.goBack();
+  await expect(personal.getByText('보관')).toHaveAttribute('aria-current', 'page');
+  await shelf.getByText('검색').click();
+  const input = page.locator('[data-shelf-search-input]');
+  await expect(input).toBeFocused();
+  const y = (await input.boundingBox())!.y;
+  expect(y).toBeGreaterThan(700);
+  await input.fill('없는 제목');
+  const result = page.getByText('검색 결과가 없습니다.', { exact: true });
+  await expect(result).toBeVisible();
+  expect((await result.boundingBox())!.y).toBeLessThan(y);
+  expect((await input.boundingBox())!.y).toBeCloseTo(y, 0);
+  await page.mouse.click(20, 90);
+  await shelf.getByText('내 정보').click();
+  await shelf.getByText('보기').click();
+  await expect(page.getByRole('heading', { name: '서재', exact: true })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('shelf_viewMode_v2'))).toBe('grid');
+  await shelf.getByText('내 정보').click();
+  await shelf.getByText('책 추가').click();
+  await expect(page.locator('[data-menu-sheet-backdrop]').first()).toBeVisible();
 });

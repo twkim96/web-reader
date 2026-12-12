@@ -911,7 +911,7 @@ try {
     const backdropRect = modal?.parentElement?.getBoundingClientRect();
     const style = modal ? getComputedStyle(modal) : null;
     return {
-      topGap: rect && backdropRect ? rect.top - backdropRect.top : -1,
+      bottomGap: rect && backdropRect ? backdropRect.bottom - rect.bottom : -1,
       sideGap: rect && backdropRect ? rect.left - backdropRect.left : -1,
       topRadius: style?.borderTopLeftRadius ?? '',
       bottomRadius: style?.borderBottomLeftRadius ?? '',
@@ -922,7 +922,7 @@ try {
     `Unexpected mobile shelf search height: ${mobileShelfSearchHeight}`,
   );
   assert.deepEqual(mobileShelfSearchSheet, {
-    topGap: 96,
+    bottomGap: 16,
     sideGap: 16,
     topRadius: '20px',
     bottomRadius: '20px',

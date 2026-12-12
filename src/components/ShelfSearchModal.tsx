@@ -1,4 +1,4 @@
-import React, { useDeferredValue, useMemo, useRef, useState } from 'react';
+import React, { useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Search, X, CheckCircle2, Hash } from 'lucide-react';
 import Image from 'next/image';
 import { useShelfBookCovers } from './shelf/useShelfBookCovers';
@@ -63,6 +63,23 @@ export const ShelfSearchModal: React.FC<ShelfSearchModalProps> = ({
   useBodyScrollLock();
   const formatBookTitle = useBookTitleDisplay();
   const [keyword, setKeyword] = useState(initialKeyword);
+  const backdrop = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const viewport = window.visualViewport;
+    const layer = backdrop.current;
+    if (!viewport || !layer) return;
+    const position = () => {
+      layer.style.top = viewport.offsetTop + 'px';
+      layer.style.height = viewport.height + 'px';
+    };
+    position();
+    viewport.addEventListener('resize', position);
+    viewport.addEventListener('scroll', position);
+    return () => {
+      viewport.removeEventListener('resize', position);
+      viewport.removeEventListener('scroll', position);
+    };
+  }, []);
   const composingRef = useRef(false);
   const deferredKeyword = useDeferredValue(keyword);
   const trimmed = deferredKeyword.trim();
@@ -135,10 +152,10 @@ export const ShelfSearchModal: React.FC<ShelfSearchModalProps> = ({
   };
 
   return (
-    <div className="app-dialog-backdrop fixed inset-0 z-[110] flex items-start justify-center bg-black/40 p-4 pt-[15vh] backdrop-blur-sm" onClick={onClose}>
+    <div ref={backdrop} className="app-dialog-backdrop fixed inset-0 z-[110] flex items-end justify-center bg-black/40 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] backdrop-blur-sm" onClick={onClose}>
       <div
         data-shelf-search-modal="true"
-        className={`app-panel-radius app-search-modal-radius app-search-surface app-radius-exempt flex max-h-[72dvh] w-full app-dialog-search flex-col overflow-hidden border ${theme.border} ${theme.bg} ${theme.text} shadow-2xl`}
+        className={`app-panel-radius app-search-modal-radius app-search-surface app-radius-exempt flex max-h-full w-full app-dialog-search flex-col-reverse overflow-hidden border ${theme.border} ${theme.bg} ${theme.text} shadow-2xl`}
         onClick={(event) => event.stopPropagation()}
       >
         <form
@@ -173,7 +190,7 @@ export const ShelfSearchModal: React.FC<ShelfSearchModalProps> = ({
         </form>
 
         {trimmed && (
-          <div className={`min-h-0 overflow-y-auto border-t ${theme.border}`}>
+          <div className={`min-h-0 overflow-y-auto border-b ${theme.border}`}>
             {tagMode && matchingTags.length > 0 && (
               <section data-shelf-tag-search-results="true" className={`border-b ${theme.border} px-4 py-3 sm:px-6`}>
                 <h3 className="text-[10px] font-black uppercase tracking-widest text-accent-500">태그</h3>

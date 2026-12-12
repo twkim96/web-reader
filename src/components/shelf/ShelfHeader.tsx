@@ -64,100 +64,30 @@ export const ShelfHeader: React.FC<ShelfHeaderProps> = ({
     activeFilterCount > 0 ? `, 필터 ${activeFilterCount}개` : ''
   }`;
 
-  const bottomDockIconSize = 20;
-  const mobileHeaderIconSize = 23;
-  const modernDock = dockStyle === 'modern';
-  const standardDock = dockStyle === 'standard';
-  const dockSurfaceClass = modernDock
-    ? "shelf-muzio-dock text-[color:var(--viewer-theme-text)]"
-    : standardDock
-      ? "text-[color:var(--viewer-theme-text)]"
-      : "viewer-cime-glass text-[color:var(--viewer-shelf-glass-ink)]";
-  const bottomDockClass = `app-menu-dock relative flex h-[3.6125rem] w-full items-center justify-center rounded-[34px] ${dockSurfaceClass} px-1 md:h-16`;
-  const bottomDockButtonBaseClass = "flex h-12 min-w-0 flex-1 flex-col gap-1 text-[11px] font-medium items-center justify-center rounded-full opacity-[0.84] transition-[transform,opacity,background-color] duration-150 hover:bg-current/10 hover:opacity-100 active:scale-90";
-  const bottomDockButtonClass = `${bottomDockButtonBaseClass} shelf-glass-contrast-icon`;
-
-  const accentBottomDockButtonClass = `${bottomDockButtonBaseClass} text-accent-500`;
   const mobileHeaderButtonClass = "flex size-10 md:size-11 md:[&>svg]:size-[26px] shrink-0 items-center justify-center rounded-full bg-transparent p-0 opacity-75 transition-all hover:bg-current/10 hover:opacity-100 active:scale-90";
-  const renderLayoutControls = ({
-    iconSize,
-    buttonClass,
-    control,
-  }: {
-    iconSize: number;
-    buttonClass: string;
-    control: 'filter' | 'view';
-  }) => {
-    const nextViewTitle = viewMode === 'simple'
-      ? 'Switch to Compact Cover View'
-      : viewMode === 'grid'
-        ? 'Switch to List View'
-        : 'Switch to Simple View';
-    const nextViewLabel = viewMode === 'simple'
-      ? '압축 표지 보기'
-      : viewMode === 'grid'
-        ? '목록 보기'
-        : '표지 보기';
-
-    return (
-      <>
-      {control === 'filter' && <button
-        type="button"
-        data-shelf-filter-control="true"
-        onClick={onShowFilters}
-        className={`${buttonClass} ${filterActive ? 'text-accent-500 opacity-100' : ''}`}
-        title={filterTitle}
-        aria-label={filterTitle}
-      >
-        <div className="relative flex items-center justify-center">
-          <SlidersHorizontal size={iconSize} />
-          {activeFilterCount > 0 && (
-            <span className="pointer-events-none absolute -bottom-1.5 -right-2 min-w-3.5 rounded-full bg-accent-500 px-1 text-center text-[8px] font-bold leading-3.5 text-white">
-              {activeFilterCount > 9 ? '9+' : activeFilterCount}
-            </span>
-          )}
-        </div>
-      </button>}
-
-      {control === 'view' && <button
-        type="button"
-        data-shelf-view-control="true"
-        onClick={onToggleViewMode}
-        className={buttonClass}
-        title={nextViewTitle}
-        aria-label={nextViewLabel}
-      >
-        {viewMode === 'simple'
-          ? <LayoutGrid size={iconSize} />
-          : viewMode === 'grid'
-            ? <List size={iconSize} />
-            : <Library size={iconSize} />}
-        보기
-      </button>}
-      </>
-    );
-  };
-
-  const bottomDock = (
-    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-[80] mx-auto w-[94%] max-w-sm">
-      {resume}
-      <nav aria-label="서재 하단 메뉴" data-shelf-bottom-dock="true" data-shelf-dock-style={dockStyle} className={`${bottomDockClass} pointer-events-auto`}>
-        <button type="button" onClick={() => onShowMyPage()} className={bottomDockButtonClass}><Compass size={20} />탐색</button>
-        {renderLayoutControls({ control: 'view', iconSize: bottomDockIconSize, buttonClass: bottomDockButtonClass })}
-        <button type="button" onClick={() => setShowImportConfirm(true)} className={accentBottomDockButtonClass} title="Add Local Book"><FilePlus size={20} />책 추가</button>
-        <button type="button" onClick={() => setShowSearch(true)} className={`${bottomDockButtonClass} ${searchKeyword ? 'text-accent-500' : ''}`} title="Search Books" aria-label="Search Books"><Search size={20} />검색</button>
-        <button type="button" onClick={() => onShowMyPage('calendar')} className={bottomDockButtonClass}><UserRound size={20} />내 정보</button>
-      </nav>
-    </div>
-  );
-
   return (
     <>
       <header data-shelf-top-dock="true" className="pointer-events-none sticky top-0 z-[80] pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2 transition-colors duration-300">
         <div className="max-w-7xl mx-auto flex h-12 md:h-14 items-center justify-between gap-2 px-2 md:gap-0 md:px-6">
           <div className="pointer-events-auto relative flex h-full min-w-0 flex-1 items-center gap-2">
             <h1 className="pl-2 text-lg font-semibold tracking-tight">서재</h1>
-            {renderLayoutControls({ control: 'filter', iconSize: mobileHeaderIconSize, buttonClass: mobileHeaderButtonClass })}
+            <button
+              type="button"
+              data-shelf-filter-control="true"
+              onClick={onShowFilters}
+              className={`${mobileHeaderButtonClass} ${filterActive ? 'text-accent-500 opacity-100' : ''}`}
+              title={filterTitle}
+              aria-label={filterTitle}
+            >
+              <div className="relative flex items-center justify-center">
+                <SlidersHorizontal size={23} />
+                {activeFilterCount > 0 && (
+                  <span className="pointer-events-none absolute -bottom-1.5 -right-2 min-w-3.5 rounded-full bg-accent-500 px-1 text-center text-[8px] font-bold leading-3.5 text-white">
+                    {activeFilterCount > 9 ? '9+' : activeFilterCount}
+                  </span>
+                )}
+              </div>
+            </button>
             {syncStatus && (
               <div className="absolute right-0 top-[calc(100%+0.5rem)] flex shrink-0 items-center gap-1.5 px-3 py-1.5 md:static bg-accent-500/10 border border-accent-500/20 rounded-xl text-accent-500 animate-in fade-in zoom-in duration-300">
                 <CloudLightning size={14} className="animate-bounce" />
@@ -182,7 +112,78 @@ export const ShelfHeader: React.FC<ShelfHeaderProps> = ({
             onProfile={() => onShowMyPage('sharing')} onStatistics={onShowStatistics} />
         </div>
       </header>
-      {bottomDock}
+      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-[80] mx-auto w-[94%] max-w-sm">
+        {resume}
+        <ShelfDock dockStyle={dockStyle} viewMode={viewMode} onToggleViewMode={onToggleViewMode}
+          onExplore={() => onShowMyPage()} onProfile={() => onShowMyPage('calendar')}
+          onSearch={() => setShowSearch(true)} onImport={() => setShowImportConfirm(true)} searching={Boolean(searchKeyword)} />
+      </div>
     </>
   );
 };
+
+export type DockItem = {
+  label: string;
+  icon: typeof Library;
+  onClick: () => void;
+  selected?: boolean;
+  accent?: boolean;
+  title?: string;
+  accessibleName?: string;
+  viewControl?: boolean;
+};
+
+export function LibraryDock({ dockStyle, items, label }: {
+  dockStyle: ShelfDockStyle;
+  items: DockItem[];
+  label: string;
+}) {
+  const modernDock = dockStyle === 'modern';
+  const standardDock = dockStyle === 'standard';
+  const dockSurfaceClass = modernDock
+    ? "shelf-muzio-dock text-[color:var(--viewer-theme-text)]"
+    : standardDock
+      ? "text-[color:var(--viewer-theme-text)]"
+      : "viewer-cime-glass text-[color:var(--viewer-shelf-glass-ink)]";
+  const bottomDockClass = `app-menu-dock relative flex h-[3.6125rem] w-full items-center justify-center rounded-[34px] ${dockSurfaceClass} px-1 md:h-16`;
+  const bottomDockButtonBaseClass = "flex h-12 min-w-0 flex-1 flex-col gap-1 text-[11px] font-medium items-center justify-center rounded-full opacity-[0.84] transition-[transform,opacity,background-color] duration-150 hover:bg-current/10 hover:opacity-100 active:scale-90";
+  const bottomDockButtonClass = `${bottomDockButtonBaseClass} shelf-glass-contrast-icon`;
+
+  const accentBottomDockButtonClass = `${bottomDockButtonBaseClass} text-accent-500`;
+  return (
+    <nav aria-label={label} data-shelf-bottom-dock="true" data-shelf-dock-style={dockStyle} className={`${bottomDockClass} pointer-events-auto`}>
+      {items.map(({ icon: Icon, label, onClick, title, accessibleName, selected, accent, viewControl }) => (
+        <button key={label} type="button" onClick={onClick} title={title} aria-label={accessibleName}
+          aria-current={selected ? 'page' : undefined} data-shelf-view-control={viewControl || undefined}
+          className={selected || accent ? accentBottomDockButtonClass : bottomDockButtonClass}>
+          <Icon size={20} />{label}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+export function ShelfDock({ dockStyle, viewMode, onToggleViewMode, onExplore, onSearch, onImport, onProfile, personal, searching }: {
+  dockStyle: ShelfDockStyle;
+  viewMode: ShelfViewMode;
+  onToggleViewMode: () => void;
+  onExplore: () => void;
+  onSearch: () => void;
+  onImport: () => void;
+  onProfile: () => void;
+  personal?: boolean;
+  searching?: boolean;
+}) {
+  const nextView = {
+    simple: { icon: LayoutGrid, title: 'Switch to Compact Cover View', accessibleName: '압축 표지 보기' },
+    grid: { icon: List, title: 'Switch to List View', accessibleName: '목록 보기' },
+    list: { icon: Library, title: 'Switch to Simple View', accessibleName: '표지 보기' },
+  }[viewMode];
+  return <LibraryDock dockStyle={dockStyle} label="서재 하단 메뉴" items={[
+    { label: '탐색', icon: Compass, onClick: onExplore },
+    { label: '보기', ...nextView, viewControl: true, onClick: onToggleViewMode },
+    { label: '책 추가', icon: FilePlus, title: 'Add Local Book', accent: true, onClick: onImport },
+    { label: '검색', icon: Search, title: 'Search Books', accessibleName: 'Search Books', accent: searching, onClick: onSearch },
+    { label: '내 정보', icon: UserRound, selected: personal, onClick: onProfile },
+  ]} />;
+}

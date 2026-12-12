@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ShelfSortMode, ShelfViewMode } from './bookUtils';
 
 const VIEW_MODE_KEY = 'shelf_viewMode_v2';
 const SORT_MODE_KEY = 'shelf_sortMode';
 
-const getStoredViewMode = (): ShelfViewMode => {
+export const getStoredViewMode = (): ShelfViewMode => {
   if (typeof window === 'undefined') return 'simple';
   const saved = localStorage.getItem(VIEW_MODE_KEY);
   return saved === 'simple' || saved === 'grid' || saved === 'list' ? saved : 'simple';
@@ -22,7 +22,7 @@ export const useShelfPreferences = () => {
   const [viewMode, setViewMode] = useState<ShelfViewMode>(getStoredViewMode);
   const [sortMode, setSortMode] = useState<ShelfSortMode>(getStoredSortMode);
 
-  const toggleViewMode = () => {
+  const toggleViewMode = useCallback(() => {
     setViewMode(current => {
       const next = current === 'simple'
         ? 'grid'
@@ -32,7 +32,7 @@ export const useShelfPreferences = () => {
       localStorage.setItem(VIEW_MODE_KEY, next);
       return next;
     });
-  };
+  }, []);
 
   const updateSortMode = (next: ShelfSortMode) => {
     localStorage.setItem(SORT_MODE_KEY, next);

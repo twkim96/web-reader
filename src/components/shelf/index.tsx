@@ -386,6 +386,14 @@ export const Shelf: React.FC<ShelfProps> = ({
   }, [isDeletingBook, selectedBookInfo, showFilter, showManage, showSearch]);
 
   useEffect(() => {
+    // Consume the profile shortcut once, before creating the shelf's Back entry.
+    const action = window.history.state?.shelfAction;
+    if (action) {
+      window.history.replaceState(null, '', window.location.href);
+      if (action === 'search') setShowSearch(true);
+      if (action === 'import') handleShowImportConfirm(true);
+      if (action === 'view') toggleViewMode();
+    }
     if (window.history.state?.panel !== 'shelf') {
       window.history.pushState({ panel: 'shelf' }, '', '');
     }
@@ -407,7 +415,7 @@ export const Shelf: React.FC<ShelfProps> = ({
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, []);
+  }, [handleShowImportConfirm, toggleViewMode]);
 
   return (
     <div

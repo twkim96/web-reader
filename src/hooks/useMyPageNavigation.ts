@@ -3,6 +3,8 @@
 import { useCallback, useEffect, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
 import type { ViewState } from '../types';
 
+export type ShelfAction = 'search' | 'import' | 'view';
+
 export function useMyPageNavigation({ view, setView, isLibraryBootstrapReady, autoOpenHandledRef }: {
   view: ViewState;
   setView: Dispatch<SetStateAction<ViewState>>;
@@ -11,12 +13,12 @@ export function useMyPageNavigation({ view, setView, isLibraryBootstrapReady, au
 }) {
   const openMyPage = useCallback((section?: 'calendar' | 'sharing') => {
     autoOpenHandledRef.current = true;
-    window.history.pushState(null, '', section ? '#mypage/' + section : '#mypage');
+    window.history.pushState({ fromShelf: Boolean(section) }, '', section ? '#mypage/' + section : '#mypage');
     setView('mypage');
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, [autoOpenHandledRef, setView]);
-  const closeMyPage = useCallback(() => {
-    window.history.pushState(null, '', window.location.pathname + window.location.search);
+  const closeMyPage = useCallback((shelfAction?: ShelfAction) => {
+    window.history.pushState({ shelfAction }, '', window.location.pathname + window.location.search);
     setView('shelf');
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, [setView]);

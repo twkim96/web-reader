@@ -5,6 +5,10 @@ import type { SharedDriveConnection } from './SharedDriveImport';
 
 import { useCallback, useDeferredValue, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Archive, AtSign, BookCopy, BookOpen, ChartNoAxesColumn, Check, Compass, Hash, House, Library, UserRound, SlidersHorizontal, Plus, RefreshCw, Search, X } from 'lucide-react';
+import type { ShelfAction } from '../../hooks/useMyPageNavigation';
+import { LibraryDock, ShelfDock } from '../shelf/ShelfHeader';
+import { getStoredViewMode } from '../shelf/useShelfPreferences';
+import { ShelfMenuEdgeShade } from '../shelf/ShelfMenuEdgeShade';
 import { LibraryActions, ResumeBook } from '../LibraryActions';
 import { ManageModal } from '../ManageModal';
 import { ThemeModal } from '../ThemeModal';
@@ -77,6 +81,8 @@ const primaryMenu = [
   { label: '보관', icon: Archive, tabs: ['read', 'wishlist', 'reviews'] },
   { label: '기록', icon: ChartNoAxesColumn, tabs: ['calendar', 'statistics', 'annotations'] },
 ] satisfies readonly { label: string; icon: typeof House; tabs: readonly [Tab, ...Tab[]] }[];
+const isPersonal = (tab: Tab) => !['overview', 'recommendations', 'discover', 'browse'].includes(tab);
+const readShelfOrigin = () => typeof window !== 'undefined' && window.history.state?.fromShelf === true;
 const feedTabs = [
   { id: 'reviews', label: '평점을 남긴 도서' },
   { id: 'wishlist', label: '위시리스트' },
@@ -255,12 +261,14 @@ type Props = {
   showRecommendedBooks: boolean;
   onShowRecommendedBooksChange: (visible: boolean) => void;
   onRefresh: () => void;
-  onBack: () => void;
+  onBack: (action?: ShelfAction) => void;
 };
 
 export function MyPage(props: Props) {
   const { ownerKey, books, progress, bookmarkProgress, theme, themeVariables, onBack } = props;
   const [tab, setTab] = useState<Tab>(readTab);
+  const [fromShelf, setFromShelf] = useState(readShelfOrigin);
+  const [shelfViewMode] = useState(getStoredViewMode);
   const [feedSection, setFeedSection] = useState<MyPageBrowseSection>('reviews');
   const [bookId, setBookId] = useState(readDetailId);
   const [focusReview, setFocusReview] = useState(() => typeof window !== 'undefined' && hasBookReviewTarget(window.location.hash));
@@ -374,11 +382,13 @@ export function MyPage(props: Props) {
     saveDiscoverySearch();
     if (next === 'discover') discoveryStarted.current = startDiscoveryTiming();
     discoveryPreset.current = preset;
+    const keepShelf = fromShelf && isPersonal(next);
     window.history.pushState(
       nextSearch ? { myPageDiscoverySearch: { ownerKey, search: nextSearch } }
-        : next === 'recommendations' && tab === 'overview' ? { myPageRecommendationsFromHome: true } : null,
+        : next === 'recommendations' && tab === 'overview' ? { myPageRecommendationsFromHome: true } : { fromShelf: keepShelf },
       '', `#mypage/${next}${preset ? `?q=${encodeURIComponent(preset)}` : ''}`,
     );
+    setFromShelf(keepShelf);
     setTab(next);
     if (next !== 'browse') setFeedSection('reviews');
     setBookId(null);
@@ -420,6 +430,7 @@ export function MyPage(props: Props) {
         applyDiscoverySearch(readSavedDiscoverySearch(ownerKey) ?? emptyDiscoverySearch(preset));
       }
       discoveryPreset.current = preset;
+      setFromShelf(readShelfOrigin());
       setTab(nextTab);
       if (nextTab !== 'browse') setFeedSection('reviews');
       setBookId(nextBook);
@@ -684,7 +695,7 @@ export function MyPage(props: Props) {
     else openTab('overview');
   };
   const backButton = (
-    <button type="button" onClick={bookId ? closeBook : showRecommendationList ? closeRecommendations : onBack}
+    <button type="button" onClick={bookId ? closeBook : showRecommendationList ? closeRecommendations : () => onBack()}
       aria-label={bookId ? '도서 목록으로 돌아가기' : showRecommendationList ? '홈으로 돌아가기' : '서재로 돌아가기'}
       className={`${headerButton} transition-colors`}><ArrowLeft size={19} /></button>
   );
@@ -693,33 +704,15 @@ export function MyPage(props: Props) {
       onLogin: props.onConnect, onLogout: props.onLogout, onToggleCloud: props.driveConnected ? props.onDisconnect : props.onConnect }}
       onProfile={() => navigate('sharing')} onManage={() => setPanel('offline')} onSettings={() => setPanel('settings')} />
   );
-  const personal = activeGroup?.label === '기록' || activeGroup?.label === '보관' || tab === 'sharing';
+  const personal = isPersonal(tab);
   const mobileTitle = bookId ? '도서 상세정보' : personal ? '내 정보' : showOverview ? '홈' : discovering ? '도서' : detailLabel;
   const showCatalog = () => navigate('discover', '', currentDiscoverySearch);
-  const searchCatalog = () => {
-    if (!discovering || bookId) showCatalog();
-    requestAnimationFrame(() => discoverySearchRef.current?.focus());
-  };
-  type MobileDestination = Tab | 'shelf' | 'search';
-  const mobileItems: [typeof House, string, MobileDestination, boolean?][] = personal ? [
-    [Library, '서재', 'shelf'],
-    [House, '홈', 'overview'],
-    [Archive, '보관', 'read', activeGroup?.label === '보관'],
-    [ChartNoAxesColumn, '기록', 'calendar', activeGroup?.label === '기록'],
-    [UserRound, '내 설정', 'sharing', tab === 'sharing'],
-  ] : [
-    [Library, '서재', 'shelf'],
-    discovering || tab === 'browse' ? [House, '홈', 'overview'] : [BookCopy, '도서', 'discover'],
-    [Compass, '피드', 'browse', tab === 'browse'],
-    [Search, '검색', 'search', discovering],
-    [UserRound, '내 정보', 'calendar'],
+  const dockStyle = props.settings?.shelfDockStyle ?? 'glass';
+  const personalTabs: [Tab, string, boolean][] = [
+    ['calendar', '기록', activeGroup?.label === '기록'],
+    ['read', '보관', activeGroup?.label === '보관'],
+    ['sharing', '내 설정', tab === 'sharing'],
   ];
-  const openDestination = (target: MobileDestination) => {
-    if (target === 'shelf') onBack();
-    else if (target === 'search') searchCatalog();
-    else if (target === 'discover') showCatalog();
-    else navigate(target);
-  };
   const mainItems = primaryMenu.map((group) => {
     const selected = group === activeGroup;
     const { icon: Icon, label, tabs: [firstTab] } = group;
@@ -835,19 +828,34 @@ export function MyPage(props: Props) {
       </header>
       {panel === 'settings' && <ThemeModal settings={props.settings} onUpdateSettings={props.onUpdateSettings} onClose={() => setPanel(null)} theme={theme} />}
       {panel === 'offline' && <ManageModal onClose={() => setPanel(null)} onUpdate={() => setPanel(null)} theme={theme} />}
-      <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 bottom-0 z-30 h-28 bg-linear-to-t from-[var(--viewer-theme-bg)] via-[var(--viewer-theme-bg)]/85 to-transparent sm:hidden" />
-      <footer className="fixed inset-x-0 bottom-0 z-40 mx-auto w-[94%] max-w-sm pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:hidden">
-        {!bookId && !discovering && <ResumeBook books={books} progress={progress} onOpen={openDeviceBook} />}
-        <nav aria-label="마이페이지 하단 메뉴" className="app-menu-dock grid grid-cols-5 rounded-[34px]">
-          {mobileItems.map(([Icon, label, target, selected]) => (
-            <button key={label} type="button" onClick={() => openDestination(target)} aria-current={selected ? 'page' : undefined}
-              className={`flex h-14 flex-col items-center justify-center gap-1 text-[11px] font-medium ${selected ? 'text-accent-500' : ''}`}>
-              <Icon size={20} />{label}
-            </button>
-          ))}
-        </nav>
-      </footer>
+      <div className="sm:hidden">
+        <div className="relative z-10"><ShelfMenuEdgeShade /></div>
+        <footer className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-[80] mx-auto w-[94%] max-w-sm">
+          {!bookId && !discovering && <ResumeBook books={books} progress={progress} onOpen={openDeviceBook} />}
+          {personal && fromShelf
+            ? <ShelfDock dockStyle={dockStyle} viewMode={shelfViewMode} personal
+                onExplore={() => navigate('overview')} onToggleViewMode={() => onBack('view')}
+                onImport={() => onBack('import')} onSearch={() => onBack('search')} onProfile={() => onBack()} />
+            : <LibraryDock dockStyle={dockStyle} label="마이페이지 하단 메뉴" items={[
+                { label: '서재', icon: Library, onClick: () => onBack() },
+                { label: '홈', icon: House, onClick: () => navigate('overview'), selected: showOverview || showRecommendationList },
+                { label: '도서', icon: BookCopy, onClick: showCatalog, selected: discovering },
+                { label: '피드', icon: Compass, onClick: () => navigate('browse'), selected: tab === 'browse' },
+                { label: '내 정보', icon: UserRound, onClick: () => navigate('calendar'), selected: personal },
+              ]} />}
+        </footer>
+      </div>
       <div className={`mx-auto max-w-5xl px-5 ${discovering && !bookId ? 'pb-[calc(45dvh+5rem+env(safe-area-inset-bottom))]' : 'pb-[calc(10rem+env(safe-area-inset-bottom))]'} sm:px-8 sm:pb-14 ${showSectionTabs ? 'pt-[1.05rem] sm:pt-[1.4rem]' : 'pt-6 sm:pt-8'}`}>
+        {personal && !bookId && (
+          <nav aria-label="내 정보 메뉴" className="mb-2 grid grid-cols-3 rounded-2xl bg-current/5 p-1 sm:hidden">
+            {personalTabs.map(([id, label, selected]) => (
+              <button key={id} type="button" onClick={() => navigate(id)} aria-current={selected ? 'page' : undefined}
+                className={`min-h-10 rounded-xl text-sm font-semibold ${selected ? 'bg-accent-500/10 text-accent-500' : 'opacity-70'}`}>
+                {label}
+              </button>
+            ))}
+          </nav>
+        )}
         {showSectionTabs && (
           <nav aria-label={`${activeGroup?.label} 메뉴`} className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 mb-6 flex flex-wrap gap-x-5 bg-[var(--viewer-theme-bg)] sm:top-[3.25rem] sm:mb-8 sm:gap-x-7">
             {sectionTabs.map(({ id, label, selected, select }) => (
