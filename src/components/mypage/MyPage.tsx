@@ -896,7 +896,7 @@ export function MyPage(props: Props) {
           </nav>
         )}
         {showSectionTabs && (
-          <nav aria-label={`${activeGroup?.label} 메뉴`} className="library-section-tabs sticky top-[calc(4rem+env(safe-area-inset-top))] z-[75] mb-6 flex flex-wrap gap-x-5 max-sm:w-fit max-sm:rounded-3xl max-sm:px-3 sm:z-20 sm:bg-[var(--viewer-theme-bg)] sm:top-14 md:top-16 sm:mb-8 sm:gap-x-7">
+          <nav aria-label={`${activeGroup?.label} 메뉴`} className="sticky top-[calc(4rem+env(safe-area-inset-top))] z-[75] mb-6 flex flex-wrap gap-x-5 bg-[var(--viewer-theme-bg)] sm:z-20 sm:top-14 md:top-16 sm:mb-8 sm:gap-x-7">
             {sectionTabs.map(({ id, label, selected, select }) => (
               <button key={id} type="button" onClick={select} aria-current={selected ? (tab === 'browse' ? 'true' : 'page') : undefined}
                 className={`min-h-11 whitespace-nowrap border-b-2 px-1 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-accent-500 ${selected ? 'border-accent-500 font-semibold text-accent-500' : 'border-transparent opacity-65 hover:opacity-100'}`}>
