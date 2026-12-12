@@ -884,15 +884,16 @@ test('My Page keeps all five mobile labels visible and opens its grouped tabs', 
     await footer.getByRole('button', { name: '내 정보' }).click();
     const personal = page.getByRole('navigation', { name: '내 정보 메뉴' });
     await expect(buttons).toHaveText(['서재', '홈', '피드', '도서', '내 정보']);
-    const collection = personal.getByRole('button', { name: '보관' });
-    await collection.click();
+    await expect(personal.getByRole('button')).toHaveText(['독서 캘린더', '독서 통계', '책갈피와 주석', '읽은 책', '위시리스트', '내 평가', '내 설정']);
+    await personal.getByRole('button', { name: '읽은 책' }).click();
     await expect(page).toHaveURL(/#mypage\/read$/);
     const collectionTabs = page.getByRole('navigation', { name: '보관 메뉴', exact: true });
     await expect(collectionTabs.getByRole('button')).toHaveText(['읽은 책', '위시리스트', '내 평가']);
     const saved = collectionTabs.getByRole('button', { name: '위시리스트' });
     await saved.click();
     await expect(page).toHaveURL(/#mypage\/wishlist$/);
-    await expect(collection).toHaveAttribute('aria-current', 'page');
+    await expect(title).toHaveText('보관');
+    await expect(personal).toHaveCount(0);
     await expect(saved).toHaveAttribute('aria-current', 'page');
     await expect(page.getByRole('region', { name: '도서 검색 및 필터' })).toHaveCount(0);
     const wishlistSort = page.getByRole('combobox', { name: '위시리스트 정렬' });
@@ -906,15 +907,14 @@ test('My Page keeps all five mobile labels visible and opens its grouped tabs', 
     await page.evaluate(() => window.scrollTo(0, 400));
     await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
     await expect(title).toBeInViewport();
-    const subMenuBox = (await collectionTabs.boundingBox())!;
-    expect(subMenuBox.y).toBeCloseTo((await header.boundingBox())!.height, 0);
-    await page.goBack();
-    await expect(collectionTabs.getByRole('button', { name: '읽은 책' })).toHaveAttribute('aria-current', 'page');
+    await expect(collectionTabs).toHaveCSS('opacity', '0');
+    await page.evaluate(() => window.scrollBy(0, -80));
+    await expect(collectionTabs).toHaveCSS('opacity', '1');
+    await expect.poll(async () => (await collectionTabs.boundingBox())!.y).toBeCloseTo((await header.boundingBox())!.height, 0);
     await page.goBack();
     await expect(page).toHaveURL(/#mypage\/records$/);
+    await expect(title).toHaveText('내 정보');
 
-    const records = personal.getByRole('button', { name: '기록' });
-    await records.click();
     await expect(page.getByRole('region', { name: '이번 주 독서 시간' }).getByRole('listitem')).toHaveCount(7);
     await page.getByRole('button', { name: '독서 캘린더', exact: true }).click();
     await expect(page).toHaveURL(/#mypage\/calendar$/);
@@ -925,7 +925,15 @@ test('My Page keeps all five mobile labels visible and opens its grouped tabs', 
     await expect(page).toHaveURL(/#mypage\/statistics$/);
     await recordTabs.getByRole('button', { name: '주석' }).click();
     await expect(page).toHaveURL(/#mypage\/annotations$/);
-    await expect(records).toHaveAttribute('aria-current', 'page');
+    await expect(title).toHaveText('독서 기록');
+    const backToRecords = header.getByRole('button', { name: '내 정보로 돌아가기' });
+    await backToRecords.click();
+    await expect(personal).toBeVisible();
+    await personal.getByRole('button', { name: '내 설정' }).click();
+    await expect(title).toHaveText('내 설정');
+    await expect(page.getByRole('region', { name: '화면 설정' })).toBeVisible();
+    await backToRecords.click();
+    await expect(personal).toBeVisible();
 
     await footer.getByRole('button', { name: '홈' }).click();
     await footer.getByRole('button', { name: '피드' }).click();
@@ -938,7 +946,8 @@ test('My Page keeps all five mobile labels visible and opens its grouped tabs', 
     await expect(feedWishlist).toHaveAttribute('aria-current', 'true');
 
     await page.goto('/#mypage/reviews');
-    await expect(collection).toHaveAttribute('aria-current', 'page');
+    await expect(title).toHaveText('보관');
+    await expect(personal).toHaveCount(0);
     await expect(collectionTabs.getByRole('button', { name: '내 평가' })).toHaveAttribute('aria-current', 'page');
     await expect(buttons).toHaveText(['서재', '홈', '피드', '도서', '내 정보']);
     await expect(page.getByText('내 평가는 로그인 후 이용할 수 있습니다.')).toBeVisible();
@@ -1221,7 +1230,7 @@ test('shelf actions continue through personal tabs and search grows above its in
   const original = await material(shelf);
   const bounds = await shelf.boundingBox();
   await shelf.getByText('내 정보').click();
-  await personal.getByText('보관').click();
+  await personal.getByRole('button', { name: '읽은 책' }).click();
   await expect(shelf.getByRole('button')).toHaveText(['탐색', '보기', '책 추가', '검색', '내 정보']);
   await shelf.getByText('탐색').click();
   expect(await material(explore)).toEqual(original);
@@ -1232,7 +1241,7 @@ test('shelf actions continue through personal tabs and search grows above its in
   await page.goBack();
   await expect(explore.getByText('홈')).toHaveAttribute('aria-current', 'page');
   await page.goBack();
-  await expect(personal.getByText('보관')).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('navigation', { name: '보관 메뉴' }).getByText('읽은 책')).toHaveAttribute('aria-current', 'page');
   await shelf.getByText('검색').click();
   const input = page.locator('[data-shelf-search-input]');
   await expect(input).toBeFocused();

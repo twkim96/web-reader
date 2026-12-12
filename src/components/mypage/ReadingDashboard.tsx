@@ -2,7 +2,7 @@
 
 import { measureMyPageWork } from '../../lib/myPagePerformance';
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowUpRight, ChevronLeft, ChevronRight, Bookmark, CalendarDays, ChartNoAxesColumn } from 'lucide-react';
+import { ArrowUpRight, ChevronLeft, ChevronRight, Bookmark, CalendarDays, ChartNoAxesColumn, BookOpen, Heart, Star, Settings } from 'lucide-react';
 import { useBookTitleDisplay } from '../../contexts/BookTitleDisplayContext';
 import { useLocalReadingDate } from '../../hooks/useLocalReadingDate';
 import { useMyPageReadingCalendar, useMyPageReadingWeek } from '../../hooks/useMyPageList';
@@ -22,7 +22,7 @@ type Props = {
   ownerKey: OwnerKey;
   active?: boolean;
   onRefresh?: () => void;
-  records?: (tab: 'calendar' | 'read' | 'wishlist' | 'reviews') => void;
+  records?: (tab: 'calendar' | 'read' | 'wishlist' | 'reviews' | 'sharing') => void;
   onOpenStatistics: () => void;
   onOpenAnnotations: () => void;
 };
@@ -162,27 +162,31 @@ export function ReadingDashboard({ ownerKey, active = true, onRefresh, records, 
   if (records) return <div className="space-y-5">
     <WeeklyReading today={today} totals={statistics?.dayTotals} />
     {notice}
-    <nav aria-label="기록 메뉴">
-      <h2 className="mb-2 text-sm font-bold">나의 기록</h2>
+    <nav aria-label="내 정보 메뉴" className="space-y-5">
       {[
-        { label: '독서 캘린더', icon: CalendarDays, action: () => records('calendar') },
-        { label: '독서 통계', icon: ChartNoAxesColumn, action: onOpenStatistics },
-        { label: '책갈피와 주석', icon: Bookmark, action: onOpenAnnotations },
-      ].map(({ label, icon: Icon, action }) => (
-        <button key={label} type="button" className="flex min-h-12 w-full items-center gap-3 border-b border-current/10 text-sm font-medium hover:text-accent-500" onClick={action}>
-          <Icon size={18} aria-hidden="true" />{label}
-        </button>
+        { title: '나의 기록', rows: [
+          { label: '독서 캘린더', icon: CalendarDays, action: () => records('calendar') },
+          { label: '독서 통계', icon: ChartNoAxesColumn, action: onOpenStatistics },
+          { label: '책갈피와 주석', icon: Bookmark, action: onOpenAnnotations },
+        ] },
+        { title: '보관', rows: [
+          { label: '읽은 책', icon: BookOpen, action: () => records('read') },
+          { label: '위시리스트', icon: Heart, action: () => records('wishlist') },
+          { label: '내 평가', icon: Star, action: () => records('reviews') },
+        ] },
+        { title: '', rows: [{ label: '내 설정', icon: Settings, action: () => records('sharing') }] },
+      ].map(({ title, rows }) => (
+        <div key={title}>
+          {title && <h2 className="mb-1 text-sm font-bold">{title}</h2>}
+          {rows.map(({ label, icon: Icon, action }) => (
+            <button key={label} type="button" className="flex min-h-12 w-full items-center gap-3 border-b border-current/10 text-sm font-medium hover:text-accent-500" onClick={action}>
+              <Icon size={18} aria-hidden="true" />{label}
+              <ChevronRight size={16} className="ml-auto opacity-50" aria-hidden="true" />
+            </button>
+          ))}
+        </div>
       ))}
     </nav>
-    <section aria-label="보관 바로가기">
-      <h2 className="mb-2 text-sm font-bold">보관</h2>
-      <div className="flex flex-wrap gap-2">
-        {([['read', '읽은 책'], ['wishlist', '위시리스트'], ['reviews', '내 평가']] as const).map(([tab, label]) => (
-          <button type="button" key={tab} onClick={() => records(tab)}
-            className="min-h-10 rounded-xl border border-current/10 bg-current/5 px-3 text-sm font-medium hover:text-accent-500">{label}</button>
-        ))}
-      </div>
-    </section>
   </div>;
 
   return (

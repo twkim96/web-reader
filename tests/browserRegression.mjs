@@ -5654,10 +5654,10 @@ try {
   await evaluate(`Array.from(document.querySelectorAll('[data-my-page] nav button'))
     .find((button) => ['기록', '내 정보'].includes(button.textContent.trim()) && button.getClientRects().length > 0)?.click()`);
   await waitFor(
-    `Boolean(document.querySelector('[data-my-page] nav[aria-label="기록 메뉴"]'))`,
+    `Boolean(document.querySelector('[data-my-page] nav:is([aria-label="기록 메뉴"],[aria-label="내 정보 메뉴"])'))`,
     'MyPage reading records menu',
   );
-  await evaluate(`Array.from(document.querySelectorAll('[data-my-page] nav[aria-label="기록 메뉴"] button'))
+  await evaluate(`Array.from(document.querySelectorAll('[data-my-page] nav:is([aria-label="기록 메뉴"],[aria-label="내 정보 메뉴"]) button'))
     .find((button) => ['주석', '책갈피와 주석'].includes(button.textContent.trim()))?.click()`);
   await waitFor(
     'Boolean(document.querySelector("[data-library-annotation-page]"))',
