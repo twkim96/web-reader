@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
+import { useLibraryPanel } from '../hooks/useLibraryPanel';
 import { ArrowRight, BookOpen, Cloud, HardDrive, Settings, Smartphone, UserRound, ChartNoAxesColumn, LogIn, ChevronRight } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { ReaderModalFrame } from './reader/ReaderModalFrame';
@@ -23,15 +24,14 @@ export function LibraryActions({ account, onManage, onSettings, onProfile, onSta
   onProfile?: () => void;
   onStatistics?: () => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const close = () => setOpen(false);
+  const { panel, open, close, closeThen } = useLibraryPanel<'account'>();
   const theme = getCustomThemeClasses();
   const { isGuest, isOfflineMode, userEmail, onLogin, onLogout, onToggleCloud } = account;
   const status = isGuest ? '게스트' : isOfflineMode ? '로그인 · 로컬 서재' : '로그인 · Drive 연결됨';
   const Badge = isOfflineMode ? Smartphone : Cloud;
   const driveAction = isOfflineMode ? 'Google Drive 연결' : 'Google Drive 연결 해제';
   const action = (label: string, Icon: typeof Settings, run: () => void) => (
-    <button type="button" aria-label={label} onClick={() => { close(); run(); }}
+    <button type="button" aria-label={label} onClick={() => closeThen(run)}
       className={`flex min-h-11 w-full items-center gap-3 border-b ${theme.border} px-1 py-2 text-left text-sm font-semibold hover:text-accent-500`}>
       <Icon size={18} aria-hidden="true" />
       <span className="flex-1">{label}</span>
@@ -42,14 +42,14 @@ export function LibraryActions({ account, onManage, onSettings, onProfile, onSta
     <div role="group" aria-label="서재 바로가기" data-shelf-mobile-layout-controls="true"
       className="shelf-mobile-header-pill pointer-events-auto flex h-12 shrink-0 items-center gap-0.5 px-1 md:h-14 md:gap-1 md:px-2 md:[&>button]:size-11 md:[&>button>svg:first-child]:size-[26px] [&>button]:relative [&>button]:grid [&>button]:size-10 [&>button]:place-items-center [&>button]:rounded-full [&>button]:opacity-75 [&>button:hover]:bg-current/10 [&>button:hover]:opacity-100 [&>button:focus-visible]:opacity-100">
       <button type="button" data-shelf-auth-control="true" aria-label="계정 정보" title={status}
-        aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        aria-haspopup="dialog" onClick={() => open('account')}>
         <UserRound size={23} className={isGuest ? '' : 'text-accent-500'} />
         {!isGuest && <Badge size={14} className="absolute right-0.5 bottom-1 rounded bg-[var(--viewer-theme-bg)] text-accent-500" />}
       </button>
       <button type="button" aria-label="오프라인 도서" title="Manage Offline Books" onClick={onManage}><HardDrive size={23} /></button>
       <button type="button" aria-label="사이트 설정" title="Change Theme" onClick={onSettings}><Settings size={23} /></button>
     </div>
-    {open && createPortal(
+    {panel && createPortal(
       <ReaderModalFrame menuSheet theme={theme} onClose={close} ariaLabel="계정 정보"
         className="account-sheet flex max-h-full flex-col">
         <MenuSheetHeader kind="account" title="계정 정보" onClose={close} borderClass={theme.border} secondaryClass={theme.secondary} />

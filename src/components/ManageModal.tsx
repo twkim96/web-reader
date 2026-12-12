@@ -14,7 +14,7 @@ import { MenuSheetHeader } from './MenuSheetHeader';
 
 interface ManageModalProps {
   onClose: () => void;
-  onUpdate: () => void;
+  onUpdate: (id: string) => void;
   theme: ThemeClasses;
 }
 
@@ -50,8 +50,8 @@ export const ManageModal: React.FC<ManageModalProps> = ({ onClose, onUpdate, the
     const owner = ownerRuntime.require();
     await removeBookFromLocalV5(DEVICE_CONTENT_OWNER_KEY, id);
     if (!ownerRuntime.isCurrent(owner)) return;
-    await loadBooks();
-    onUpdate();
+    setBooks(current => current.filter(book => book.id !== id));
+    onUpdate(id);
   };
 
   const formatSize = (bytes: number) => {

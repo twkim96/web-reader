@@ -1,3 +1,10 @@
+import type { Book } from '../types';
+
+// Offline metadata may retain the source of a previously connected Drive.
+export function booksAfterOfflineRemoval(books: Book[], id: string, driveAvailable: boolean) {
+  return books.filter(book => book.id !== id || (driveAvailable && book.source === 'cloud'));
+}
+
 export type BookDeletionSteps = {
   deleteDrive?: () => Promise<void>;
   resetProgress: () => Promise<boolean>;

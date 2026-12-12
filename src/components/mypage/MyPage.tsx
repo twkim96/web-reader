@@ -9,6 +9,7 @@ import type { ShelfAction } from '../../hooks/useMyPageNavigation';
 import { DockSearch, LibraryDock, LibraryFilterButton, LibraryFooter, LibraryHeader, ShelfDock } from '../shelf/ShelfHeader';
 import { getStoredViewMode } from '../shelf/useShelfPreferences';
 import { LibraryActions, ResumeBook } from '../LibraryActions';
+import { useLibraryPanel } from '../../hooks/useLibraryPanel';
 import { ManageModal } from '../ManageModal';
 import { ThemeModal } from '../ThemeModal';
 import type { Book, ThemeClasses, UserProgress, ViewerSettings } from '../../types';
@@ -208,6 +209,7 @@ function SectionNavigation({ label, personal, background, children }: {
   background: string;
   children: React.ReactNode;
 }) {
+  const nav = useRef<HTMLElement>(null);
   const [hidden, setHidden] = useState(false);
   useEffect(() => {
     if (!personal) return;
@@ -215,7 +217,10 @@ function SectionNavigation({ label, personal, background, children }: {
     const update = () => {
       const y = Math.max(0, Math.min(window.scrollY, document.documentElement.scrollHeight - window.innerHeight));
       if (y > 8 && Math.abs(y - previous) < 6) return;
-      setHidden(y > 8 && y > previous);
+      const hide = y > 8 && y > previous;
+      const focus = document.activeElement;
+      if (hide && focus instanceof HTMLElement && nav.current?.contains(focus)) focus.blur();
+      setHidden(hide);
       previous = y;
     };
     window.addEventListener('scroll', update, { passive: true });
@@ -223,7 +228,7 @@ function SectionNavigation({ label, personal, background, children }: {
   }, [personal]);
 
   return (
-    <nav aria-label={label} onFocus={() => setHidden(false)}
+    <nav ref={nav} aria-label={label} onFocus={() => setHidden(false)}
       className={`sticky top-[calc(4rem+env(safe-area-inset-top))] z-[75] mb-6 flex flex-wrap gap-x-5 ${background} md:top-[calc(4.5rem+env(safe-area-inset-top))] sm:mb-8 sm:gap-x-7 motion-safe:transition-[translate,opacity] motion-safe:duration-150 ${hidden ? 'pointer-events-none -translate-y-full opacity-0' : ''}`}>
       {children}
     </nav>
@@ -272,6 +277,7 @@ type Props = {
   books: Book[];
   progress: Record<string, UserProgress>;
   bookmarkProgress: Record<string, UserProgress>;
+  onOfflineRemoved: (id: string) => void;
   onOpenDeviceBook: (book: Book) => void;
   theme: ThemeClasses;
   themeVariables: React.CSSProperties;
@@ -319,7 +325,7 @@ export function MyPage(props: Props) {
   const [recommendationSort, setRecommendationSort] = useMyPageSort(ownerKey, 'recommendations', recommendationSorts, 'recommended');
   const [visibleCount, setVisibleCount] = useState(initialSearch.visibleCount);
   const signedIn = !isGuestOwner(ownerKey);
-  const [panel, setPanel] = useState<'settings' | 'offline' | null>(null);
+  const { panel, open: openPanel, close: closePanel } = useLibraryPanel<'settings' | 'offline'>();
   const [searchOpen, setSearchOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const discovering = tab === 'discover';
@@ -729,7 +735,7 @@ export function MyPage(props: Props) {
   const shortcuts = (
     <LibraryActions account={{ isGuest: !signedIn, isOfflineMode: !props.driveConnected, userEmail: props.userEmail,
       onLogin: props.onConnect, onLogout: props.onLogout, onToggleCloud: props.driveConnected ? props.onDisconnect : props.onConnect }}
-      onProfile={() => navigate('sharing')} onManage={() => setPanel('offline')} onSettings={() => setPanel('settings')} />
+      onProfile={() => navigate('sharing')} onManage={() => openPanel('offline')} onSettings={() => openPanel('settings')} />
   );
   const heading = bookId ? '상세정보' : tab === 'records' ? '내 정보' : tab === 'sharing' ? '내 설정'
     : personal ? (activeGroup?.label === '보관' ? '보관' : '독서 기록')
@@ -828,8 +834,8 @@ export function MyPage(props: Props) {
         leading={leading}>
         {shortcuts}
       </LibraryHeader>
-      {panel === 'settings' && <ThemeModal settings={props.settings} onUpdateSettings={props.onUpdateSettings} onClose={() => setPanel(null)} theme={theme} />}
-      {panel === 'offline' && <ManageModal onClose={() => setPanel(null)} onUpdate={() => setPanel(null)} theme={theme} />}
+      {panel === 'settings' && <ThemeModal settings={props.settings} onUpdateSettings={props.onUpdateSettings} onClose={closePanel} theme={theme} />}
+      {panel === 'offline' && <ManageModal onClose={closePanel} onUpdate={props.onOfflineRemoved} theme={theme} />}
       {!(discovering && !bookId && searchOpen) && <LibraryFooter>
         {!bookId && !discovering && <ResumeBook books={books} progress={progress} onOpen={openDeviceBook} />}
         {personal && fromShelf
@@ -949,7 +955,12 @@ export function MyPage(props: Props) {
                 {tab === 'wishlist' && <button type="button" onClick={() => openTab('discover')} className="flex min-h-9 shrink-0 items-center gap-1 px-1 text-xs font-semibold text-accent-500"><Plus size={15} aria-hidden="true" />추가</button>}
               </div>
             </div>
-            {discovering && <section ref={searchPanel} data-search-open={searchOpen} aria-label="도서 검색 및 필터"
+            {discovering && <section onKeyDown={event => {
+              if (event.key !== 'Escape' || event.nativeEvent.isComposing || event.defaultPrevented) return;
+              event.preventDefault();
+              setFiltersOpen(false);
+              closeSearch();
+            }} ref={searchPanel} data-search-open={searchOpen} aria-label="도서 검색 및 필터"
               className="catalog-search app-radius-exempt pointer-events-none fixed inset-x-0 z-[81] mx-auto flex w-[94%] max-w-sm flex-col gap-1.5">
               <div className={`catalog-filters ${filtersOpen ? 'block' : 'hidden'} pointer-events-auto space-y-2 max-h-[min(40dvh,calc(var(--visible-height,100dvh)-12rem))] overflow-y-auto overscroll-contain rounded-3xl border border-current/10 bg-[var(--viewer-theme-bg)]/95 p-3 shadow-lg backdrop-blur-lg`}>
                 <div className="grid grid-cols-2 gap-2">

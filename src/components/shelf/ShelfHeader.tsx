@@ -23,8 +23,8 @@ interface ShelfHeaderProps {
   setShowSearch: (show: boolean) => void;
   onShowFilters: () => void;
   onToggleViewMode: () => void;
-  setShowThemeModal: (show: boolean) => void;
-  setShowManage: (show: boolean) => void;
+  onSettings: () => void;
+  onManage: () => void;
   setShowImportConfirm: (show: boolean) => void;
   onShowMyPage: (section?: 'records' | 'sharing') => void;
   resume: React.ReactNode;
@@ -87,8 +87,8 @@ export const ShelfHeader: React.FC<ShelfHeaderProps> = ({
   setShowSearch,
   onShowFilters,
   onToggleViewMode,
-  setShowThemeModal,
-  setShowManage,
+  onSettings,
+  onManage,
   setShowImportConfirm,
   onShowMyPage,
   resume,
@@ -127,7 +127,7 @@ export const ShelfHeader: React.FC<ShelfHeaderProps> = ({
         )}
       >
         <LibraryActions account={{ isOfflineMode, isGuest, userEmail, onLogin, onLogout, onToggleCloud }}
-          onManage={() => setShowManage(true)} onSettings={() => setShowThemeModal(true)}
+          onManage={onManage} onSettings={onSettings}
           onProfile={() => onShowMyPage('sharing')} onStatistics={onShowStatistics} />
       </LibraryHeader>
       {!showSearch && <LibraryFooter>

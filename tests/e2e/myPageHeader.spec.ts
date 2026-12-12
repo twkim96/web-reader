@@ -1,3 +1,4 @@
+import { test as bookTest } from './persistentBookFixtures';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 test.use({ serviceWorkers: 'block' });
@@ -889,10 +890,12 @@ test('My Page keeps all five labels across viewport sizes visible and opens its 
     await expect(firstWishlistRow).toHaveAccessibleName('관심 도서 0');
     await wishlistSort.selectOption('saved');
     await expect(title).toBeInViewport();
+    await saved.focus();
     await page.evaluate(() => window.scrollTo(0, 400));
     await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
     await expect(title).toBeInViewport();
     await expect(collectionTabs).toHaveCSS('opacity', '0');
+    await expect(saved).not.toBeFocused();
     await page.evaluate(() => window.scrollBy(0, -80));
     await expect(collectionTabs).toHaveCSS('opacity', '1');
     await expect.poll(async () => (await collectionTabs.boundingBox())!.y).toBeCloseTo((await header.boundingBox())!.height, 0);
@@ -1240,6 +1243,11 @@ test('shelf actions continue through personal tabs and search grows above its in
   const input = page.locator('[data-shelf-search-input]');
   await expect(input).toBeFocused();
   await expect(shelf).toBeHidden();
+  const close = page.getByRole('button', { name: '검색 닫기' });
+  await input.press('Shift+Tab');
+  await expect(close).toBeFocused();
+  await close.press('Tab');
+  await expect(input).toBeFocused();
   const bar = page.getByRole('search');
   expect(await material(bar)).toEqual(original);
   expect(await bar.boundingBox()).toEqual(bounds);
@@ -1259,4 +1267,72 @@ test('shelf actions continue through personal tabs and search grows above its in
   await shelf.getByText('내 정보').click();
   await shelf.getByText('책 추가').click();
   await expect(page.locator('[data-menu-sheet-backdrop]').first()).toBeVisible();
+});
+
+test('Back dismisses library panels without changing the catalog query, route or scroll', async ({ page }) => {
+  await page.goto('/');
+  const tap = (name: string) => page.getByRole('button', { name, exact: true }).click();
+  await tap('탐색');
+  await tap('도서');
+  await tap('검색');
+  const input = page.getByRole('textbox', { name: '도서 제목, 작가 또는 태그 검색' });
+  await input.fill('테스트');
+  await tap('필터');
+  await page.getByLabel('도서 플랫폼 필터').press('Escape');
+  await expect(input).toBeHidden();
+  await expect(page.getByLabel('도서 플랫폼 필터')).toBeHidden();
+  await expect(page.getByRole('link', { name: '테스트 도서 10', exact: true })).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 600));
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(600);
+  for (const [name, kind] of [['계정 정보', 'account'], ['사이트 설정', 'theme'], ['오프라인 도서', 'offline-storage']]) {
+    await tap(name);
+    const panel = page.locator(`[data-modal-header="${kind}"]`);
+    await expect(panel).toBeVisible();
+    await page.goBack();
+    await expect(panel).toBeHidden();
+    await expect(page).toHaveURL(/#mypage\/discover$/);
+    await expect(page.getByRole('button', { name: '검색어 지우기' })).toContainText('테스트');
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(600);
+  }
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: '홈', exact: true })).toBeVisible();
+});
+
+bookTest('removing a local copy updates resume, guest reading list and shelf without reloading', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: '샘플 도서를 추가', exact: true }).click();
+  const card = page.locator('[data-shelf-book-id]').first();
+  await expect(card).toBeVisible();
+  const id = (await card.getAttribute('data-shelf-book-id'))!;
+  await page.evaluate(async bookId => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('web-reader-db');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const tx = db.transaction('progress-v5', 'readwrite');
+    tx.objectStore('progress-v5').put({ bookId, ownerKey: 'guest:header-test|library:local',
+      progressPercent: 30, lastRead: Date.now(), bookmarks: [] });
+    await new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error);
+    });
+    db.close();
+  }, id);
+  await page.reload();
+  await page.getByRole('button', { name: '탐색', exact: true }).click();
+  const resume = page.getByRole('button', { name: /이어 읽기/ });
+  await expect(resume).toBeVisible();
+  const title = await resume.locator('b').innerText();
+  const recent = page.getByRole('list', { name: '이 기기에서 읽은 책 가로 목록' });
+  await expect(recent).toContainText(title);
+  await page.getByRole('button', { name: '오프라인 도서', exact: true }).click();
+  await page.locator('[data-offline-book-row]').filter({ hasText: title }).getByTitle('Delete').click();
+  await page.locator('[data-confirm-dialog-action="confirm"]').click();
+  await expect(resume).toHaveCount(0);
+  await page.goBack();
+  await expect(page.getByText('이 기기에 저장된 읽기 위치가 없습니다.')).toBeVisible();
+  await page.getByRole('button', { name: '서재', exact: true }).click();
+  await expect(page.getByRole('heading', { name: '서재', exact: true })).toBeVisible();
+  await expect(page.locator(`[data-shelf-book-id="${id}"]`)).toHaveCount(0);
 });

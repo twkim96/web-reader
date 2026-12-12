@@ -21,7 +21,7 @@ import {
   isGoogleDrivePermissionError,
 } from '../lib/googleDrive';
 import { beginGuestReadingHandoff, clearGuestReadingHandoff, removeBookAndAnnotationsV8, removeBookFromLocalV5 } from '../lib/localDBV5';
-import { deleteBookInSafeOrder } from '../lib/bookDeletion';
+import { booksAfterOfflineRemoval, deleteBookInSafeOrder } from '../lib/bookDeletion';
 import { captureAnnotationBookDeletionV5 } from '../lib/annotationBookDeletion';
 import { getAuthoritativeRemoteAnnotationHeadV1 } from '../lib/annotationSyncRemote';
 import { ANNOTATION_BOOK_DELETE_MARKER_ID } from '../lib/annotationPolicy';
@@ -797,6 +797,11 @@ export default function Page() {
     }
   }, [deviceId, googleToken, handleCloudAuthExpired, handleDeleteBookProgress, hasValidToken, isOfflineMode, setBooks, user]);
 
+  const handleOfflineRemoved = useCallback((id: string) => {
+    const driveAvailable = !isOfflineMode && Boolean(googleToken && driveSessionId);
+    setBooks(current => booksAfterOfflineRemoval(current, id, driveAvailable));
+  }, [driveSessionId, googleToken, isOfflineMode, setBooks]);
+
   const handleDeleteLocalBookCopy = useCallback(async (book: Book) => {
     const owner = ownerRuntime.capture();
     if (!owner) return;
@@ -1000,6 +1005,7 @@ export default function Page() {
           onDeleteProgress={handleDeleteProgress}
           onDeleteBook={handleDeleteBook}
           onDeleteLocalBookCopy={handleDeleteLocalBookCopy}
+          onOfflineRemoved={handleOfflineRemoved}
           settings={settings}
           onUpdateSettings={updateSettings}
           themeStyle={dynamicStyles}
@@ -1092,6 +1098,7 @@ export default function Page() {
           progress={shelfProgress}
           bookmarkProgress={progress}
           onOpenDeviceBook={handleOpenBook}
+          onOfflineRemoved={handleOfflineRemoved}
           theme={theme}
           themeVariables={themeCssVariables}
           accentColor={effectiveAccentColor}

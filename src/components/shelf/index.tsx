@@ -1,3 +1,4 @@
+import { useLibraryPanel } from '../../hooks/useLibraryPanel';
 import { ResumeBook } from '../LibraryActions';
 import React, { useCallback, useState, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { Book, UserProgress, ViewerSettings } from '../../types';
@@ -66,6 +67,7 @@ interface ShelfProps {
   onToggleCloud: () => void; 
   onDeleteProgress?: (bookId: string) => void; 
   onDeleteBook?: (book: Book) => Promise<void>;
+  onOfflineRemoved: (id: string) => void;
   onDeleteLocalBookCopy?: (book: Book) => Promise<void>;
   recentlyImportedBookIds?: string[];
   onBookImported?: (book: Book, savedLocally: boolean) => void;
@@ -85,6 +87,7 @@ export const Shelf: React.FC<ShelfProps> = ({
   driveCacheKey,
   onOpen, 
   onRefresh,
+  onOfflineRemoved,
   onLogout,
   onLogin,
   userEmail,
@@ -105,7 +108,7 @@ export const Shelf: React.FC<ShelfProps> = ({
   onShowStatistics,
 }) => {
   const [resume] = useState(() => listReturn?.ownerKey === ownerKey ? listReturn : undefined);
-  const [showManage, setShowManage] = useState(false);
+  const { panel, open, close } = useLibraryPanel<'settings' | 'offline'>();
   const [showSearch, setShowSearch] = useState(false);
   const [showFilter, setShowFilter] = useState(false);
   const [searchKeyword, setSearchKeyword] = useState(resume?.keyword ?? "");
@@ -116,7 +119,6 @@ export const Shelf: React.FC<ShelfProps> = ({
     tagIds: [...EMPTY_SHELF_FILTERS.tagIds],
     aiSlotIds: [...(EMPTY_SHELF_FILTERS.aiSlotIds ?? [])],
   }));
-  const [showThemeModal, setShowThemeModal] = useState(false);
   const [pendingDeleteProgressId, setPendingDeleteProgressId] = useState<string | null>(null);
   const [selectedBookInfo, setSelectedBookInfo] = useState<Book | null>(null);
   const [showImportConfirm, setShowImportConfirm] = useState(false);
@@ -379,10 +381,10 @@ export const Shelf: React.FC<ShelfProps> = ({
     }
   }, [onDeleteLocalBookCopy, refreshOfflineBookIds, selectedBookInfo]);
 
-  const stateRef = useRef({ showManage, showSearch, showFilter, selectedBookInfo, isDeletingBook });
+  const stateRef = useRef({ showSearch, showFilter, selectedBookInfo, isDeletingBook });
   useEffect(() => {
-    stateRef.current = { showManage, showSearch, showFilter, selectedBookInfo, isDeletingBook };
-  }, [isDeletingBook, selectedBookInfo, showFilter, showManage, showSearch]);
+    stateRef.current = { showSearch, showFilter, selectedBookInfo, isDeletingBook };
+  }, [isDeletingBook, selectedBookInfo, showFilter, showSearch]);
 
   useEffect(() => {
     // Consume the profile shortcut once, before creating the shelf's Back entry.
@@ -398,14 +400,12 @@ export const Shelf: React.FC<ShelfProps> = ({
     }
     const handlePopState = () => {
       const {
-        showManage,
         showSearch,
         showFilter,
         selectedBookInfo,
         isDeletingBook,
       } = stateRef.current;
-      if (showManage || showSearch || showFilter || selectedBookInfo) {
-        if (showManage) setShowManage(false);
+      if (showSearch || showFilter || selectedBookInfo) {
         if (showSearch) setShowSearch(false);
         if (showFilter) setShowFilter(false);
         if (selectedBookInfo && !isDeletingBook) setSelectedBookInfo(null);
@@ -438,8 +438,8 @@ export const Shelf: React.FC<ShelfProps> = ({
         setShowSearch={setShowSearch}
         onShowFilters={() => setShowFilter(true)}
         onToggleViewMode={toggleViewMode}
-        setShowThemeModal={setShowThemeModal}
-        setShowManage={setShowManage}
+        onSettings={() => open('settings')}
+        onManage={() => open('offline')}
         setShowImportConfirm={handleShowImportConfirm}
         showSearch={showSearch}
         resume={<ResumeBook books={books} progress={progress} onOpen={openFromShelf} />}
@@ -561,10 +561,10 @@ export const Shelf: React.FC<ShelfProps> = ({
         </div>
       )}
 
-      {showManage && (
+      {panel === 'offline' && (
         <ManageModal 
-          onClose={() => setShowManage(false)} 
-          onUpdate={refreshOfflineBookIds}
+          onClose={close}
+          onUpdate={id => { onOfflineRemoved(id); void refreshOfflineBookIds(); }}
           theme={theme}
         />
       )}
@@ -630,11 +630,11 @@ export const Shelf: React.FC<ShelfProps> = ({
         />
       )}
 
-      {showThemeModal && (
+      {panel === 'settings' && (
         <ThemeModal
           settings={settings}
           onUpdateSettings={onUpdateSettings}
-          onClose={() => setShowThemeModal(false)}
+          onClose={close}
           theme={theme}
         />
       )}

@@ -157,7 +157,23 @@ export const ShelfSearchModal: React.FC<ShelfSearchModalProps> = ({
   return (
     <div ref={backdrop} className="fixed inset-0 z-[110] flex items-end justify-center pb-[calc(0.75rem+env(safe-area-inset-bottom))]" onClick={onClose}>
       <div
-        data-shelf-search-modal="true"
+        data-shelf-search-modal="true" role="dialog" aria-modal="true" aria-label="서재 검색"
+        onKeyDown={event => {
+          if (event.defaultPrevented || event.nativeEvent.isComposing) return;
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            onClose();
+          }
+          if (event.key !== 'Tab') return;
+          const controls = [...event.currentTarget.querySelectorAll<HTMLElement>('input:enabled, button:enabled, a[href]')]
+            .filter(element => element.tabIndex >= 0 && element.getClientRects().length);
+          const first = controls[0];
+          const last = controls.at(-1);
+          if (event.target === (event.shiftKey ? first : last)) {
+            event.preventDefault();
+            (event.shiftKey ? last : first)?.focus();
+          }
+        }}
         className="flex max-h-full w-[94%] max-w-sm flex-col-reverse gap-1.5"
         onClick={(event) => event.stopPropagation()}
       >

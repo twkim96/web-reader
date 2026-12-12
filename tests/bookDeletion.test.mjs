@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { deleteBookInSafeOrder } from '../src/lib/bookDeletion.ts';
+import { booksAfterOfflineRemoval, deleteBookInSafeOrder } from '../src/lib/bookDeletion.ts';
 
 test('does not reset progress when Drive deletion fails', async () => {
   const calls = [];
@@ -70,4 +70,15 @@ test('stops a delayed deletion before touching the newly active owner or device 
 
   assert.equal(await deletion, false);
   assert.deepEqual(calls, ['drive']);
+});
+
+test('deleting a cached copy keeps only an available Drive original in the current library', () => {
+  const local = { id: 'local', source: 'local' };
+  const drive = { id: 'drive', source: 'cloud' };
+  const legacy = { id: 'legacy' };
+  const books = [local, drive, legacy];
+  assert.deepEqual(booksAfterOfflineRemoval(books, 'local', true), [drive, legacy]);
+  assert.deepEqual(booksAfterOfflineRemoval(books, 'drive', true), books);
+  assert.deepEqual(booksAfterOfflineRemoval(books, 'drive', false), [local, legacy]);
+  assert.deepEqual(booksAfterOfflineRemoval(books, 'legacy', false), [local, drive]);
 });
