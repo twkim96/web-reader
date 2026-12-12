@@ -235,7 +235,7 @@ test('mobile menu sheets use a floating height-bounded themed surface', async ()
   assert.match(globals, /data-viewer-menu-style='standard'\]\s*\{[^}]*--app-menu-filter:\s*blur\(28px\) saturate\(1\.32\)/);
   assert.match(globals, /data-viewer-menu-style='glass'\]\s*\{[^}]*--app-menu-filter:\s*blur\(1\.5px\) saturate\(90%\) contrast\(82%\)/);
   assert.match(globals, /data-viewer-menu-style='modern'\]\s*\{[^}]*--app-menu-filter:\s*blur\(24px\)/);
-  assert.match(globals, /\.app-modal-close\s*\{[\s\S]*?background-color:\s*var\(--app-menu-close-surface, var\(--app-menu-control-surface\)\)[\s\S]*?backdrop-filter:\s*var\(--app-menu-filter\)/);
+  assert.match(globals, /\.app-modal-close\s*\{[^}]*border:\s*0;[^}]*background:\s*transparent/);
 });
 
 test('translation and note dialogs use the shared header', async () => {
