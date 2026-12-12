@@ -5802,7 +5802,7 @@ try {
   assert.equal(await evaluate('location.hash'), '#mypage/annotations');
   assert.equal(await evaluate('Boolean(document.querySelector("foliate-view"))'), false);
   assert.equal(await evaluate(`document.querySelector('[data-library-annotation-search="true"]').value`), 'probe paragraph');
-  await evaluate(`document.querySelector('button[aria-label="서재로 돌아가기"]')?.click()`);
+  await evaluate(`document.querySelector('nav[aria-label="마이페이지 하단 메뉴"] button:first-child')?.click()`);
   await waitFor('!document.querySelector("[data-my-page]")', 'return to shelf from MyPage');
   await evaluate(`caches.delete('pc-reader-v1.7.10')`);
 

@@ -202,7 +202,6 @@ function getDiscoveryList(rows: readonly DiscoveryBook[], sort: CatalogSort): Di
   return list;
 }
 
-const desktopQuery = '(min-width: 640px)';
 function SectionNavigation({ label, personal, background, children }: {
   label: string;
   personal: boolean;
@@ -212,10 +211,8 @@ function SectionNavigation({ label, personal, background, children }: {
   const [hidden, setHidden] = useState(false);
   useEffect(() => {
     if (!personal) return;
-    const wide = window.matchMedia?.(desktopQuery);
     let previous = window.scrollY;
     const update = () => {
-      if (wide?.matches) return;
       const y = Math.max(0, Math.min(window.scrollY, document.documentElement.scrollHeight - window.innerHeight));
       if (y > 8 && Math.abs(y - previous) < 6) return;
       setHidden(y > 8 && y > previous);
@@ -227,7 +224,7 @@ function SectionNavigation({ label, personal, background, children }: {
 
   return (
     <nav aria-label={label} onFocus={() => setHidden(false)}
-      className={`sticky top-[calc(4rem+env(safe-area-inset-top))] z-[75] mb-6 flex flex-wrap gap-x-5 ${background} sm:z-20 sm:top-14 md:top-16 sm:mb-8 sm:gap-x-7 motion-safe:transition-[translate,opacity] motion-safe:duration-150 ${hidden ? 'max-sm:pointer-events-none max-sm:-translate-y-full max-sm:opacity-0' : ''}`}>
+      className={`sticky top-[calc(4rem+env(safe-area-inset-top))] z-[75] mb-6 flex flex-wrap gap-x-5 ${background} md:top-[calc(4.5rem+env(safe-area-inset-top))] sm:mb-8 sm:gap-x-7 motion-safe:transition-[translate,opacity] motion-safe:duration-150 ${hidden ? 'pointer-events-none -translate-y-full opacity-0' : ''}`}>
       {children}
     </nav>
   );
@@ -261,11 +258,6 @@ const readSavedDiscoverySearch = (ownerKey: OwnerKey): DiscoverySearch | undefin
   if (entry?.ownerKey === ownerKey) return entry.search;
 };
 const inputClass = 'min-h-11 min-w-0 rounded-lg px-3 ring-1 ring-inset ring-current/15 text-sm focus-visible:outline-2 focus-visible:outline-accent-500';
-const titleMiddleY = (header: HTMLElement) => {
-  const { top, height } = header.getBoundingClientRect();
-  return top + height / 2;
-};
-
 type Props = {
   ownerKey: OwnerKey;
   driveConnected: boolean;
@@ -303,8 +295,6 @@ export function MyPage(props: Props) {
   const [feedSection, setFeedSection] = useState<MyPageBrowseSection>('reviews');
   const [bookId, setBookId] = useState(readDetailId);
   const [focusReview, setFocusReview] = useState(() => typeof window !== 'undefined' && hasBookReviewTarget(window.location.hash));
-  const [compactMenu, setCompactMenu] = useState(false);
-  const titleRow = useRef<HTMLElement>(null);
   const [openedBook, setOpenedBook] = useState<{ id: string; book: DiscoveryBook | ReadBook }>();
   const discoveryStarted = useRef<number | undefined>(undefined);
   const [catalog, setCatalog] = useState<DiscoveryBook[] | null>(null);
@@ -390,27 +380,6 @@ export function MyPage(props: Props) {
   const readBookDetailId = (book: ReadBook) =>
     groupedCatalog && book.platformWorkKeys?.length ? resolveReadBookDiscovery(groupedCatalog, book).book?.id ?? null : null;
   const reviews = useMyPageReviews(ownerKey, signedIn && tab === 'read' && !bookId);
-  useLayoutEffect(() => {
-    const header = titleRow.current;
-    if (!header) return;
-    const desktop = window.matchMedia?.(desktopQuery);
-    let compact = false;
-    const update = () => {
-      const wide = desktop?.matches ?? true;
-      const next = wide && titleMiddleY(header) <= 0;
-      if (compact !== next) {
-        compact = next;
-        setCompactMenu(next);
-      }
-    };
-    update();
-    window.addEventListener('scroll', update, { passive: true });
-    window.addEventListener('resize', update);
-    return () => {
-      window.removeEventListener('scroll', update);
-      window.removeEventListener('resize', update);
-    };
-  }, []);
   const applyDiscoverySearch = useCallback((search: DiscoverySearch) => {
     setQuery(search.query);
     setExactAuthor(search.exactAuthor);
@@ -441,13 +410,12 @@ export function MyPage(props: Props) {
     discoveryPreset.current = preset;
     const keepShelf = fromShelf && isPersonal(next);
     // Keep sibling tabs in one history entry so Back returns to the personal menu.
-    const mobile = window.matchMedia?.(desktopQuery).matches === false;
     const fromRecords = !bookId && isPersonal(next) && next !== 'records'
       && (tab === 'records' || window.history.state?.fromRecords === true);
-    const replaceSection = mobile && fromRecords && tab !== 'records';
+    const replaceSection = fromRecords && tab !== 'records';
     window.history[replaceSection ? 'replaceState' : 'pushState'](
       nextSearch ? { myPageDiscoverySearch: { ownerKey, search: nextSearch } }
-        : next === 'recommendations' && tab === 'overview' ? { myPageRecommendationsFromHome: true } : { fromShelf: keepShelf, fromRecords: mobile && fromRecords },
+        : next === 'recommendations' && tab === 'overview' ? { myPageRecommendationsFromHome: true } : { fromShelf: keepShelf, fromRecords },
       '', `#mypage/${next}${preset ? `?q=${encodeURIComponent(preset)}` : ''}`,
     );
     if (next !== 'discover') setSearchOpen(false);
@@ -456,14 +424,7 @@ export function MyPage(props: Props) {
     if (next !== 'browse') setFeedSection('reviews');
     setBookId(null);
     setFocusReview(false);
-    if (mobile) {
-      window.scrollTo({ top: 0, behavior: 'instant' });
-      return;
-    }
-    const titleMiddle = titleRow.current ? titleMiddleY(titleRow.current) : undefined;
-    if (titleMiddle !== undefined && titleMiddle < 0) {
-      window.scrollTo({ top: Math.ceil(window.scrollY + titleMiddle), behavior: 'instant' });
-    }
+    window.scrollTo({ top: 0, behavior: 'instant' });
   };
   const openBookById = (id: string, book?: DiscoveryBook | ReadBook, reviewTarget = false) => {
     if (!bookId) rememberMyPageList(ownerKey, bookDetailHref(id, reviewTarget));
@@ -749,10 +710,7 @@ export function MyPage(props: Props) {
       : [];
   const showSectionTabs = !bookId && tab !== 'records' && sectionTabs.length > 0;
   const loading = tab === 'discover' ? !catalog && !catalogError : wishlist.loading;
-  const headerActionPosition = compactMenu ? '' : 'translate-y-[calc(-1.625rem_-_var(--mypage-title-height)/2)]';
-  const headerActionMotion = 'motion-safe:transition-[translate,background-color] motion-safe:duration-200';
   const headerButton = 'flex shrink-0 size-10 opacity-75 hover:opacity-100 sm:h-12 sm:w-11 sm:opacity-100 md:h-14 items-center justify-center rounded-full hover:bg-current/10';
-  const title = bookId ? '상세정보' : showRecommendationList ? tabLabels.recommendations : '마이페이지';
   const closeRecommendations = () => {
     if (window.history.state?.myPageRecommendationsFromHome) window.history.back();
     else openTab('overview');
@@ -764,8 +722,8 @@ export function MyPage(props: Props) {
     else navigate('records');
   };
   const backButton = (
-    <button type="button" onClick={bookId ? closeBook : showRecommendationList ? closeRecommendations : () => onBack()}
-      aria-label={bookId ? '도서 목록으로 돌아가기' : showRecommendationList ? '홈으로 돌아가기' : '서재로 돌아가기'}
+    <button type="button" onClick={bookId ? closeBook : closeRecommendations}
+      aria-label={bookId ? '도서 목록으로 돌아가기' : '홈으로 돌아가기'}
       className={`${headerButton} transition-colors`}><ArrowLeft size={19} /></button>
   );
   const shortcuts = (
@@ -773,10 +731,10 @@ export function MyPage(props: Props) {
       onLogin: props.onConnect, onLogout: props.onLogout, onToggleCloud: props.driveConnected ? props.onDisconnect : props.onConnect }}
       onProfile={() => navigate('sharing')} onManage={() => setPanel('offline')} onSettings={() => setPanel('settings')} />
   );
-  const mobileTitle = bookId ? title : tab === 'records' ? '내 정보' : tab === 'sharing' ? '내 설정'
+  const heading = bookId ? '상세정보' : tab === 'records' ? '내 정보' : tab === 'sharing' ? '내 설정'
     : personal ? (activeGroup?.label === '보관' ? '보관' : '독서 기록')
     : showOverview ? '홈' : discovering ? '도서' : detailLabel;
-  const mobileBack = personalSection
+  const leading = personalSection
     ? <button type="button" aria-label="내 정보로 돌아가기" onClick={backToRecords} className={headerButton}><ArrowLeft size={19} /></button>
     : (bookId || showRecommendationList) && backButton;
   const showCatalog = () => navigate('discover', '', currentDiscoverySearch);
@@ -793,19 +751,6 @@ export function MyPage(props: Props) {
       accessibleName: '#' + name + ' 제외 해제',
     })),
   ];
-  const mainItems = primaryMenu.map((group) => {
-    const selected = group === activeGroup;
-    const { icon: Icon, label, tabs: [firstTab] } = group;
-    return (
-      <button key={firstTab} type="button" aria-current={selected ? 'page' : undefined}
-        onClick={() => firstTab === 'discover' ? showCatalog() : navigate(selected && !showRecommendationList && tab !== 'records' ? tab : firstTab)}
-        className={`flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 whitespace-nowrap px-1 text-[11px] transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-500 sm:min-h-12 md:min-h-14 sm:flex-row sm:gap-1.5 sm:rounded-xl sm:px-2.5 sm:text-sm ${selected ? 'font-semibold text-accent-500 sm:bg-accent-500/10' : 'font-medium opacity-65 hover:bg-current/5 hover:opacity-100'}`}>
-        <Icon size={19} aria-hidden="true" className="shrink-0" />
-        <span>{label}</span>
-      </button>
-    );
-  });
-
   const renderBookRow = (
     book: DiscoveryBook,
     deferCover = false,
@@ -878,54 +823,30 @@ export function MyPage(props: Props) {
   };
 
   return (
-    <div data-my-page="true" className={`min-h-dvh ${theme.bg} ${theme.text} font-sans transition-colors duration-300 [--mypage-title-height:4.8rem] [--mypage-title-half:calc(var(--mypage-title-height)/2)] [--mypage-actions-space:9.5rem] md:[--mypage-actions-space:12rem]`} style={themeVariables}>
-      <header ref={titleRow} className="hidden sm:block">
-        <div className="mx-auto flex h-[var(--mypage-title-height)] max-w-5xl items-center pl-[5.25rem] pr-[var(--mypage-actions-space)]">
-          <h1 className="text-[1.4375rem] leading-8 font-semibold tracking-tight">{title}</h1>
-        </div>
-      </header>
-      <div className="pointer-events-none sticky top-0 z-30 -mt-[var(--mypage-title-half)] hidden pt-[var(--mypage-title-half)] sm:block">
-        <div data-mypage-menu={compactMenu ? 'compact' : 'expanded'}
-          className={`relative pointer-events-auto ${theme.bg} motion-safe:transition-[translate] motion-safe:duration-200 ${compactMenu ? '-translate-y-[var(--mypage-title-half)]' : ''}`}>
-          <div className="relative mx-auto max-w-5xl px-5 py-1 sm:px-8">
-            <div className={`absolute left-8 top-1 ${headerActionMotion} ${headerActionPosition}`}>{backButton}</div>
-            {compactMenu && (
-              <span aria-hidden="true" data-mypage-header-divider className="pointer-events-none absolute right-[var(--mypage-actions-space)] top-5 md:top-6 h-4 w-px bg-current/25" />
-            )}
-            <nav aria-label="마이페이지 메뉴" className={`flex gap-1 motion-safe:transition-[margin] motion-safe:duration-200 ${compactMenu ? 'ml-[3.25rem] mr-[calc(var(--mypage-actions-space)-1.5rem)]' : ''}`}>
-              {mainItems}
-            </nav>
-          </div>
-          <div className={`pointer-events-none absolute inset-x-0 top-1 z-10 mx-auto flex max-w-7xl justify-end px-2 md:px-6 ${headerActionMotion} ${compactMenu ? '' : 'translate-y-[calc(0.25rem_-_var(--mypage-title-height))]'}`}>
-            {shortcuts}
-          </div>
-        </div>
-      </div>
-      <LibraryHeader mobileOnly title={mobileTitle} icon={personal ? UserRound : activeGroup?.icon}
-        leading={mobileBack}>
+    <div data-my-page="true" className={`min-h-dvh ${theme.bg} ${theme.text} font-sans transition-colors duration-300`} style={themeVariables}>
+      <LibraryHeader title={heading} icon={personal ? UserRound : activeGroup?.icon}
+        leading={leading}>
         {shortcuts}
       </LibraryHeader>
       {panel === 'settings' && <ThemeModal settings={props.settings} onUpdateSettings={props.onUpdateSettings} onClose={() => setPanel(null)} theme={theme} />}
       {panel === 'offline' && <ManageModal onClose={() => setPanel(null)} onUpdate={() => setPanel(null)} theme={theme} />}
-      <div className="sm:hidden">
-        {!(discovering && !bookId && searchOpen) && <LibraryFooter>
-          {!bookId && !discovering && <ResumeBook books={books} progress={progress} onOpen={openDeviceBook} />}
-          {personal && fromShelf
-            ? <ShelfDock dockStyle={dockStyle} viewMode={shelfViewMode} personal
-                onExplore={() => navigate('overview')} onToggleViewMode={() => onBack('view')}
-                onImport={() => onBack('import')} onSearch={() => onBack('search')} onProfile={() => onBack()} />
-            : <LibraryDock dockStyle={dockStyle} label="마이페이지 하단 메뉴" items={[
-                { label: '서재', icon: Library, onClick: () => onBack() },
-                { label: '홈', icon: House, onClick: () => navigate('overview'), selected: showOverview || showRecommendationList },
-                { label: '피드', icon: Compass, onClick: () => navigate('browse'), selected: tab === 'browse' },
-                discovering && !bookId
-                  ? { label: '검색', icon: Search, onClick: () => setSearchOpen(true), selected: true }
-                  : { label: '도서', icon: BookCopy, onClick: showCatalog, selected: discovering },
-                { label: '내 정보', icon: UserRound, onClick: personalSection ? backToRecords : () => navigate('records'), selected: personal },
-              ]} />}
-        </LibraryFooter>}
-      </div>
-      <div className={`mx-auto max-w-5xl px-6 pt-3 ${discovering && !bookId ? 'pb-[calc(45dvh+5rem+env(safe-area-inset-bottom))]' : 'pb-[calc(10rem+env(safe-area-inset-bottom))]'} sm:px-8 sm:pb-14 ${showSectionTabs ? 'sm:pt-[1.4rem]' : 'sm:pt-8'}`}>
+      {!(discovering && !bookId && searchOpen) && <LibraryFooter>
+        {!bookId && !discovering && <ResumeBook books={books} progress={progress} onOpen={openDeviceBook} />}
+        {personal && fromShelf
+          ? <ShelfDock dockStyle={dockStyle} viewMode={shelfViewMode} personal
+              onExplore={() => navigate('overview')} onToggleViewMode={() => onBack('view')}
+              onImport={() => onBack('import')} onSearch={() => onBack('search')} onProfile={() => onBack()} />
+          : <LibraryDock dockStyle={dockStyle} label="마이페이지 하단 메뉴" items={[
+              { label: '서재', icon: Library, onClick: () => onBack() },
+              { label: '홈', icon: House, onClick: () => navigate('overview'), selected: showOverview || showRecommendationList },
+              { label: '피드', icon: Compass, onClick: () => navigate('browse'), selected: tab === 'browse' },
+              discovering && !bookId
+                ? { label: '검색', icon: Search, onClick: () => setSearchOpen(true), selected: true }
+                : { label: '도서', icon: BookCopy, onClick: showCatalog, selected: discovering },
+              { label: '내 정보', icon: UserRound, onClick: personalSection ? backToRecords : () => navigate('records'), selected: personal },
+            ]} />}
+      </LibraryFooter>}
+      <div className={`mx-auto max-w-5xl px-6 pt-3 ${discovering && !bookId ? 'pb-[calc(45dvh+5rem+env(safe-area-inset-bottom))]' : 'pb-[calc(10rem+env(safe-area-inset-bottom))]'} sm:px-8`}>
         {showSectionTabs && (
           <SectionNavigation key={tab} label={`${activeGroup?.label} 메뉴`} personal={personal} background={theme.bg}>
             {sectionTabs.map(({ id, label, selected, select }) => (
@@ -1029,9 +950,9 @@ export function MyPage(props: Props) {
               </div>
             </div>
             {discovering && <section ref={searchPanel} data-search-open={searchOpen} aria-label="도서 검색 및 필터"
-              className="catalog-search app-radius-exempt pointer-events-none fixed inset-x-0 z-[81] mx-auto flex w-[94%] max-w-sm flex-col gap-1.5 sm:static sm:w-full sm:max-w-none sm:gap-2.5">
-              <div className={`catalog-filters ${filtersOpen ? 'block' : 'hidden'} pointer-events-auto space-y-2 sm:block max-sm:max-h-[min(40dvh,calc(var(--visible-height,100dvh)-12rem))] max-sm:overflow-y-auto max-sm:overscroll-contain max-sm:rounded-3xl max-sm:border max-sm:border-current/10 max-sm:bg-[var(--viewer-theme-bg)]/95 max-sm:p-3 max-sm:shadow-lg max-sm:backdrop-blur-lg`}>
-                <div className={`grid grid-cols-2 gap-2 ${aiTagGroups.length ? 'sm:grid-cols-4' : 'sm:grid-cols-3'}`}>
+              className="catalog-search app-radius-exempt pointer-events-none fixed inset-x-0 z-[81] mx-auto flex w-[94%] max-w-sm flex-col gap-1.5">
+              <div className={`catalog-filters ${filtersOpen ? 'block' : 'hidden'} pointer-events-auto space-y-2 max-h-[min(40dvh,calc(var(--visible-height,100dvh)-12rem))] overflow-y-auto overscroll-contain rounded-3xl border border-current/10 bg-[var(--viewer-theme-bg)]/95 p-3 shadow-lg backdrop-blur-lg`}>
+                <div className="grid grid-cols-2 gap-2">
                   <select aria-label="도서 플랫폼 필터" value={source} onChange={(event) => { setSource(event.target.value); setVisibleCount(60); }} className={inputClass}><option value="">모든 플랫폼</option><option value="series">네이버 시리즈</option><option value="kakao">카카오페이지</option><option value="novelpia">노벨피아</option></select>
                   <select aria-label="도서 장르 필터" value={genre} onChange={(event) => { setGenre(event.target.value); setVisibleCount(60); }} className={inputClass}><option value="">모든 장르</option>{genres.map((name) => <option key={name}>{name}</option>)}</select>
                   <select aria-label="도서 태그 필터" value="" onChange={(event) => addTag(event.target.value, tagMode, false)} className={inputClass}><option value="">태그 추가</option>{tags.filter((name) => !selectedTags.includes(name)).map((name) => <option key={name}>{name}</option>)}</select>
@@ -1055,11 +976,11 @@ export function MyPage(props: Props) {
                     setVisibleCount(60);
                   }} />}
               </div>
-              <div className={`flex min-w-0 items-center justify-end gap-2 ${chips.length ? '' : 'sm:hidden'}`}>
+              <div className="flex min-w-0 items-center justify-end gap-2">
                 {(chips.length > 0 || (!searchOpen && query)) && <div role="group" aria-label="선택한 필터"
-                  className="pointer-events-auto flex min-w-0 flex-1 gap-1.5 overflow-x-auto overscroll-x-contain py-1 [scrollbar-width:none] sm:flex-wrap">
+                  className="pointer-events-auto flex min-w-0 flex-1 gap-1.5 overflow-x-auto overscroll-x-contain py-1 [scrollbar-width:none]">
                   {!searchOpen && query && (
-                    <button type="button" aria-label="검색어 지우기" className={`${chipClass} sm:hidden`}
+                    <button type="button" aria-label="검색어 지우기" className={chipClass}
                       onClick={() => { setQuery(''); setExactAuthor(false); setVisibleCount(60); }}>
                       <span className="truncate">{query}</span><X size={14} className="shrink-0" />
                     </button>
@@ -1075,7 +996,7 @@ export function MyPage(props: Props) {
                 </div>}
                 <button type="button" aria-label="필터" aria-expanded={filtersOpen}
                   onClick={() => setFiltersOpen(!filtersOpen)}
-                  className={`${searchSurface} pointer-events-auto flex h-11 shrink-0 items-center gap-1.5 px-4 text-sm font-semibold sm:hidden`}>
+                  className={`${searchSurface} pointer-events-auto flex h-11 shrink-0 items-center gap-1.5 px-4 text-sm font-semibold`}>
                   <SlidersHorizontal size={18} className={filtersOpen ? 'text-accent-500' : ''} />필터
                 </button>
               </div>
@@ -1124,7 +1045,7 @@ export function MyPage(props: Props) {
                       selectSuggestion(label);
                     }
                   }}
-                  placeholder="제목, @작가명 또는 #태그 검색" className="h-full min-w-0 flex-1 bg-transparent text-base font-medium outline-none placeholder:text-current placeholder:opacity-85 sm:text-sm" />
+                  placeholder="제목, @작가명 또는 #태그 검색" className="h-full min-w-0 flex-1 bg-transparent text-base font-medium outline-none placeholder:text-current placeholder:opacity-85" />
               </DockSearch>
             </section>}
             <section aria-label="도서 목록" aria-busy={discovering && searchPending}>

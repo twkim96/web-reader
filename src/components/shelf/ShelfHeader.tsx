@@ -31,19 +31,18 @@ interface ShelfHeaderProps {
   onCancelSync: () => void;
 }
 
-export function LibraryHeader({ title, icon: Icon, leading, trailing, status, mobileOnly, children }: {
+export function LibraryHeader({ title, icon: Icon, leading, trailing, status, children }: {
   title: string;
   icon?: typeof Library;
   leading?: React.ReactNode;
   trailing?: React.ReactNode;
   status?: React.ReactNode;
-  mobileOnly?: boolean;
   children: React.ReactNode;
 }) {
   return <>
-    <div className={mobileOnly ? 'contents sm:hidden' : 'contents'}><ShelfMenuEdgeShade /></div>
-    <header data-shelf-top-dock={mobileOnly ? undefined : 'true'} data-mypage-mobile-header={mobileOnly || undefined}
-      className={`pointer-events-none sticky top-0 z-[80] pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2 transition-colors duration-300 ${mobileOnly ? 'sm:hidden' : ''}`}>
+    <ShelfMenuEdgeShade />
+    <header data-shelf-top-dock="true"
+      className="pointer-events-none sticky top-0 z-[80] pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2 transition-colors duration-300">
       <div className="max-w-7xl mx-auto flex h-12 md:h-14 items-center justify-between gap-2 px-2 md:gap-0 md:px-6">
         <div className="relative flex h-full min-w-0 flex-1 items-center gap-2">
           <div className={`shelf-mobile-header-pill pointer-events-auto flex h-full min-w-0 items-center gap-1 md:gap-2 ${leading ? 'pl-1' : 'pl-4 md:pl-5'} ${trailing ? 'pr-1 md:pr-2' : 'pr-4 md:pr-5'}`}>
@@ -189,14 +188,14 @@ export function DockSearch({ dockStyle, onClose, children, catalog = false, onSu
       className={`${dockClass(dockStyle)} pointer-events-auto shrink-0 gap-2 [&>input]:min-w-0 [&>input]:flex-1 [&>input]:outline-none`}
       onSubmit={event => { event.preventDefault(); onSubmit?.(event); }}
       onKeyDown={event => {
-        if (event.key === 'Escape' && !event.nativeEvent.isComposing && (!catalog || !window.matchMedia('(min-width: 640px)').matches)) {
+        if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
           event.preventDefault();
           onClose();
         }
       }}>
       {children}
       <button type="button" aria-label="검색 닫기" onClick={onClose}
-        className={`shelf-glass-contrast-icon grid size-11 shrink-0 place-items-center border-0 bg-transparent ${catalog ? 'sm:hidden' : ''}`}>
+        className="shelf-glass-contrast-icon grid size-11 shrink-0 place-items-center border-0 bg-transparent">
         <X size={21} />
       </button>
     </form>

@@ -531,8 +531,8 @@ test('stars navigate to the detail editor, preserving the draft across failed sa
         startedAtClient: start + 300_000, endedAtClient: start + 360_000 },
     ], null, firstPageCursor, false, false);
     await act(async () => root.render(React.createElement(MyPage, { ...props, ownerKey })));
-    assert.deepEqual([...visible('nav').querySelectorAll('button')].map((button) => button.querySelector('span').textContent), [
-      '홈', '피드', '도서', '보관', '기록',
+    assert.deepEqual([...visible('nav').querySelectorAll('button')].map((button) => button.textContent), [
+      '서재', '홈', '피드', '도서', '내 정보',
     ]);
     const readList = () => visible('section[aria-label="읽은 책"] .mypage-divided-list');
     for (let attempt = 0; attempt < 20 && !readList().children.length; attempt++) await act(async () => delay(20));
@@ -669,6 +669,11 @@ test('stars navigate to the detail editor, preserving the draft across failed sa
     assert.match(visible('[role="alert"]').textContent, /서버와 연결하지 못했습니다/);
     assert.equal(editor().querySelector('input[aria-label="한줄평 (선택)"]').value, draftComment);
     const openMenu = (label) => click(window, [...visible('nav').querySelectorAll('button')].find((button) => button.textContent === label));
+    const openReadList = async () => {
+      await openMenu('내 정보');
+      const personal = visible('nav[aria-label="내 정보 메뉴"]');
+      await click(window, [...personal.querySelectorAll('button')].find(button => button.textContent === '읽은 책'));
+    };
     await openMenu('도서');
     const beforeDirectHistory = historyReads;
     await click(window, visible(`a[aria-label="${title}"]`));
@@ -695,7 +700,7 @@ test('stars navigate to the detail editor, preserving the draft across failed sa
     await click(window, editor().querySelector('button[aria-label="3점"]'));
     await click(window, [...editor().querySelectorAll('button')].find((button) => button.textContent === '취소'));
     assert.match(editor().textContent, new RegExp(draftComment));
-    await openMenu('보관');
+    await openReadList();
     for (let attempt = 0; attempt < 20 && !visible(`a[aria-label="${title} 내 평가, 별점 4.5점"]`); attempt++) {
       await act(async () => delay(10));
     }
@@ -720,7 +725,7 @@ test('stars navigate to the detail editor, preserving the draft across failed sa
     assert.deepEqual(writes[5].fileIds, []);
     assert.equal(writes[5].readingSnapshot, null);
     assert.ok(editor().querySelector('[aria-label="별점 3점"]'));
-    await openMenu('보관');
+    await openReadList();
     await openCollectionTab('내 평가');
     const allReviews = () => visible('section[aria-label="내 평가"] .mypage-divided-list');
     assert.equal(allReviews().children.length, 1);
@@ -734,7 +739,7 @@ test('stars navigate to the detail editor, preserving the draft across failed sa
     const profileSettings = visible('button[aria-label="마이페이지 설정"]');
     await click(window, profileSettings);
     assert.equal(visible('section[aria-label="프로필 및 공개 설정"] .mypage-divided-list').children.length, 2);
-    await openMenu('보관');
+    await openReadList();
     await openCollectionTab('내 평가');
     assert.equal(visible('select[aria-label="내 평가 정렬"]').querySelector('option:checked').value, 'rating-asc');
     await openCollectionTab('읽은 책');
