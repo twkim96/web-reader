@@ -1262,6 +1262,7 @@ test('shelf actions continue through personal tabs and search grows above its in
   const result = page.getByText('검색 결과가 없습니다.', { exact: true });
   await expect(result).toBeVisible();
   const panel = page.locator('[data-shelf-search-modal] .app-search-surface');
+  await expect(page.locator('[data-shelf-top-dock]')).toBeHidden();
   const filterBounds = (await searchFilter.boundingBox())!;
   const panelBounds = (await panel.boundingBox())!;
   expect(filterBounds.y + filterBounds.height).toBeLessThan(panelBounds.y);

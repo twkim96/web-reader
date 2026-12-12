@@ -160,7 +160,7 @@ export const ShelfSearchModal: React.FC<ShelfSearchModalProps> = ({
   };
 
   return (
-    <div ref={backdrop} inert={filterOpen} className="fixed inset-0 z-[110] flex items-end justify-center pb-[calc(0.75rem+env(safe-area-inset-bottom))]" onClick={onClose}>
+    <div ref={backdrop} inert={filterOpen} className="fixed inset-0 z-[110] flex items-end justify-center pt-[calc(0.5rem+env(safe-area-inset-top))] pb-[calc(0.75rem+env(safe-area-inset-bottom))]" onClick={onClose}>
       <div
         data-shelf-search-modal="true" role="dialog" aria-modal="true" aria-label="서재 검색"
         onKeyDown={event => {

@@ -30,7 +30,8 @@ interface ShelfHeaderProps {
   onCancelSync: () => void;
 }
 
-export function LibraryHeader({ title, icon: Icon, leading, status, children }: {
+export function LibraryHeader({ title, icon: Icon, leading, status, children, hidden }: {
+  hidden?: boolean;
   title: string;
   icon?: typeof Library;
   leading?: React.ReactNode;
@@ -38,8 +39,8 @@ export function LibraryHeader({ title, icon: Icon, leading, status, children }: 
   children: React.ReactNode;
 }) {
   return <>
-    <ShelfMenuEdgeShade />
-    <header data-shelf-top-dock="true"
+    {!hidden && <ShelfMenuEdgeShade />}
+    <header data-shelf-top-dock="true" style={hidden ? { visibility: 'hidden' } : undefined}
       className="pointer-events-none sticky top-0 z-[80] pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2 transition-colors duration-300">
       <div className="max-w-7xl mx-auto flex h-12 md:h-14 items-center justify-between gap-2 px-2 md:gap-0 md:px-6">
         <div className="relative flex h-full min-w-0 flex-1 items-center gap-2">
@@ -93,7 +94,7 @@ export const ShelfHeader: React.FC<ShelfHeaderProps> = ({
 }) => {
   return (
     <>
-      <LibraryHeader title="서재" icon={Library}
+      <LibraryHeader hidden={showSearch} title="서재" icon={Library}
         status={syncStatus && (
           <div className="pointer-events-auto absolute right-0 top-[calc(100%+0.5rem)] flex shrink-0 items-center gap-1.5 px-3 py-1.5 md:static bg-accent-500/10 border border-accent-500/20 rounded-xl text-accent-500 animate-in fade-in zoom-in duration-300">
             <CloudLightning size={14} className="animate-bounce" />
