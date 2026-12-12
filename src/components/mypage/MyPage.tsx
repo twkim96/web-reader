@@ -845,7 +845,7 @@ export function MyPage(props: Props) {
       </header>
       <div className="pointer-events-none sticky top-0 z-30 -mt-[var(--mypage-title-half)] hidden pt-[var(--mypage-title-half)] sm:block">
         <div data-mypage-menu={compactMenu ? 'compact' : 'expanded'}
-          className={`relative pointer-events-auto bg-[var(--viewer-theme-bg)] motion-safe:transition-[translate] motion-safe:duration-200 ${compactMenu ? '-translate-y-[var(--mypage-title-half)]' : ''}`}>
+          className={`relative pointer-events-auto ${theme.bg} motion-safe:transition-[translate] motion-safe:duration-200 ${compactMenu ? '-translate-y-[var(--mypage-title-half)]' : ''}`}>
           <div className="relative mx-auto max-w-5xl px-5 py-1 sm:px-8">
             <div className={`absolute left-8 top-1 ${headerActionMotion} ${headerActionPosition}`}>{backButton}</div>
             {compactMenu && (
@@ -896,7 +896,7 @@ export function MyPage(props: Props) {
           </nav>
         )}
         {showSectionTabs && (
-          <nav aria-label={`${activeGroup?.label} 메뉴`} className="sticky top-[calc(4rem+env(safe-area-inset-top))] z-[75] mb-6 flex flex-wrap gap-x-5 bg-[var(--viewer-theme-bg)] sm:z-20 sm:top-14 md:top-16 sm:mb-8 sm:gap-x-7">
+          <nav aria-label={`${activeGroup?.label} 메뉴`} className={`sticky top-[calc(4rem+env(safe-area-inset-top))] z-[75] mb-6 flex flex-wrap gap-x-5 ${theme.bg} sm:z-20 sm:top-14 md:top-16 sm:mb-8 sm:gap-x-7`}>
             {sectionTabs.map(({ id, label, selected, select }) => (
               <button key={id} type="button" onClick={select} aria-current={selected ? (tab === 'browse' ? 'true' : 'page') : undefined}
                 className={`min-h-11 whitespace-nowrap border-b-2 px-1 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-accent-500 ${selected ? 'border-accent-500 font-semibold text-accent-500' : 'border-transparent opacity-65 hover:opacity-100'}`}>
