@@ -206,16 +206,13 @@ export const ShelfSearchModal: React.FC<ShelfSearchModalProps> = ({
             </button>
           )}
         </DockSearch>
-        {filterRow}
 
         {trimmed && (
           <div className={`app-panel-radius app-search-modal-radius app-search-surface app-radius-exempt flex min-h-0 flex-col overflow-hidden border ${theme.border} ${theme.bg} ${theme.text} shadow-2xl`}>
             <div className="min-h-0 overflow-y-auto overscroll-contain">
               {filteredBooks.length > 0 ? (
-                <div className="py-2">
-                  <div className="px-6 py-2 text-[10px] font-black uppercase tracking-widest text-accent-500">
-                    {tagMode ? '이 태그를 사용하는 도서' : 'Books'}
-                  </div>
+                <div className="py-2" role="group" aria-label="도서">
+                  {!tagMode && <div className="px-6 py-2 text-[10px] font-black uppercase tracking-widest text-accent-500">Books</div>}
                   {filteredBooks.map((book) => {
                     const bookProgress = progress[book.id];
                     const isDownloaded = isOfflineMode || offlineIds.has(book.id);
@@ -300,9 +297,8 @@ export const ShelfSearchModal: React.FC<ShelfSearchModalProps> = ({
               )}
             </div>
             {tagMode && matchingTags.length > 0 && (
-              <section data-shelf-tag-search-results="true" className={`max-h-[min(13rem,calc((var(--search-height,100dvh)-9rem)*0.5))] shrink-0 overflow-y-auto overscroll-contain border-t ${theme.border} px-4 py-3 sm:px-6`}>
-                <h3 className="text-[10px] font-black uppercase tracking-widest text-accent-500">태그</h3>
-                <div className="mt-2 flex flex-wrap gap-1.5">
+              <section aria-label="태그" data-shelf-tag-search-results="true" className={`max-h-[min(13rem,calc((var(--search-height,100dvh)-9rem)*0.5))] shrink-0 overflow-y-auto overscroll-contain border-t ${theme.border} px-4 py-3 sm:px-6`}>
+                <div className="flex flex-wrap gap-1.5">
                   {matchingTags.map((tag) => (
                     <button
                       key={tag.id}
@@ -324,6 +320,7 @@ export const ShelfSearchModal: React.FC<ShelfSearchModalProps> = ({
             )}
           </div>
         )}
+        {filterRow}
       </div>
     </div>
   );

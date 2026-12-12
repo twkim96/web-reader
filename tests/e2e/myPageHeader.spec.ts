@@ -1261,6 +1261,11 @@ test('shelf actions continue through personal tabs and search grows above its in
   await input.fill('없는 제목');
   const result = page.getByText('검색 결과가 없습니다.', { exact: true });
   await expect(result).toBeVisible();
+  const panel = page.locator('[data-shelf-search-modal] .app-search-surface');
+  const filterBounds = (await searchFilter.boundingBox())!;
+  const panelBounds = (await panel.boundingBox())!;
+  expect(filterBounds.y + filterBounds.height).toBeLessThan(panelBounds.y);
+  expect(panelBounds.y + panelBounds.height).toBeLessThan(y);
   expect((await result.boundingBox())!.y).toBeLessThan(y);
   expect((await input.boundingBox())!.y).toBeCloseTo(y, 0);
   await page.getByRole('button', { name: '검색 닫기' }).click();
