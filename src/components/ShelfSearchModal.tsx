@@ -16,7 +16,7 @@ import {
   type ShelfTheme,
 } from './shelf/bookUtils';
 import { EMPTY_TAG_GRAPH } from '../lib/discoveryTagGraph';
-import { matchesShelfAiSlot, matchesShelfPlatformTag } from '../lib/discoveryTagSlots';
+import { matchesShelfAiSlot, matchesShelfPlatformTag, previewTagsForBook, queryTagSlotMatches } from '../lib/discoveryTagSlots';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { useBookTitleDisplay } from '../contexts/BookTitleDisplayContext';
 import {
@@ -76,6 +76,12 @@ export const ShelfSearchModal: React.FC<ShelfSearchModalProps> = ({
     if (!tagMode || !catalog) return [];
     return searchShelfUnifiedTags(books, catalog, tagQuery, 8);
   }, [books, catalog, tagMode, tagQuery]);
+  const matchedSlots = useMemo(() => {
+    const slots = catalog?.tagSlots;
+    if (!slots) return [];
+    return matchingTags.flatMap(({ label }) =>
+      [...queryTagSlotMatches(slots, catalog.tagGraph ?? EMPTY_TAG_GRAPH, label).keys()]);
+  }, [catalog, matchingTags]);
   const filteredBooks = useMemo(() => {
     if (!trimmed) return [];
     if (!tagMode) {
@@ -203,7 +209,7 @@ export const ShelfSearchModal: React.FC<ShelfSearchModalProps> = ({
                   const lastDate = formatDate(bookProgress?.lastRead);
                   const percent = bookProgress?.progressPercent;
                   const prepared = preparedById.get(book.id);
-                  const tagPreview = getShelfDisplayTags(prepared?.catalog).slice(0, 2);
+                  const tagPreview = previewTagsForBook(getShelfDisplayTags(prepared?.catalog), matchedSlots).slice(0, 2);
                   return (
                     <button
                       key={book.id}

@@ -97,7 +97,7 @@ test('delta preserves base aiSlotIds when augmenting missing platform metadata',
     manifest: { generation: 'base' },
     aliases: new Map([[alias, 0]]),
     records: new Map([
-      [0, { id: 0, platformMask: 1, canonicalGenreId: null, tagIds: [], aiSlotIds: [2, 3], popularityScore: null, sourceRanks: [null, null, null], sourceCounts: [null, null, null] }],
+      [0, { id: 0, platformMask: 1, canonicalGenreId: null, tagIds: [], aiSlotIds: [2, 3], aiSecondary: [3], popularityScore: null, sourceRanks: [null, null, null], sourceCounts: [null, null, null] }],
     ]),
     tags: new Map(),
     genres: new Map(),
@@ -111,4 +111,5 @@ test('delta preserves base aiSlotIds when augmenting missing platform metadata',
   });
   const nextId = merged.aliases.get(alias);
   assert.deepEqual(merged.records.get(nextId)?.aiSlotIds, [2, 3]);
+  assert.deepEqual(merged.records.get(nextId)?.aiSecondary, [3]);
 });

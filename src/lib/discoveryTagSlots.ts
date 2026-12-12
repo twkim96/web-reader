@@ -503,6 +503,7 @@ export type UnifiedDisplayTag = {
   label: string;
   isAi: boolean;
   slotValueId?: number;
+  secondary?: boolean;
 };
 
 /**
@@ -514,7 +515,7 @@ export function getUnifiedDisplayTags(
   aiSlotIds: readonly number[] | undefined,
   slots: DiscoveryTagSlots = EMPTY_TAG_SLOTS,
   graph: DiscoveryTagGraph = EMPTY_TAG_GRAPH,
-  options: { excludeLabel?: string | null } = {},
+  options: { excludeLabel?: string | null; secondary?: readonly number[] } = {},
 ): UnifiedDisplayTag[] {
   const excludedKey = options.excludeLabel ? tagKey(options.excludeLabel) : '';
   const result: UnifiedDisplayTag[] = [];
@@ -529,7 +530,7 @@ export function getUnifiedDisplayTags(
       if (!value || !value.searchable) continue;
       const labelRawKey = tagKey(value.label);
       if (excludedKey && labelRawKey === excludedKey) continue;
-      result.push({ key: `ai:${id}`, label: value.label, isAi: true, slotValueId: id });
+      result.push({ key: `ai:${id}`, label: value.label, isAi: true, slotValueId: id, ...(options.secondary?.includes(id) && { secondary: true }) });
       coveredKeys.add(labelRawKey);
       coveredKeys.add(conceptTagKey(graph, value.label));
       for (const sk of value.searchKeys) {
@@ -587,12 +588,23 @@ export function rankUnifiedDisplayTagsForSearch(
   return [...tags].sort((a, b) => rank(a) - rank(b));
 }
 
+export function previewTagsForBook(tags: readonly UnifiedDisplayTag[], matched: readonly number[] = []) {
+  const primary = tags.filter(tag => tag.isAi && !tag.secondary);
+  const defaults = primary.length ? primary : tags.filter(tag => tag.secondary).slice(0, 3);
+  if (!defaults.length) return [...tags];
+  const selected = tags.filter(tag => tag.slotValueId !== undefined && matched.includes(tag.slotValueId));
+  return [...selected, ...defaults.filter(tag => !selected.includes(tag))];
+}
+
+export const SECONDARY_FACTOR = 0.45;
 const aiSlotRecommendationWeights: Readonly<Record<string, number>> = {
   무대: 1.2,
   분위기: 1.1,
   도입: 0.85,
-  소재: 0.9,
+  소재: 0.95,
 };
+const SECONDARY_MATERIAL_WEIGHT = 0.65;
+const RECOMMENDATION_BONUS_SLOT_WEIGHT = 0.45;
 
 export type RecommendationTagSource = DiscoveryTagSlots | DiscoveryTagGraph;
 export type RecommendationFeatureKey = number | string;
@@ -601,12 +613,23 @@ export function getRecommendationFeatures(
   platformTags: readonly string[],
   aiSlotIds: readonly number[] | undefined,
   source: RecommendationTagSource,
+  secondary?: readonly number[],
 ) {
   const features = new Map<RecommendationFeatureKey, number>();
   if ('searchableValues' in source) {
+    let materialRank = 0;
     for (const id of aiSlotIds ?? []) {
+      if (features.has(id)) continue;
       const value = source.values[id];
-      if (value?.searchable) features.set(id, aiSlotRecommendationWeights[value.slotName] ?? 0.9);
+      if (!value?.searchable) continue;
+      if (secondary?.includes(id)) {
+        features.set(id, (aiSlotRecommendationWeights[value.slotName] ?? 0.9) * SECONDARY_FACTOR);
+      } else if (value.slotName === '소재') {
+        features.set(id, materialRank === 0 ? aiSlotRecommendationWeights.소재 : SECONDARY_MATERIAL_WEIGHT);
+        materialRank += 1;
+      } else {
+        features.set(id, aiSlotRecommendationWeights[value.slotName] ?? 0.9);
+      }
     }
   } else {
     for (const tag of platformTags) {
@@ -615,6 +638,288 @@ export function getRecommendationFeatures(
     }
   }
   return features;
+}
+
+export function getRecommendationBonusFeatures(
+  aiSlotIds: readonly number[] | undefined,
+  slots: DiscoveryTagSlots,
+  secondary?: readonly number[],
+) {
+  const features = new Map<RecommendationFeatureKey, number>();
+  for (const id of aiSlotIds ?? []) {
+    if (features.has(id)) continue;
+    const value = slots.values[id];
+    if (value && !value.searchable) {
+      features.set(id, RECOMMENDATION_BONUS_SLOT_WEIGHT * (secondary?.includes(id) ? SECONDARY_FACTOR : 1));
+    }
+  }
+  return features;
+}
+
+export type SearchableCatalogTag = {
+  id: number;
+  label: string;
+  titleCount: number;
+  aliases?: readonly string[];
+};
+
+export function buildSingleConceptSlotMap(
+  graph: DiscoveryTagGraph,
+  slots: DiscoveryTagSlots,
+): Map<string, DiscoveryTagSlotValue> {
+  const map = new Map<string, DiscoveryTagSlotValue>();
+  const collisions = new Set<string>();
+  const offer = (key: string, value: DiscoveryTagSlotValue) => {
+    if (!key || collisions.has(key)) return;
+    const existing = map.get(key);
+    if (existing && existing.id !== value.id) {
+      map.delete(key);
+      collisions.add(key);
+      return;
+    }
+    map.set(key, value);
+  };
+
+  const conceptOf = (raw: string) => (graph.concepts.length ? conceptTagKey(graph, raw) : tagKey(raw));
+  for (const value of slots.searchableValues) {
+    const labelKey = tagKey(value.label);
+    const labelConcept = conceptOf(value.label);
+    const nonLabelConcepts = new Set<string>();
+    for (const sk of value.searchKeys) {
+      const ck = conceptOf(sk);
+      if (ck && ck !== labelConcept) nonLabelConcepts.add(ck);
+    }
+    if (nonLabelConcepts.size === 0) {
+      offer(labelConcept, value);
+      if (labelKey !== labelConcept) offer(labelKey, value);
+    } else if (nonLabelConcepts.size === 1 && !graph.conceptByKey.has(labelKey)) {
+      const [singleConcept] = nonLabelConcepts;
+      offer(labelKey, value);
+      offer(singleConcept, value);
+    }
+  }
+  return map;
+}
+
+const addBookIndex = <K,>(map: Map<K, Set<number>>, key: K, bookIndex: number) => {
+  let set = map.get(key);
+  if (!set) {
+    set = new Set();
+    map.set(key, set);
+  }
+  set.add(bookIndex);
+};
+
+const getGraphConcept = (graph: DiscoveryTagGraph, key: string) => {
+  const index = graph.conceptByKey.get(key);
+  return index === undefined ? undefined : graph.concepts[index];
+};
+
+export function buildDiscoveryCatalogTags(
+  books: readonly { readonly tags: readonly string[]; readonly aiSlots?: readonly number[] }[],
+  graph: DiscoveryTagGraph,
+  slots: DiscoveryTagSlots,
+): SearchableCatalogTag[] {
+  const hasConcepts = graph.concepts.length > 0;
+  const conceptOf = (raw: string) => (hasConcepts ? conceptTagKey(graph, raw) : tagKey(raw));
+  const booksByRawKey = new Map<string, Set<number>>();
+  const booksByConceptKey = new Map<string, Set<number>>();
+  const booksByAiSlotId = new Map<number, Set<number>>();
+  const rawSpellings = new Map<string, Map<string, number>>();
+  const aiSlotBooksPresent = new Set<number>();
+
+  for (let index = 0; index < books.length; index += 1) {
+    const book = books[index];
+    if (book.aiSlots?.length && slots.values.length) {
+      for (const slotId of book.aiSlots) {
+        const value = slots.values[slotId];
+        if (!value || !value.searchable) continue;
+        addBookIndex(booksByAiSlotId, slotId, index);
+        aiSlotBooksPresent.add(slotId);
+      }
+    }
+    for (const name of book.tags) {
+      const raw = tagKey(name);
+      if (!raw) continue;
+      addBookIndex(booksByRawKey, raw, index);
+      let spellingCounts = rawSpellings.get(raw);
+      if (!spellingCounts) {
+        spellingCounts = new Map();
+        rawSpellings.set(raw, spellingCounts);
+      }
+      spellingCounts.set(name, (spellingCounts.get(name) ?? 0) + 1);
+      if (hasConcepts) {
+        const ck = conceptTagKey(graph, name);
+        if (ck) addBookIndex(booksByConceptKey, ck, index);
+      }
+    }
+  }
+
+  const singleConceptSlotMap = buildSingleConceptSlotMap(graph, slots);
+  type CanonicalBucket = {
+    label: string;
+    aliasMap: Map<string, string>;
+  };
+  const buckets = new Map<string, CanonicalBucket>();
+  const addAlias = (bucket: CanonicalBucket, candidate: string, overwrite = false) => {
+    const k = tagKey(candidate);
+    if (!k || k === tagKey(bucket.label)) return;
+    if (overwrite || !bucket.aliasMap.has(k)) bucket.aliasMap.set(k, candidate);
+  };
+
+  for (const value of slots.searchableValues) {
+    let appears = aiSlotBooksPresent.has(value.id);
+    if (!appears) {
+      for (const sk of value.searchKeys) {
+        const ck = conceptOf(sk);
+        if (booksByRawKey.has(sk) || (hasConcepts && booksByConceptKey.has(ck))) {
+          appears = true;
+          break;
+        }
+      }
+    }
+    if (!appears) continue;
+    const labelConcept = conceptOf(value.label);
+    const isSingle = singleConceptSlotMap.get(tagKey(value.label))?.id === value.id
+      || singleConceptSlotMap.get(labelConcept)?.id === value.id;
+    const bucketKey = isSingle ? `ai:${value.id}` : `ai-compound:${tagKey(value.label)}`;
+    let bucket = buckets.get(bucketKey);
+    if (!bucket) {
+      bucket = { label: value.label, aliasMap: new Map() };
+      buckets.set(bucketKey, bucket);
+    }
+    if (isSingle) {
+      for (const sk of value.searchKeys) {
+        addAlias(bucket, sk);
+        if (hasConcepts) {
+          const concept = getGraphConcept(graph, conceptTagKey(graph, sk));
+          if (concept) {
+            addAlias(bucket, concept.label);
+            for (const aliasKey of concept.keys) addAlias(bucket, aliasKey);
+          }
+        }
+      }
+    }
+  }
+
+  for (const [raw, spellingCounts] of rawSpellings) {
+    let bestSpelling = '';
+    let bestCount = -1;
+    for (const [spelling, count] of spellingCounts) {
+      if (count > bestCount || (count === bestCount && spelling.localeCompare(bestSpelling, 'ko') < 0)) {
+        bestSpelling = spelling;
+        bestCount = count;
+      }
+    }
+    const ck = conceptOf(bestSpelling);
+    const singleSlot = singleConceptSlotMap.get(raw) ?? singleConceptSlotMap.get(ck);
+    if (singleSlot) {
+      const bucketKey = `ai:${singleSlot.id}`;
+      let bucket = buckets.get(bucketKey);
+      if (!bucket) {
+        bucket = { label: singleSlot.label, aliasMap: new Map() };
+        buckets.set(bucketKey, bucket);
+      }
+      for (const spelling of spellingCounts.keys()) addAlias(bucket, spelling, true);
+      continue;
+    }
+
+    const aiByRaw = slots.valueByKey.get(raw);
+    if (aiByRaw?.searchable) {
+      const bucketKey = `ai-compound:${raw}`;
+      let bucket = buckets.get(bucketKey);
+      if (!bucket) {
+        bucket = { label: aiByRaw.label, aliasMap: new Map() };
+        buckets.set(bucketKey, bucket);
+      }
+      for (const spelling of spellingCounts.keys()) addAlias(bucket, spelling, true);
+      continue;
+    }
+
+    const concept = hasConcepts ? getGraphConcept(graph, raw) : undefined;
+    if (concept) {
+      const bucketKey = `concept:${concept.keys[0]}`;
+      let bucket = buckets.get(bucketKey);
+      if (!bucket) {
+        bucket = { label: concept.label, aliasMap: new Map() };
+        buckets.set(bucketKey, bucket);
+      }
+      for (const spelling of spellingCounts.keys()) addAlias(bucket, spelling, true);
+      addAlias(bucket, concept.label);
+      for (const aliasKey of concept.keys) addAlias(bucket, aliasKey);
+    } else {
+      const bucketKey = `raw:${raw}`;
+      let bucket = buckets.get(bucketKey);
+      if (!bucket) {
+        bucket = { label: bestSpelling, aliasMap: new Map() };
+        buckets.set(bucketKey, bucket);
+      }
+      for (const spelling of spellingCounts.keys()) addAlias(bucket, spelling, true);
+    }
+  }
+
+  const results: SearchableCatalogTag[] = [];
+  for (const bucket of buckets.values()) {
+    const labelKey = tagKey(bucket.label);
+    const concept = hasConcepts ? getGraphConcept(graph, labelKey) : undefined;
+    const labelConceptKey = concept ? concept.keys[0] : labelKey;
+    const hasRelations = (concept?.relations.length ?? 0) > 0;
+    const mayHitSlot = slots.values.length > 0 && (
+      slots.exactByKey.has(labelKey)
+      || slots.exactByKey.has(labelConceptKey)
+      || slots.narrowerByKey.has(labelKey)
+      || slots.narrowerByKey.has(labelConceptKey)
+    );
+    const isAiValue = Boolean(slots.valueByKey.get(labelKey)?.searchable);
+
+    let titleCount = 0;
+    if (!hasRelations && !mayHitSlot && !isAiValue) {
+      const directSet = hasConcepts
+        ? (concept ? booksByConceptKey.get(concept.keys[0]) : booksByRawKey.get(labelKey))
+        : booksByRawKey.get(labelKey);
+      titleCount = directSet?.size ?? 0;
+    } else {
+      const compiled = buildSlotTagSearch(graph, slots, { selectedTags: [bucket.label] });
+      const criterion = compiled.selected[0];
+      if (criterion) {
+        const union = new Set<number>();
+        let hasRelatedTerm = false;
+        for (const [termKey, term] of criterion.terms) {
+          if (term.tier === 3) hasRelatedTerm = true;
+          const rSet = booksByRawKey.get(termKey);
+          if (rSet) for (const idx of rSet) union.add(idx);
+          if (hasConcepts) {
+            const cSet = booksByConceptKey.get(termKey);
+            if (cSet) for (const idx of cSet) union.add(idx);
+          }
+        }
+        for (const slotId of criterion.slotMatches.keys()) {
+          const sSet = booksByAiSlotId.get(slotId);
+          if (sSet) for (const idx of sSet) union.add(idx);
+        }
+        if (!hasRelatedTerm) {
+          titleCount = union.size;
+        } else {
+          for (const idx of union) {
+            const match = rankBookSlotTagSearch(books[idx].tags, books[idx].aiSlots, slots, compiled);
+            if (match && match.group !== SEARCH_GROUP_DEMOTED) {
+              titleCount += 1;
+            }
+          }
+        }
+      }
+    }
+
+    if (titleCount === 0) continue;
+    const aliases = [...bucket.aliasMap.values()];
+    results.push({
+      id: results.length,
+      label: bucket.label,
+      titleCount,
+      ...(aliases.length > 0 && { aliases }),
+    });
+  }
+  return results;
 }
 
 export function matchesShelfAiSlot(

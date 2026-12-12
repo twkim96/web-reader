@@ -521,7 +521,7 @@ class PublicBookCatalogPublisherTests(unittest.TestCase):
                  patch.object(PUBLISHER, "bucket_documents", return_value=[]), \
                  patch.object(PUBLISHER, "load_genre_resolver", return_value=self.resolve_genre), \
                  patch.object(PUBLISHER, "load_tag_graph_payload", return_value=TAG_GRAPH_PAYLOAD), \
-                 patch.object(PUBLISHER, "load_tag_slots_export", return_value=(TAG_SLOTS_PAYLOAD, [[0, 1], None])), \
+                 patch.object(PUBLISHER, "load_tag_slots_export", return_value=(TAG_SLOTS_PAYLOAD, [{"primary": [0], "secondary": [1]}, None])), \
                  redirect_stdout(stdout):
                 self.assertEqual(PUBLISHER.main(), 0)
             data = output.read_bytes()
@@ -533,6 +533,8 @@ class PublicBookCatalogPublisherTests(unittest.TestCase):
             self.assertEqual(summary["tagGraphVersion"], "v1")
             self.assertEqual(summary["tagSlotsVersion"], "slot-v1")
             self.assertEqual(summary["aiJudgedBooks"], 1)
+            self.assertEqual(result["aiSlots"], [[0], None])
+            self.assertEqual(result["aiSecondary"], [[1], None])
             self.assertEqual(summary["bytes"], len(data))
             self.assertEqual(summary["generation"], result["generation"])
             pinned = json.loads(shelf_manifest.read_bytes())

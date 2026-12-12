@@ -39,6 +39,7 @@ export type PublicBookCatalogRecord = {
   canonicalGenreId: number | null;
   tagIds: number[];
   aiSlotIds?: number[];
+  aiSecondary?: number[];
   popularityScore: number | null;
   sourceRanks: [number | null, number | null, number | null];
   sourceCounts: [number | null, number | null, number | null];
@@ -274,13 +275,17 @@ const parseRecord = (
     : null;
   if (popularityScore !== expectedScore) return null;
   let aiSlotIds: number[] | undefined;
-  if (value.a !== undefined) {
+  let aiSecondary: number[] | undefined;
+  if (value.a !== undefined || value.b !== undefined) {
     if (!Array.isArray(value.a) || value.a.length > 16) return null;
-    const parsedSlots = value.a.map((candidate) => boundedInteger(candidate, 0, 999));
+    const extra = value.b === undefined ? [] : value.b;
+    if (!Array.isArray(extra) || value.a.length + extra.length > 16) return null;
+    const parsedSlots = [...value.a, ...extra].map((candidate) => boundedInteger(candidate, 0, 999));
     if (parsedSlots.some((slotId) => slotId === null) || new Set(parsedSlots).size !== parsedSlots.length) {
       return null;
     }
     aiSlotIds = parsedSlots as number[];
+    if (extra.length) aiSecondary = aiSlotIds.slice(value.a.length);
   }
   return {
     id,
@@ -288,6 +293,7 @@ const parseRecord = (
     canonicalGenreId,
     tagIds: tagIds as number[],
     ...(aiSlotIds !== undefined ? { aiSlotIds } : {}),
+    ...(aiSecondary && { aiSecondary }),
     popularityScore,
     sourceRanks,
     sourceCounts,

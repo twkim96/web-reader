@@ -490,7 +490,8 @@ test('mobile book detail scrolls related covers and opens a material match from 
         [['series', `https://example.test/related/${i}`], ['kakao', `https://example.test/kakao/related/${i}`]],
         null, [0], 100 - i, null,
       ]),
-      aiSlots: [[0, 1, 2, 3], ...Array.from({ length: 13 }, () => [0, 1]), [2], [2], [3], [3]],
+      aiSecondary: [[3], ...Array(17).fill(null)],
+      aiSlots: [[0, 1, 2], ...Array.from({ length: 13 }, () => [0, 1]), [2], [2], [3], [3]],
     } });
   });
   await page.route('**/api/book-reviews?*', route => {
@@ -500,6 +501,15 @@ test('mobile book detail scrolls related covers and opens a material match from 
   });
 
   await page.goto('/#mypage/book/related-0');
+  const more = page.getByRole('button', { name: '태그 1개 더보기' });
+  const secondary = page.getByRole('button', { name: '#시스템', exact: true });
+  await expect(more).toBeVisible();
+  await expect(secondary).toHaveCount(0);
+  await more.click();
+  await expect(secondary).toBeVisible();
+  await expect(page.getByText('추가 요소', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '태그 접기' }).click();
+  await expect(secondary).toHaveCount(0);
   const sources = page.getByRole('list', { name: '플랫폼 출처' });
   const seriesSource = sources.getByRole('link', { name: '네이버 시리즈' });
   const kakaoSource = sources.getByRole('link', { name: '카카오페이지' });

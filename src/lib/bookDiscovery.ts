@@ -6,7 +6,9 @@ import { getHangulInitials, isHangulInitialQuery, normalizeHangulSearchText } fr
 import { EMPTY_TAG_GRAPH, parseDiscoveryTagGraph, type DiscoveryTagGraph } from './discoveryTagGraph';
 import {
   EMPTY_TAG_SLOTS,
+  getRecommendationBonusFeatures,
   getRecommendationFeatures,
+  SECONDARY_FACTOR,
   parseDiscoveryTagSlots,
   type DiscoveryTagSlots,
   type RecommendationFeatureKey,
@@ -20,7 +22,9 @@ export type DiscoveryBook = {
   platforms: Array<{ id: PublicBookPlatformId; label: string; url: string }>;
   genre: string | null;
   tags: string[];
+  /** Search and filters always see the union, primary first. */
   aiSlots?: number[];
+  aiSecondary?: number[];
   popularity: number | null;
   sourceCount: number | null;
   author?: string;
@@ -89,24 +93,34 @@ export function parseDiscoveryIndex(value: unknown): DiscoveryBook[] {
   }
   let slots: DiscoveryTagSlots | undefined;
   let parsedAiSlots: Array<number[] | undefined> | undefined;
-  if (rawTagSlots !== undefined || rawAiSlots !== undefined) {
+  const secondary = value.aiSecondary;
+  const parsedSecondary: number[][] = [];
+  if (rawTagSlots !== undefined || rawAiSlots !== undefined || secondary !== undefined) {
     try {
       if (rawTagSlots === undefined) throw new Error('Missing tagSlots dictionary');
       const candidateSlots = parseDiscoveryTagSlots(rawTagSlots);
       if (!Array.isArray(rawAiSlots) || rawAiSlots.length !== books.length) {
         throw new Error('Invalid aiSlots alignment');
       }
-      parsedAiSlots = rawAiSlots.map((entry) => {
+      if (secondary !== undefined && (!Array.isArray(secondary) || secondary.length !== books.length)) {
+        throw new Error('Invalid aiSecondary alignment');
+      }
+      parsedAiSlots = rawAiSlots.map((entry, index) => {
+        const extra = Array.isArray(secondary) ? secondary[index] ?? [] : [];
+        if (!Array.isArray(extra) || extra.length > 16 || (entry === null && extra.length)) {
+          throw new Error('Invalid aiSecondary entry');
+        }
         if (entry === null) return undefined;
         if (
           !Array.isArray(entry)
-          || entry.length > 16
-          || new Set(entry).size !== entry.length
-          || !entry.every((slotId) => isIndex(slotId, candidateSlots.values.length))
+          || entry.length + extra.length > 16
+          || new Set([...entry, ...extra]).size !== entry.length + extra.length
+          || ![...entry, ...extra].every((slotId) => isIndex(slotId, candidateSlots.values.length))
         ) {
           throw new Error('Invalid aiSlots entry');
         }
-        return entry as number[];
+        if (extra.length) parsedSecondary[index] = extra;
+        return [...entry, ...extra] as number[];
       });
       slots = candidateSlots;
     } catch (error) {
@@ -161,6 +175,7 @@ export function parseDiscoveryIndex(value: unknown): DiscoveryBook[] {
       genre: genre === null ? null : genres[genre],
       tags: rawTags.map((index) => isIndex(index, tags.length) ? tags[index] : invalidIndex()),
       ...(workAiSlots !== undefined && { aiSlots: workAiSlots }),
+      ...(workAiSlots && parsedSecondary[index] && { aiSecondary: parsedSecondary[index] }),
       popularity, sourceCount,
       ...(author && { author }),
       ...(synopsis && { synopsis }),
@@ -204,11 +219,11 @@ export function groupDiscoveryBooks(rows: readonly DiscoveryBook[]) {
         platforms.set(key, root);
       });
     }
-    const aiSlots = selected.aiSlots ?? group.find((book) => book.aiSlots !== undefined)?.aiSlots;
+    const tagged = selected.aiSlots !== undefined ? selected : group.find((book) => book.aiSlots !== undefined);
     const canonical = {
       ...selected,
       platforms: [...links.values()],
-      ...(aiSlots !== undefined && { aiSlots }),
+      ...(tagged && { aiSlots: tagged.aiSlots, aiSecondary: tagged.aiSecondary }),
       author: selected.author ?? group.find((book) => book.author)?.author,
       synopsis: selected.synopsis ?? group.find((book) => book.synopsis)?.synopsis,
     };
@@ -284,6 +299,10 @@ const discoveryBooksByTag = new WeakMap<
   readonly DiscoveryBook[],
   WeakMap<RecommendationTagSource, RelatedFeatureIndex>
 >();
+const discoveryBooksByBonusFeature = new WeakMap<
+  readonly DiscoveryBook[],
+  WeakMap<DiscoveryTagSlots, RelatedFeatureIndex>
+>();
 
 function getRelatedFeatureIndex(books: readonly DiscoveryBook[], source: RecommendationTagSource) {
   let bySource = discoveryBooksByTag.get(books);
@@ -293,7 +312,7 @@ function getRelatedFeatureIndex(books: readonly DiscoveryBook[], source: Recomme
 
   const booksByFeature: RelatedFeatureIndex = new Map();
   for (const book of books) {
-    for (const [featureKey, weight] of getRecommendationFeatures(book.tags, book.aiSlots, source)) {
+    for (const [featureKey, weight] of getRecommendationFeatures(book.tags, book.aiSlots, source, book.aiSecondary)) {
       const matches = booksByFeature.get(featureKey);
       const hit = { book, weight };
       if (matches) matches.push(hit);
@@ -304,22 +323,48 @@ function getRelatedFeatureIndex(books: readonly DiscoveryBook[], source: Recomme
   return booksByFeature;
 }
 
+function getRelatedBonusFeatureIndex(books: readonly DiscoveryBook[], slots: DiscoveryTagSlots) {
+  let bySlots = discoveryBooksByBonusFeature.get(books);
+  if (!bySlots) discoveryBooksByBonusFeature.set(books, bySlots = new WeakMap());
+  const cached = bySlots.get(slots);
+  if (cached) return cached;
+
+  const booksByFeature: RelatedFeatureIndex = new Map();
+  for (const book of books) {
+    for (const [featureKey, weight] of getRecommendationBonusFeatures(book.aiSlots, slots, book.aiSecondary)) {
+      const matches = booksByFeature.get(featureKey);
+      const hit = { book, weight };
+      if (matches) matches.push(hit);
+      else booksByFeature.set(featureKey, [hit]);
+    }
+  }
+  bySlots.set(slots, booksByFeature);
+  return booksByFeature;
+}
+
 function addRelatedFeatureScores(
   booksByFeature: RelatedFeatureIndex,
   currentFeatures: ReadonlyMap<RecommendationFeatureKey, number>,
   currentId: string,
   scores: Map<DiscoveryBook, number>,
   onlyEligible = false,
+  currentSecondary?: readonly number[],
 ) {
+  const eligible = new Set<DiscoveryBook>();
   for (const [featureKey, currentWeight] of currentFeatures) {
     const matches = booksByFeature.get(featureKey);
     if (!matches) continue;
     const baseWeight = 1 / Math.log2(matches.length + 1);
     for (const { book, weight: candidateWeight } of matches) {
       if (book.id !== currentId && (!onlyEligible || scores.has(book))) {
+        if (currentSecondary && (typeof featureKey !== 'number' || !currentSecondary.includes(featureKey)
+          || !book.aiSecondary?.includes(featureKey))) eligible.add(book);
         scores.set(book, (scores.get(book) ?? 0) + baseWeight * currentWeight * candidateWeight);
       }
     }
+  }
+  if (currentSecondary) {
+    for (const book of scores.keys()) if (!eligible.has(book)) scores.delete(book);
   }
 }
 
@@ -352,13 +397,19 @@ export function getRelatedDiscoveryBooks(
   graph = getDiscoveryTagGraph(books),
   slots = getDiscoveryTagSlots(books),
 ) {
-  const aiFeatures = getRecommendationFeatures(current.tags, current.aiSlots, slots);
+  const aiFeatures = getRecommendationFeatures(current.tags, current.aiSlots, slots, current.aiSecondary);
   const source = aiFeatures.size ? slots : graph;
-  const features = aiFeatures.size ? aiFeatures : getRecommendationFeatures(current.tags, current.aiSlots, source);
+  const features = aiFeatures.size ? aiFeatures : getRecommendationFeatures(current.tags, current.aiSlots, source, current.aiSecondary);
   if (!features.size) return [];
 
   const scores = new Map<DiscoveryBook, number>();
-  addRelatedFeatureScores(getRelatedFeatureIndex(books, source), features, current.id, scores);
+  addRelatedFeatureScores(getRelatedFeatureIndex(books, source), features, current.id, scores, false, aiFeatures.size ? current.aiSecondary : undefined);
+  if (aiFeatures.size > 0) {
+    const bonusFeatures = getRecommendationBonusFeatures(current.aiSlots, slots, current.aiSecondary);
+    if (bonusFeatures.size > 0) {
+      addRelatedFeatureScores(getRelatedBonusFeatureIndex(books, slots), bonusFeatures, current.id, scores, true);
+    }
+  }
   return drawRelatedDiscoveryBooks(scores, current, rotationSeed, aiFeatures.size > 0);
 }
 
@@ -375,24 +426,29 @@ export function getMaterialDiscoveryBooks(
 
   const booksByFeature = getRelatedFeatureIndex(books, slots);
   const excluded = new Set([current.id, ...related.map(({ id }) => id)]);
-  const materialHits = materials.map(({ id }) => booksByFeature.get(id) ?? [])
-    .sort((a, b) => b.length - a.length);
-  const largestCount = materialHits[0].length;
+  const materialHits = materials.map(({ id }) => ({ id, hits: booksByFeature.get(id) ?? [] }))
+    .sort((a, b) => b.hits.length - a.hits.length);
+  const largestCount = materialHits[0].hits.length;
   const scores = new Map<DiscoveryBook, number>();
   // Score the rarest shared material, with a small bonus for each additional match.
-  for (const hits of materialHits) {
+  for (const { id, hits } of materialHits) {
     if (!hits.length) continue;
-    const materialScore = 1 + 0.25 * Math.log(largestCount / hits.length);
+    const rarity = (1 + 0.25 * Math.log(largestCount / hits.length)) * (current.aiSecondary?.includes(id) ? SECONDARY_FACTOR : 1);
     for (const { book } of hits) {
       if (excluded.has(book.id)) continue;
+      const materialScore = rarity * (book.aiSecondary?.includes(id) ? SECONDARY_FACTOR : 1);
       const previous = scores.get(book);
       scores.set(book, previous === undefined ? materialScore : Math.max(previous, materialScore) + 0.15);
     }
   }
 
-  const otherFeatures = getRecommendationFeatures(current.tags, current.aiSlots, slots);
+  const otherFeatures = getRecommendationFeatures(current.tags, current.aiSlots, slots, current.aiSecondary);
   for (const { id } of materials) otherFeatures.delete(id);
   addRelatedFeatureScores(booksByFeature, otherFeatures, current.id, scores, true);
+  const bonusFeatures = getRecommendationBonusFeatures(current.aiSlots, slots, current.aiSecondary);
+  if (bonusFeatures.size > 0) {
+    addRelatedFeatureScores(getRelatedBonusFeatureIndex(books, slots), bonusFeatures, current.id, scores, true);
+  }
   return {
     labels: materials.map(({ label }) => label),
     books: drawRelatedDiscoveryBooks(scores, current, rotationSeed, true),

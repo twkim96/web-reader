@@ -13,6 +13,7 @@ import {
   type ShelfTheme,
   type ShelfViewMode,
 } from './bookUtils';
+import { previewTagsForBook } from '../../lib/discoveryTagSlots';
 import { GeneratedBookCover } from './GeneratedBookCover';
 import { useBookTitleDisplay } from '../../contexts/BookTitleDisplayContext';
 
@@ -22,6 +23,7 @@ interface BookCardProps {
   isDownloaded: boolean;
   viewMode: ShelfViewMode;
   measureListTags?: boolean;
+  matchedSlots?: readonly number[];
   theme: ShelfTheme;
   themeBackgroundColor?: string;
   onOpen: (book: Book) => void;
@@ -118,6 +120,7 @@ export const BookCard = React.memo(function BookCard({
   isDownloaded,
   viewMode,
   measureListTags = false,
+  matchedSlots,
   theme,
   themeBackgroundColor,
   onOpen,
@@ -146,17 +149,17 @@ export const BookCard = React.memo(function BookCard({
   const formatBookTitle = useBookTitleDisplay();
   const displayBookTitle = formatBookTitle(book.name);
   const simpleFormatLabel = getBookFormatLabel(book).split(' ')[0];
-  const displayTags = getShelfDisplayTags(catalog);
+  const allTags = getShelfDisplayTags(catalog);
+  const displayTags = previewTagsForBook(allTags, matchedSlots);
+  const measuredTags = [...displayTags, ...allTags.filter(tag => !displayTags.includes(tag))];
   const fixedListTagCount = (isDownloaded ? 1 : 0) + (catalog?.genreLabel ? 1 : 0);
-  const maxListRawTagCount = Math.max(0, 10 - fixedListTagCount);
+  const maxListRawTagCount = Math.min(displayTags.length, Math.max(0, 10 - fixedListTagCount));
   const needsTagMeasurement = viewMode === 'list' && measureListTags && displayTags.length > 0;
-  const tagLayoutKey = `${isDownloaded ? 'local' : ''}\u0000${catalog?.genreLabel ?? ''}\u0000${displayTags.map((tag) => `${tag.key}:${tag.label}`).join('\u0000')}`;
+  const tagLayoutKey = `${allTags.length}:${isDownloaded ? 'local' : ''}\u0000${catalog?.genreLabel ?? ''}\u0000${displayTags.map((tag) => `${tag.key}:${tag.label}`).join('\u0000')}`;
   const visibleTags = viewMode === 'grid'
     ? displayTags
     : displayTags.slice(0, needsTagMeasurement ? Math.min(listTagLimit, maxListRawTagCount) : maxListRawTagCount);
-  const remainingTagCount = viewMode === 'grid'
-    ? 0
-    : Math.max(0, displayTags.length - visibleTags.length);
+  const remainingTagCount = allTags.length - visibleTags.length;
   const hasCatalogTags = Boolean(isDownloaded || (catalog && (catalog.genreLabel || displayTags.length > 0)));
   const sourceMetrics = catalog ? [
     { bit: 1, value: catalog.record.sourceCounts[0] },
@@ -261,13 +264,13 @@ export const BookCard = React.memo(function BookCard({
                 {catalog.genreLabel}
               </span>
             )}
-            {displayTags.map((tag) => (
+            {measuredTags.map((tag) => (
               <span key={tag.key} data-shelf-tag-measure-tag="true" className={tag.isAi ? aiTagChipClass : tagChipClass}>
                 #{tag.label}
               </span>
             ))}
-            {displayTags.map((_, index) => {
-              const remaining = displayTags.length - index;
+            {allTags.map((_, index) => {
+              const remaining = allTags.length - index;
               return (
                 <span
                   key={remaining}

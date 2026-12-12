@@ -1,3 +1,4 @@
+import { ExcludedTags } from '../BookTags';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDownAZ,
@@ -88,6 +89,7 @@ export const ShelfFilterModal: React.FC<Props> = ({
     sources: [...filters.sources],
     genreIds: [...filters.genreIds],
     tagIds: [...filters.tagIds],
+    excludedTags: filters.excludedTags,
     aiSlotIds: [...(filters.aiSlotIds ?? [])],
   }));
   const [visibleTagCount, setVisibleTagCount] = useState(SHELF_TAG_PAGE_SIZE);
@@ -271,6 +273,11 @@ export const ShelfFilterModal: React.FC<Props> = ({
                 <h3 id="shelf-filter-ai-tag-title" className="text-xs font-black text-accent-500">AI 태그</h3>
                 <span className="text-xs app-menu-secondary">작품 내용 기반 분류</span>
               </div>
+              <ExcludedTags groups={visibleAiSlotGroups} selected={draftFilters.excludedTags ?? []}
+                onChange={labels => setDraftFilters(current => ({
+                  ...current, excludedTags: labels,
+                  aiSlotIds: current.aiSlotIds?.filter(id => !labels.includes(catalog?.tagSlots?.values[id]?.label ?? '')),
+                }))} />
               <div className="mt-2 space-y-2.5">
                 {visibleAiSlotGroups.map((group) => (
                   <div key={group.slotName} data-shelf-ai-slot-group={group.slotName}>
@@ -286,6 +293,7 @@ export const ShelfFilterModal: React.FC<Props> = ({
                             aria-pressed={active}
                             onClick={() => setDraftFilters((current) => ({
                               ...current,
+                              excludedTags: current.excludedTags?.filter(label => label !== value.label),
                               aiSlotIds: toggle(current.aiSlotIds ?? [], value.id),
                             }))}
                             className={chip(active)}

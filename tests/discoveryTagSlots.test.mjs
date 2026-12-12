@@ -8,6 +8,7 @@ import { createRoot } from 'react-dom/client';
 import { parseHTML } from 'linkedom';
 
 import {
+  buildDiscoveryCatalogTags,
   buildSlotTagSearch,
   getUnifiedDisplayTags,
   parseDiscoveryTagSlots,
@@ -21,6 +22,7 @@ import {
   SEARCH_GROUP_RELATED,
   slotSearchVisualSection,
 } from '../src/lib/discoveryTagSlots.ts';
+import { searchPublicBookCatalogTags } from '../src/components/shelf/tagSearch.ts';
 import {
   parseDiscoveryTagGraph,
   TAG_TIER_NARROWER,
@@ -281,6 +283,103 @@ test('related rank favors setting and mood, then materials require an exact shar
   assert.deepEqual(getMaterialDiscoveryBooks(candidates, current, [both, material, commonWithMood, common], 0, vocabulary).books, []);
 });
 
+test('recommendations and related books give 줄기 a secondary tie-break bonus and weight 1st vs 2nd 소재', () => {
+  const index = {
+    schemaVersion: 1,
+    generation: 'rec-stem-priority',
+    genres: ['판타지'],
+    tags: [],
+    tagGraph: publishedGraph,
+    tagSlots: {
+      ...publishedSlots,
+      values: [...publishedSlots.values, [4, '시스템', ['시스템'], []]], // 7
+    },
+    books: [
+      ['seed', '씨드', null, [['series', 'https://books.example/seed']], 0, [], 9000, 100],
+      ['with-stem', '줄기까지 겹침', null, [['series', 'https://books.example/with-stem']], 0, [], 8000, 100],
+      ['core-only', '핵심만 겹침', null, [['series', 'https://books.example/core-only']], 0, [], 8000, 100],
+      ['stem-only', '줄기만 겹침', null, [['series', 'https://books.example/stem-only']], 0, [], 9500, 100],
+      ['mat-primary', '1순위 소재 일치', null, [['series', 'https://books.example/mat1']], 0, [], 8000, 100],
+      ['mat-secondary', '2순위 소재 일치', null, [['series', 'https://books.example/mat2']], 0, [], 8000, 100],
+      ['mat-plus-stem', '소재+줄기 일치', null, [['series', 'https://books.example/mat-stem']], 0, [], 8000, 100],
+    ],
+    aiSlots: [
+      [0, 5, 6, 7], // 정통 판타지, 복수(줄기), 크툴루(1순위), 시스템(2순위)
+      [0, 5],       // 정통 판타지 + 복수
+      [0],          // 정통 판타지
+      [5],          // 복수(줄기)만 -> must be excluded from core recommendations & related!
+      [6],          // 1순위 소재(크툴루)
+      [7],          // 2순위 소재(시스템)
+      [6, 5],       // 크툴루 + 복수
+    ],
+  };
+
+  const rows = parseDiscoveryIndex(index);
+  const grouped = getGroupedBookDiscovery(rows);
+  const seed = grouped.byId.get('seed');
+
+  const recs = recommendDiscoveryBooks(rows, [seed], []).map(({ id }) => id);
+  assert.equal(recs.includes('stem-only'), false);
+  assert.ok(recs.indexOf('with-stem') < recs.indexOf('core-only'));
+  assert.ok(recs.indexOf('mat-primary') < recs.indexOf('mat-secondary'));
+
+  const related = getRelatedDiscoveryBooks(grouped.books, seed).map(({ id }) => id);
+  assert.equal(related.includes('stem-only'), false);
+  assert.ok(related.indexOf('with-stem') < related.indexOf('core-only'));
+  assert.ok(related.indexOf('mat-primary') < related.indexOf('mat-secondary'));
+
+  const materialRow = getMaterialDiscoveryBooks(grouped.books, seed, [], 0).books.map(({ id }) => id);
+  assert.ok(materialRow.indexOf('mat-plus-stem') < materialRow.indexOf('mat-primary'));
+});
+
+test('multi-same_as links compound AI tags bidirectionally with platform tags and deduplicates display', () => {
+  const compoundGraph = parseDiscoveryTagGraph({
+    version: 'v-compound',
+    synonymWeight: 0.95,
+    concepts: [
+      ['헌터', ['헌터물'], []],
+      ['재벌', ['재벌물'], []],
+      ['경영/기업', [], []],
+    ],
+  });
+  const compoundSlots = parseDiscoveryTagSlots({
+    version: 's-compound',
+    searchRulesVersion: 2,
+    slots: [['무대', 1, true]],
+    values: [
+      [0, '헌터물', ['헌터'], []],
+      [0, '기업·재벌물', ['기업·재벌물', '경영/기업', '재벌'], []],
+    ],
+  });
+
+  const corpSearch = buildSlotTagSearch(compoundGraph, compoundSlots, { selectedTags: ['기업·재벌물'] });
+  assert.equal(rankBookSlotTagSearch(['재벌'], undefined, compoundSlots, corpSearch)?.group, SEARCH_GROUP_EXACT);
+  assert.equal(rankBookSlotTagSearch(['경영/기업'], undefined, compoundSlots, corpSearch)?.group, SEARCH_GROUP_EXACT);
+  assert.equal(rankBookSlotTagSearch([], [1], compoundSlots, corpSearch)?.group, SEARCH_GROUP_AI_EXACT);
+
+  const chaebolSearch = buildSlotTagSearch(compoundGraph, compoundSlots, { selectedTags: ['재벌'] });
+  assert.equal(rankBookSlotTagSearch([], [1], compoundSlots, chaebolSearch)?.group, SEARCH_GROUP_AI_EXACT);
+
+  const unified = getUnifiedDisplayTags(['재벌', '경영/기업', '먼치킨'], [1], compoundSlots, compoundGraph);
+  assert.deepEqual(unified.map(({ label, isAi }) => ({ label, isAi })), [
+    { label: '기업·재벌물', isAi: true },
+    { label: '먼치킨', isAi: false },
+  ]);
+
+  const catalogBooks = [
+    { tags: ['헌터', '재벌'], aiSlots: [] },
+    { tags: [], aiSlots: [0, 1] },
+  ];
+  const catalogTags = buildDiscoveryCatalogTags(catalogBooks, compoundGraph, compoundSlots);
+  // Single-concept 헌터 + 헌터물 merges into ONE #헌터물, while compound #기업·재벌물 stays distinct from #재벌
+  assert.equal(catalogTags.filter((t) => t.label === '헌터' || t.label === '헌터물').length, 1);
+  const hunterEntry = catalogTags.find((t) => t.label === '헌터물');
+  assert.equal(hunterEntry?.titleCount, 2);
+  assert.equal(searchPublicBookCatalogTags(catalogTags, '헌터', 8)[0]?.label, '헌터물');
+  assert.equal(catalogTags.some((t) => t.label === '기업·재벌물'), true);
+  assert.equal(catalogTags.some((t) => t.label === '재벌'), true);
+});
+
 test('BookCard displays AI tags first in accent color while keeping metadata request active when platform tags are absent', () => {
   const catalogWithAiOnly = {
     record: {
@@ -332,9 +431,10 @@ const sharedDiscoveryPayload = {
     [0],    // 무대: 정통 판타지 (AI 분류 다름 -> Group 5 for #공포)
     [4],    // 분위기: 코믹 (무태그 위시리스트 씨드)
     [4],    // 분위기: 코믹 (AI 슬롯 추천 후보)
-    [3],
+    [2],
     null,
   ],
+  aiSecondary: [[6], null, null, null, [3], null],
 };
 
 test('guest overview loads discovery index for legacy tagless wishlist books and recommends by AI slots', async () => {
@@ -513,7 +613,7 @@ test('MyPage renders AI tag dropdown, deduplicated #공포 autocomplete, accent 
     assert.equal(optgroups.includes('분위기'), true);
     assert.equal(optgroups.includes('줄기'), false);
 
-    // Unified tag preview on first row: AI tags first with point color, #호러 deduplicated, #괴담 after
+    // Show only primary tags until the user searches or expands.
     const firstRow = window.document.querySelector('article');
     const rowTags = [...firstRow.querySelectorAll('p span')].map((el) => ({
       text: el.textContent.trim(),
@@ -523,10 +623,10 @@ test('MyPage renders AI tag dropdown, deduplicated #공포 autocomplete, accent 
     assert.deepEqual(rowTags, [
       { text: '#공포', isAi: true, accent: true },
       { text: '#오컬트·괴담물', isAi: true, accent: true },
-      { text: '#괴담', isAi: false, accent: false },
     ]);
 
-    // Typing #공 before selecting shows single #공포 suggestion (never #공포(ai))
+    // Typing #공 before selecting shows single #공포 suggestion (never #공포(ai)) with visible integrated count (3, excluding Group 5)
+    // and typing alias #호러 also surfaces #공포 without a duplicate #호러 suggestion.
     const input = window.document.querySelector('input[aria-label="도서 제목, 작가 또는 태그 검색"]');
     const setSearchInput = async (value) => {
       await act(async () => {
@@ -534,13 +634,21 @@ test('MyPage renders AI tag dropdown, deduplicated #공포 autocomplete, accent 
         input[propsKey].onChange({ target: { value } });
       });
     };
+    await setSearchInput('#호러');
+    for (let attempt = 0; attempt < 20 && !window.document.querySelector('[aria-label="태그 자동완성"]'); attempt += 1) {
+      await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
+    }
+    const aliasButtons = [...window.document.querySelectorAll('[aria-label="태그 자동완성"] button')]
+      .map((btn) => btn.textContent.trim());
+    assert.deepEqual(aliasButtons, ['#공포 3권']);
+
     await setSearchInput('#공');
     for (let attempt = 0; attempt < 20 && !window.document.querySelector('[aria-label="태그 자동완성"]'); attempt += 1) {
       await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
     }
     const suggestionButtons = [...window.document.querySelectorAll('[aria-label="태그 자동완성"] button')]
       .map((btn) => btn.textContent.trim());
-    assert.equal(suggestionButtons.filter((t) => t.startsWith('#공포 ')).length, 1);
+    assert.deepEqual(suggestionButtons.filter((t) => t.startsWith('#공포 ')), ['#공포 3권']);
     assert.equal(suggestionButtons.some((t) => t.includes('(ai)')), false);
 
     await setSearchInput('');
@@ -563,6 +671,7 @@ test('MyPage renders AI tag dropdown, deduplicated #공포 autocomplete, accent 
       sort[selectPropsKey].onChange({ currentTarget: { value: 'views' } });
     });
     assert.deepEqual(resultTitles(), ['AI 단독 공포작', '플랫폼 단독 공포작', '완전 일치 공포작']);
+    assert.equal(window.document.querySelector('article p span').textContent.trim(), '#공포');
     const toggle = window.document.querySelector('[data-demoted-results-toggle="true"]');
     assert.ok(toggle);
     assert.equal(toggle.getAttribute('aria-expanded'), 'false');
@@ -571,6 +680,13 @@ test('MyPage renders AI tag dropdown, deduplicated #공포 autocomplete, accent 
     await act(async () => toggle.dispatchEvent(new window.Event('click', { bubbles: true })));
     assert.equal(toggle.getAttribute('aria-expanded'), 'true');
     assert.equal(window.document.querySelectorAll('article').length, 4);
+
+    const exclude = window.document.querySelector('select[aria-label="AI 태그 제외"]');
+    const change = Object.keys(exclude).find(key => key.startsWith('__reactProps$'));
+    await act(async () => exclude[change].onChange({ target: { value: '공포' } }));
+    assert.ok(!resultTitles().includes('완전 일치 공포작') && !resultTitles().includes('AI 단독 공포작'));
+    assert.ok(resultTitles().includes('플랫폼 단독 공포작'));
+    await act(async () => window.document.querySelector('button[aria-label="#공포 제외 해제"]').click());
 
     // Changing search collapses Group 5 again
     await setSearchInput('완전');
@@ -581,6 +697,11 @@ test('MyPage renders AI tag dropdown, deduplicated #공포 autocomplete, accent 
     const detailLink = window.document.querySelector('article a');
     await act(async () => detailLink.dispatchEvent(new window.Event('click', { bubbles: true, cancelable: true })));
     await act(async () => { await new Promise((r) => setTimeout(r, 15)); });
+    const expand = [...window.document.querySelectorAll('button')].find(button => button.textContent.includes('태그 2개 더보기'));
+    assert.ok(expand);
+    assert.equal(expand.getAttribute('aria-expanded'), 'false');
+    await act(async () => expand.click());
+    assert.equal(expand.getAttribute('aria-expanded'), 'true');
     const detailTagButtons = [...window.document.querySelectorAll('main ul li button')].map((btn) => ({
       text: btn.textContent.trim(),
       isAi: btn.getAttribute('data-ai-tag') === 'true',
@@ -589,6 +710,7 @@ test('MyPage renders AI tag dropdown, deduplicated #공포 autocomplete, accent 
     assert.deepEqual(detailTagButtons, [
       { text: '#공포', isAi: true, accent: true },
       { text: '#오컬트·괴담물', isAi: true, accent: true },
+      { text: '#크툴루', isAi: true, accent: true },
       { text: '#괴담', isAi: false, accent: false },
     ]);
   } finally {
@@ -596,4 +718,28 @@ test('MyPage renders AI tag dropdown, deduplicated #공포 autocomplete, accent 
     await closeLocalDB();
     Object.assign(globalThis, prevGlobals);
   }
+});
+
+test('both tiers satisfy AND search, while general recommendations require a non-secondary pair', () => {
+  const books = parseDiscoveryIndex({
+    ...sharedDiscoveryPayload,
+    aiSlots: [[3], [3], [4], [6], [2], []],
+    aiSecondary: [[6], null, [3], null, [6], [6]],
+  });
+  const [seed, direct, partial, material, bothSecondary, onlySecondary] = books;
+  const criteria = buildSlotTagSearch(graph, slots, { selectedTags: ['공포', '크툴루'] });
+  assert.ok(rankBookSlotTagSearch([], seed.aiSlots, slots, criteria));
+  assert.equal(rankBookSlotTagSearch([], direct.aiSlots, slots, criteria), undefined);
+  for (const recommendations of [
+    recommendDiscoveryBooks(books, [seed], []),
+    getRelatedDiscoveryBooks(books, seed),
+  ]) {
+    const ids = recommendations.map(book => book.id);
+    assert.ok(ids.includes(material.id));
+    assert.ok(ids.includes(partial.id) && ids.indexOf(direct.id) < ids.indexOf(partial.id));
+    assert.ok(!ids.includes(bothSecondary.id) && !ids.includes(onlySecondary.id));
+  }
+  const materials = getMaterialDiscoveryBooks(books, seed, []).books;
+  assert.ok(materials.includes(onlySecondary));
+  assert.ok(materials.indexOf(material) < materials.indexOf(onlySecondary));
 });

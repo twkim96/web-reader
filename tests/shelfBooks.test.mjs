@@ -412,9 +412,14 @@ test('shelf filters, counts, and tag search unify AI slots with platform tags wi
       lastReadTime: 0,
       normalizedTitle: 'ai공포',
       originalIndex: 2,
-      catalog: { record: { id: 2, platformMask: 1, canonicalGenreId: null, tagIds: [], aiSlotIds: [1], popularityScore: null, sourceRanks: [null, null, null], sourceCounts: [null, null, null] }, genreLabel: null, tags: [] },
+      catalog: { record: { id: 2, platformMask: 1, canonicalGenreId: null, tagIds: [], aiSlotIds: [1], aiSecondary: [1], popularityScore: null, sourceRanks: [null, null, null], sourceCounts: [null, null, null] }, genreLabel: null, tags: [] },
     },
   ];
+
+  assert.deepEqual(
+    filterAndSortPreparedBooks(prepared, '', 'recent', [], { ...EMPTY_SHELF_FILTERS, excludedTags: ['공포'] }, snapshot).map(({ id }) => id),
+    ['plat-horror', 'ai-occult'],
+  );
 
   // Both AI slot '공포'(1) and platform tag '공포'(1) match the same unified set (platform #호러 + AI 공포 + AI 오컬트·괴담물)
   assert.deepEqual(
@@ -426,7 +431,8 @@ test('shelf filters, counts, and tag search unify AI slots with platform tags wi
     ['plat-horror', 'ai-occult', 'ai-horror'],
   );
 
-  // Unified tag search merges platform '공포' and AI '공포' into a single entry whose count === filtered result count
+  // Unified tag search merges platform '공포' and AI '공포' into a single entry whose count === filtered result count,
+  // and merges single-concept synonyms (#호러 -> #공포) so typing '호러' surfaces #공포 without duplicates.
   const suggestions = searchShelfUnifiedTags(prepared, snapshot, '공포', 8);
   assert.equal(suggestions.filter((s) => s.label === '공포').length, 1);
   const horrorSuggestion = suggestions.find((s) => s.label === '공포');
@@ -435,6 +441,10 @@ test('shelf filters, counts, and tag search unify AI slots with platform tags wi
     filterAndSortPreparedBooks(prepared, '', 'recent', [], { ...EMPTY_SHELF_FILTERS, aiSlotIds: [horrorSuggestion.aiSlotId] }, snapshot).length,
     horrorSuggestion?.shelfTitleCount,
   );
+  const aliasSuggestions = searchShelfUnifiedTags(prepared, snapshot, '호러', 8);
+  assert.equal(aliasSuggestions.some((s) => s.label === '호러'), false);
+  assert.equal(aliasSuggestions[0]?.label, '공포');
+  assert.equal(aliasSuggestions[0]?.shelfTitleCount, 3);
 
   // AI slot groups expose accurate shelf counts (공포 includes AI 공포, narrower AI 오컬트·괴담물, and platform #호러)
   const groups = getShelfAiSlotGroups(prepared, snapshot);

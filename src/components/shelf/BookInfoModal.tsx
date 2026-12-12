@@ -1,5 +1,6 @@
 'use client';
 
+import { BookTags } from '../BookTags';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { toCanvas } from 'html-to-image';
@@ -579,17 +580,7 @@ export const BookInfoModal: React.FC<Props> = ({
                           {catalog.genreLabel}
                         </span>
                       )}
-                      {displayTags.map((tag) => (
-                        <span
-                          key={tag.key}
-                          data-book-catalog-tag="true"
-                          data-ai-tag={tag.isAi ? 'true' : undefined}
-                          title={tag.isAi ? 'AI 분류 태그' : undefined}
-                          className={tag.isAi ? 'break-all font-medium text-accent-500' : 'app-menu-secondary break-all'}
-                        >
-                          #{tag.label}
-                        </span>
-                      ))}
+                      <BookTags key={book.id} tags={displayTags} />
                     </div>
                     )}
                     {!hasRawCatalogTags && (displayTags.length === 0 || canRequestMetadata || (requestState !== 'idle' && requestState !== 'ready')) && (

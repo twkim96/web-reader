@@ -179,11 +179,13 @@ export const mergePublicBookCatalogDelta = (
   let nextRecordId = Math.max(-1, ...records.keys()) + 1;
   const activeIds = new Set(records.keys());
   for (const group of groups.values()) {
+    let aiSecondary: number[] | undefined;
     let preservedAiSlotIds: number[] | undefined;
     if (group.baseId !== null) {
       activeIds.delete(group.baseId);
       const old = records.get(group.baseId);
       preservedAiSlotIds = old?.aiSlotIds;
+      aiSecondary = old?.aiSecondary;
       old?.tagIds.forEach((id) => {
         const tag = tags.get(id);
         if (tag) tags.set(id, { ...tag, titleCount: Math.max(0, tag.titleCount - 1) });
@@ -212,6 +214,7 @@ export const mergePublicBookCatalogDelta = (
       platformMask: group.record.platformMask,
       canonicalGenreId: genreId,
       tagIds,
+      ...(aiSecondary && { aiSecondary }),
       ...(preservedAiSlotIds !== undefined ? { aiSlotIds: preservedAiSlotIds } : {}),
       popularityScore: null,
       sourceRanks: [null, null, null],

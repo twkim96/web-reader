@@ -97,7 +97,7 @@ def load_tag_slots_export(
     title_keys: Sequence[str],
     *,
     slots_database: Path | None = None,
-) -> tuple[dict[str, Any], list[list[int] | None]] | None:
+) -> tuple[dict[str, Any], list[dict[str, list[int]] | None]] | None:
     """Load file_check's AI slot vocabulary and export judgements aligned with ``title_keys``."""
     slots_path = (
         slots_database
@@ -126,7 +126,7 @@ def load_tag_slots_export(
         slot_store_mod = __import__("tag_slot_store")
         graph = tag_graph_mod.load_tag_graph()
         slots = tag_slots_mod.load_tag_slots(graph=graph)
-        exported = slot_store_mod.export_public_slots(
+        exported = slot_store_mod.export_public_slots_tiered(
             slots_path, slots, list(title_keys), strict=True,
         )
         return slots.to_payload(), exported
@@ -254,7 +254,7 @@ def build_catalog_documents(
     resolve_genre: GenreResolver,
     tag_graph: dict[str, Any] | None = None,
     tag_slots: dict[str, Any] | None = None,
-    ai_slots_by_title: Mapping[str, Sequence[int] | None] | None = None,
+    ai_slots_by_title: Mapping[str, Sequence[int] | Mapping[str, Sequence[int]] | None] | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any], dict[str, Any]]:
     """Build 16 alias shards, 8 catalog shards, and a manifest.
 
@@ -412,12 +412,19 @@ def build_catalog_documents(
         if ai_slots_by_title is not None:
             raw_ai = ai_slots_by_title.get(title_key)
             if raw_ai is not None:
-                ai_list = list(raw_ai)
+                if isinstance(raw_ai, Mapping):
+                    primary = list(raw_ai["primary"])
+                    secondary = list(raw_ai["secondary"])
+                else:
+                    primary, secondary = list(raw_ai), []
+                ai_list = primary + secondary
                 if len(ai_list) > 16 or len(set(ai_list)) != len(ai_list) or any(
                     type(idx) is not int or not 0 <= idx < slot_value_count for idx in ai_list
                 ):
                     raise ValueError(f"invalid AI slot indices for title: {title_key}")
-                record["a"] = ai_list
+                record["a"] = primary
+                if secondary:
+                    record["b"] = secondary
                 ai_judged_titles += 1
         records[str(title_ids[title_key])] = record
 

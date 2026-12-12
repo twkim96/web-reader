@@ -1,5 +1,9 @@
 import type { PublicBookCatalogSnapshot, PublicBookCatalogTag } from '../../lib/publicBookCatalogSchema.ts';
-import { tagKey } from '../../lib/discoveryTagGraph.ts';
+import { conceptTagKey, EMPTY_TAG_GRAPH, tagKey } from '../../lib/discoveryTagGraph.ts';
+import {
+  buildSingleConceptSlotMap,
+  type SearchableCatalogTag,
+} from '../../lib/discoveryTagSlots.ts';
 import { getHangulInitials, isHangulInitialQuery, normalizeHangulSearchText } from '../../lib/hangulSearch.ts';
 import type { PreparedShelfBook } from './bookUtils.ts';
 import {
@@ -17,19 +21,48 @@ const rankTag = (label: string, query: string) => {
   return 2;
 };
 
-export const searchPublicBookCatalogTags = (
-  tags: Iterable<PublicBookCatalogTag>,
+const rankTextMatch = (
+  normalizedLabel: string,
+  labelInitials: string,
+  normalizedAliases: readonly string[],
+  aliasInitials: readonly string[],
+  query: string,
+  isInitialQuery: boolean,
+): number | null => {
+  if (!query) return 0;
+  if (isInitialQuery) {
+    if (labelInitials.startsWith(query)) return 0;
+    if (aliasInitials.some((initials) => initials.startsWith(query))) return 1;
+    return null;
+  }
+  if (normalizedLabel === query) return 0;
+  if (normalizedLabel.startsWith(query) || normalizedAliases.some((alias) => alias === query)) return 1;
+  if (normalizedLabel.includes(query) || normalizedAliases.some((alias) => alias.startsWith(query))) return 2;
+  if (normalizedAliases.some((alias) => alias.includes(query))) return 3;
+  return null;
+};
+
+export const searchPublicBookCatalogTags = <T extends SearchableCatalogTag>(
+  tags: Iterable<T>,
   rawQuery: string,
   limit = 8,
-) => {
+): T[] => {
   const query = normalizeShelfTagQuery(rawQuery);
   const isInitialQuery = isHangulInitialQuery(query);
   return [...tags]
     .flatMap((tag) => {
       const label = normalizeShelfTagQuery(tag.label);
-      const matches = isInitialQuery ? getHangulInitials(label).startsWith(query) : label.includes(query);
-      if (!matches) return [];
-      return [{ tag, rank: isInitialQuery ? 0 : rankTag(label, query) }];
+      const aliases = tag.aliases?.map(normalizeShelfTagQuery) ?? [];
+      const rank = rankTextMatch(
+        label,
+        isInitialQuery ? getHangulInitials(label) : '',
+        aliases,
+        isInitialQuery ? aliases.map(getHangulInitials) : [],
+        query,
+        isInitialQuery,
+      );
+      if (rank === null) return [];
+      return [{ tag, rank }];
     })
     .sort((left, right) => (
       left.rank - right.rank
@@ -71,12 +104,15 @@ export type ShelfUnifiedTagSuggestion = {
   shelfTitleCount: number;
   tagId?: number;
   aiSlotId?: number;
+  aliases?: readonly string[];
 };
 
 type CachedUnifiedTagEntry = {
   suggestion: ShelfUnifiedTagSuggestion;
   normalizedLabel: string;
   initials: string;
+  normalizedAliases: readonly string[];
+  aliasInitials: readonly string[];
 };
 
 const unifiedTagCache = new WeakMap<
@@ -98,45 +134,118 @@ function getUnifiedTagEntries(
 
   const platformTagCountById = getShelfPlatformTagCountsById(books, catalog);
   const aiSlotCountById = getShelfAiSlotCountsById(books, catalog);
+  const graph = catalog.tagGraph ?? EMPTY_TAG_GRAPH;
+  const slots = catalog.tagSlots;
+  const hasConcepts = graph.concepts.length > 0;
+  const singleConceptSlotMap = slots ? buildSingleConceptSlotMap(graph, slots) : new Map();
 
-  const byKey = new Map<string, ShelfUnifiedTagSuggestion>();
-  if (catalog.tagSlots) {
-    for (const value of catalog.tagSlots.searchableValues) {
+  type MutableEntry = ShelfUnifiedTagSuggestion & { aliasMap: Map<string, string> };
+  const byKey = new Map<string, MutableEntry>();
+  const getConcept = (key: string) => {
+    const idx = graph.conceptByKey.get(key);
+    return idx === undefined ? undefined : graph.concepts[idx];
+  };
+  const addAlias = (entry: MutableEntry, rawLabel: string, overwrite = false) => {
+    const k = tagKey(rawLabel);
+    if (!k || k === tagKey(entry.label)) return;
+    if (overwrite || !entry.aliasMap.has(k)) entry.aliasMap.set(k, rawLabel);
+  };
+
+  if (slots) {
+    for (const value of slots.searchableValues) {
       const k = tagKey(value.label);
-      byKey.set(k, {
+      const bucketKey = singleConceptSlotMap.has(k) ? `ai:${value.id}` : `key:${k}`;
+      const entry: MutableEntry = {
         id: `ai:${value.id}`,
         label: value.label,
         titleCount: 0,
         shelfTitleCount: aiSlotCountById.get(value.id) ?? 0,
         aiSlotId: value.id,
-      });
+        aliasMap: new Map(),
+      };
+      if (singleConceptSlotMap.get(k)?.id === value.id) {
+        for (const sk of value.searchKeys) {
+          addAlias(entry, sk);
+          if (hasConcepts) {
+            const concept = getConcept(conceptTagKey(graph, sk));
+            if (concept) {
+              addAlias(entry, concept.label);
+              for (const aliasKey of concept.keys) addAlias(entry, aliasKey);
+            }
+          }
+        }
+      }
+      byKey.set(bucketKey, entry);
     }
   }
   for (const tag of catalog.tags.values()) {
-    const shelfCount = platformTagCountById.get(tag.id) ?? 0;
     const k = tagKey(tag.label);
-    const item = byKey.get(k);
-    if (item) {
-      item.titleCount = Math.max(item.titleCount, tag.titleCount);
+    const ck = hasConcepts ? conceptTagKey(graph, tag.label) : k;
+    const singleSlot = singleConceptSlotMap.get(k) ?? singleConceptSlotMap.get(ck);
+    if (singleSlot) {
+      const entry = byKey.get(`ai:${singleSlot.id}`);
+      if (entry) {
+        entry.titleCount = Math.max(entry.titleCount, tag.titleCount);
+        if (tagKey(tag.label) === tagKey(entry.label) || entry.tagId === undefined) {
+          entry.tagId = tag.id;
+        }
+        addAlias(entry, tag.label, true);
+        continue;
+      }
+    }
+
+    const aiExact = byKey.get(`key:${k}`);
+    if (aiExact) {
+      aiExact.titleCount = Math.max(aiExact.titleCount, tag.titleCount);
       // Selection applies aiSlotId when present, so keep shelfTitleCount aligned with matchesShelfAiSlot.
-      item.tagId = tag.id;
+      aiExact.tagId = tag.id;
+      continue;
+    }
+
+    const concept = hasConcepts ? getConcept(k) : undefined;
+    const bucketKey = concept ? `concept:${concept.keys[0]}` : `key:${k}`;
+    const existingEntry = byKey.get(bucketKey);
+    const shelfCount = platformTagCountById.get(tag.id) ?? 0;
+    if (existingEntry) {
+      existingEntry.titleCount = Math.max(existingEntry.titleCount, tag.titleCount);
+      existingEntry.shelfTitleCount = Math.max(existingEntry.shelfTitleCount, shelfCount);
+      if (concept && tagKey(tag.label) === concept.keys[0]) {
+        addAlias(existingEntry, existingEntry.label, true);
+        existingEntry.label = tag.label;
+        existingEntry.tagId = tag.id;
+        existingEntry.id = tag.id;
+      } else {
+        addAlias(existingEntry, tag.label, true);
+      }
     } else {
-      byKey.set(k, {
+      const canonicalLabel = concept?.label ?? tag.label;
+      const entry: MutableEntry = {
         id: tag.id,
-        label: tag.label,
+        label: canonicalLabel,
         titleCount: tag.titleCount,
         shelfTitleCount: shelfCount,
         tagId: tag.id,
-      });
+        aliasMap: new Map(),
+      };
+      addAlias(entry, tag.label, true);
+      if (concept) {
+        for (const aliasKey of concept.keys) addAlias(entry, aliasKey);
+      }
+      byKey.set(bucketKey, entry);
     }
   }
 
-  const entries: CachedUnifiedTagEntry[] = [...byKey.values()].map((suggestion) => {
+  const entries: CachedUnifiedTagEntry[] = [...byKey.values()].map(({ aliasMap, ...rest }) => {
+    const aliases = [...aliasMap.values()];
+    const suggestion: ShelfUnifiedTagSuggestion = aliases.length > 0 ? { ...rest, aliases } : rest;
     const normalizedLabel = normalizeShelfTagQuery(suggestion.label);
+    const normalizedAliases = aliases.map(normalizeShelfTagQuery);
     return {
       suggestion,
       normalizedLabel,
       initials: getHangulInitials(normalizedLabel),
+      normalizedAliases,
+      aliasInitials: normalizedAliases.map(getHangulInitials),
     };
   });
   byCatalog.set(catalog, entries);
@@ -156,16 +265,16 @@ export const searchShelfUnifiedTags = (
 
   const matched: Array<{ entry: CachedUnifiedTagEntry; rank: number }> = [];
   for (const entry of entries) {
-    if (query) {
-      const isMatch = isInitialQuery
-        ? entry.initials.startsWith(query)
-        : entry.normalizedLabel.includes(query);
-      if (!isMatch) continue;
-    }
-    matched.push({
-      entry,
-      rank: isInitialQuery ? 0 : rankTag(entry.normalizedLabel, query),
-    });
+    const rank = rankTextMatch(
+      entry.normalizedLabel,
+      entry.initials,
+      entry.normalizedAliases,
+      entry.aliasInitials,
+      query,
+      isInitialQuery,
+    );
+    if (rank === null) continue;
+    matched.push({ entry, rank });
   }
 
   matched.sort((left, right) => (

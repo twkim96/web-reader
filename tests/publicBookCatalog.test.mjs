@@ -383,3 +383,14 @@ test('parses AI slot dictionaries and record indices on catalog shards for offli
     [{ label: '공포', isAi: true }],
   );
 });
+
+test('shelf combines both AI tiers for filters and rejects overlapping values', () => {
+  const manifest = parsePublicBookCatalogManifest(rawManifest);
+  const data = structuredClone(rawDocuments.get(catalogDocuments[0]));
+  Object.assign(data.records[0], { a: [1], b: [3] });
+  const record = parsePublicBookCatalogDataShard(data, manifest).records[0];
+  assert.deepEqual(record.aiSlotIds, [1, 3]);
+  assert.deepEqual(record.aiSecondary, [3]);
+  data.records[0].b = [1];
+  assert.equal(parsePublicBookCatalogDataShard(data, manifest), null);
+});

@@ -3,7 +3,14 @@ import { sampleDiscoveryBooks, weightDiscoveryPlatformMix } from './discoveryCan
 import { MY_PAGE_DASHBOARD_BOOK_LIMIT } from './myPageSocial';
 import { platformWorkKey, type ReadBook } from './readBooks';
 import { EMPTY_TAG_GRAPH, parseDiscoveryTagGraph } from './discoveryTagGraph';
-import { getRecommendationFeatures, type RecommendationFeatureKey, type RecommendationTagSource } from './discoveryTagSlots';
+import {
+  getRecommendationBonusFeatures,
+  getRecommendationFeatures,
+  SECONDARY_FACTOR,
+  type DiscoveryTagSlots,
+  type RecommendationFeatureKey,
+  type RecommendationTagSource,
+} from './discoveryTagSlots';
 
 const minimumPopularity = 4_300;
 const maximumRecommendationCandidates = 50;
@@ -34,6 +41,58 @@ const tagIndexCache = new WeakMap<
   readonly DiscoveryBook[],
   WeakMap<RecommendationTagSource, Map<RecommendationFeatureKey, TagEntry>>
 >();
+const bonusTagIndexCache = new WeakMap<
+  readonly DiscoveryBook[],
+  WeakMap<DiscoveryTagSlots, Map<RecommendationFeatureKey, TagEntry>>
+>();
+
+function getBonusTagIndex(books: readonly DiscoveryBook[], slots: DiscoveryTagSlots) {
+  let bySlots = bonusTagIndexCache.get(books);
+  if (!bySlots) bonusTagIndexCache.set(books, bySlots = new WeakMap());
+  const cached = bySlots.get(slots);
+  if (cached) return cached;
+
+  const counts = new Map<RecommendationFeatureKey, { frequency: number; candidates: Candidate[] }>();
+  let taggedBookCount = 0;
+  for (const book of books) {
+    const coreFeatures = getRecommendationFeatures(book.tags, book.aiSlots, slots, book.aiSecondary);
+    if (!coreFeatures.size) continue;
+    taggedBookCount += 1;
+    const bonusFeatures = getRecommendationBonusFeatures(book.aiSlots, slots, book.aiSecondary);
+    if (!bonusFeatures.size) continue;
+    const extraFeatures = Math.max(0, coreFeatures.size - 6);
+    const eligible = book.popularity !== null && book.popularity >= minimumPopularity;
+    const tagCountWeight = eligible ? Math.max(2 / 3, Math.sqrt(12 / (12 + extraFeatures))) : 0;
+    for (const [featureKey, featureWeight] of bonusFeatures) {
+      const entry = counts.get(featureKey) ?? { frequency: 0, candidates: [] };
+      entry.frequency += 1;
+      if (eligible) entry.candidates.push({ book, featureWeight, tagCountWeight });
+      counts.set(featureKey, entry);
+    }
+  }
+  const tags = new Map<RecommendationFeatureKey, TagEntry>();
+  for (const [featureKey, { frequency, candidates }] of counts) {
+    const specificity = 0.5 + Math.log((taggedBookCount + tagFrequencySmoothing) / (frequency + tagFrequencySmoothing));
+    tags.set(featureKey, { specificity, candidates });
+  }
+  bySlots.set(slots, tags);
+  return tags;
+}
+
+function getSeedBonusInterests(seeds: ReadonlySet<DiscoveryBook>, slots: DiscoveryTagSlots) {
+  const interests = new Map<RecommendationFeatureKey, number>();
+  for (const book of seeds) {
+    const coreFeatures = getRecommendationFeatures(book.tags, book.aiSlots, slots, book.aiSecondary);
+    if (!coreFeatures.size) continue;
+    const bonusFeatures = getRecommendationBonusFeatures(book.aiSlots, slots, book.aiSecondary);
+    if (!bonusFeatures.size) continue;
+    const contribution = 1 / Math.sqrt(coreFeatures.size);
+    for (const [featureKey, featureWeight] of bonusFeatures) {
+      interests.set(featureKey, (interests.get(featureKey) ?? 0) + contribution * featureWeight);
+    }
+  }
+  return interests;
+}
 
 function getTagIndex(books: readonly DiscoveryBook[], source: RecommendationTagSource) {
   let bySource = tagIndexCache.get(books);
@@ -44,7 +103,7 @@ function getTagIndex(books: readonly DiscoveryBook[], source: RecommendationTagS
   const counts = new Map<RecommendationFeatureKey, { frequency: number; candidates: Candidate[] }>();
   let taggedBookCount = 0;
   for (const book of books) {
-    const features = getRecommendationFeatures(book.tags, book.aiSlots, source);
+    const features = getRecommendationFeatures(book.tags, book.aiSlots, source, book.aiSecondary);
     if (!features.size) continue;
     taggedBookCount += 1;
     const extraFeatures = Math.max(0, features.size - 6);
@@ -68,15 +127,18 @@ function getTagIndex(books: readonly DiscoveryBook[], source: RecommendationTagS
   return tags;
 }
 
-function getSeedInterests(seeds: ReadonlySet<DiscoveryBook>, source: RecommendationTagSource) {
+function getSeedInterests(seeds: ReadonlySet<DiscoveryBook>, source: RecommendationTagSource, primary = new Set<RecommendationFeatureKey>()) {
   const interests = new Map<RecommendationFeatureKey, number>();
   for (const book of seeds) {
-    const features = getRecommendationFeatures(book.tags, book.aiSlots, source);
+    const features = getRecommendationFeatures(book.tags, book.aiSlots, source, book.aiSecondary);
     if (!features.size) continue;
     // A book with more labels should have less influence per feature.
     const contribution = 1 / Math.sqrt(features.size);
     for (const [featureKey, featureWeight] of features) {
-      interests.set(featureKey, (interests.get(featureKey) ?? 0) + contribution * featureWeight);
+      const secondary = typeof featureKey === 'number' && book.aiSecondary?.includes(featureKey);
+      if (!secondary) primary.add(featureKey);
+      // Account for the square root used when aggregating reader interests.
+      interests.set(featureKey, (interests.get(featureKey) ?? 0) + contribution * featureWeight * (secondary ? SECONDARY_FACTOR : 1));
     }
   }
   return interests;
@@ -105,7 +167,9 @@ export function recommendDiscoveryBooks(
     ...[...new Set(saved)].slice(0, MY_PAGE_DASHBOARD_BOOK_LIMIT),
     ...[...new Set(read)].slice(0, MY_PAGE_DASHBOARD_BOOK_LIMIT),
   ]);
-  const aiInterests = getSeedInterests(seeds, tagSlots);
+  const primary = new Set<RecommendationFeatureKey>();
+  const eligibleMatches = new Set<DiscoveryBook>();
+  const aiInterests = getSeedInterests(seeds, tagSlots, primary);
   const source = aiInterests.size ? tagSlots : tagGraph;
   const interests = aiInterests.size ? aiInterests : getSeedInterests(seeds, source);
   if (!interests.size) return [];
@@ -118,7 +182,28 @@ export function recommendDiscoveryBooks(
     const weight = Math.sqrt(count) * entry.specificity;
     for (const { book, featureWeight, tagCountWeight } of entry.candidates) {
       if (!excluded.has(book)) {
+        if (primary.has(featureKey) || typeof featureKey !== 'number' || !book.aiSecondary?.includes(featureKey)) {
+          eligibleMatches.add(book);
+        }
         scores.set(book, (scores.get(book) ?? 0) + weight * featureWeight * tagCountWeight);
+      }
+    }
+  }
+  if (source === tagSlots) {
+    for (const book of scores.keys()) if (!eligibleMatches.has(book)) scores.delete(book);
+    const bonusInterests = getSeedBonusInterests(seeds, tagSlots);
+    if (bonusInterests.size > 0) {
+      const bonusIndex = getBonusTagIndex(grouped.books, tagSlots);
+      for (const [featureKey, count] of bonusInterests) {
+        const entry = bonusIndex.get(featureKey);
+        if (!entry) continue;
+        const weight = Math.sqrt(count) * entry.specificity;
+        for (const { book, featureWeight, tagCountWeight } of entry.candidates) {
+          const baseScore = scores.get(book);
+          if (baseScore !== undefined) {
+            scores.set(book, baseScore + weight * featureWeight * tagCountWeight);
+          }
+        }
       }
     }
   }

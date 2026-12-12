@@ -45,7 +45,7 @@ DEFAULT_DATABASE = Path(
     "/Users/twkim/Documents/GitHub/python/test/file_check/.dedup_state/"
     "dedup_decisions.sqlite3"
 )
-DEFAULT_NORMALIZER_VERSION = "1.3.3"
+DEFAULT_NORMALIZER_VERSION = "1.3.4"
 
 
 def parse_args() -> argparse.Namespace:
@@ -617,7 +617,10 @@ def main() -> int:
                     catalog_manifest,
                     tag_graph=tag_graph_payload,
                     tag_slots=tag_slots_payload,
-                    ai_slots=exported_ai_slots,
+                    ai_slots=[
+                        entry["primary"] if isinstance(entry, dict) else entry
+                        for entry in exported_ai_slots
+                    ] if exported_ai_slots is not None else None,
                 )
                 synopsis_files = build_discovery_details(connection, discovery)
     if args.limit:

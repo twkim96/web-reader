@@ -17,7 +17,8 @@ test('normalizes a filename into the bounded metadata alias contract', () => {
 });
 
 test('adds a file_check-compatible core alias after the exact filename alias', () => {
-  assert.equal(FILE_CHECK_TITLE_NORMALIZER_VERSION, '1.3.3');
+  assert.equal(FILE_CHECK_TITLE_NORMALIZER_VERSION, '1.3.4');
+  assert.ok(getPublicBookMetadataAliasCandidates('별빛%20전설% 1-50.epub').includes('별빛전설'));
   assert.deepEqual(
     getPublicBookMetadataAliasCandidates('주인공이 되기 위해 네토리합니다 1-231.epub'),
     ['주인공이되기위해네토리합니다1231', '주인공이되기위해네토리합니다'],

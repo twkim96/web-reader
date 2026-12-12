@@ -1,5 +1,6 @@
 'use client';
 
+import { BookTags } from '../BookTags';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, Bookmark as BookmarkIcon, Check, ChevronDown, Heart, Star } from 'lucide-react';
 import type { Book, UserProgress } from '../../types';
@@ -169,7 +170,7 @@ export function BookDetail({ bookId, discovery, readBook, ownerKey, sharedDrive,
     if (!discovery) return [];
     const tagSlots = groupedRelated?.tagSlots ?? (catalog ? getDiscoveryTagSlots(catalog) : undefined);
     const tagGraph = groupedRelated?.tagGraph ?? (catalog ? getDiscoveryTagGraph(catalog) : undefined);
-    return getUnifiedDisplayTags(discovery.tags, discovery.aiSlots, tagSlots, tagGraph);
+    return getUnifiedDisplayTags(discovery.tags, discovery.aiSlots, tagSlots, tagGraph, { secondary: discovery.aiSecondary });
   }, [catalog, discovery, groupedRelated]);
   const lookupId = discovery?.id ?? bookId;
   const reviews = useMyPageWorkReview(ownerKey, !isGuestOwner(ownerKey) && Boolean(discovery) && !identityBlocked, lookupId);
@@ -328,21 +329,7 @@ export function BookDetail({ bookId, discovery, readBook, ownerKey, sharedDrive,
             {author && <button type="button" onClick={() => onSearchCatalog(`@${author}`)}
               className="mt-1 block text-left break-words text-sm opacity-70 hover:text-accent-500 hover:underline hover:opacity-100">{author}</button>}
             {detailTags.length > 0 ? (
-              <ul className="mt-3 flex flex-wrap gap-x-2 gap-y-1.5 text-xs">
-                {detailTags.map((tag) => <li key={tag.key} className="min-w-0">
-                  <button
-                    type="button"
-                    data-ai-tag={tag.isAi ? 'true' : undefined}
-                    title={tag.isAi ? 'AI 분류 태그' : undefined}
-                    onClick={() => onSearchCatalog(`#${tag.label}`)}
-                    className={tag.isAi
-                      ? 'break-all font-medium text-accent-500 hover:underline'
-                      : 'break-all opacity-65 hover:text-accent-500 hover:underline hover:opacity-100'}
-                  >
-                    #{tag.label}
-                  </button>
-                </li>)}
-              </ul>
+              <div className="mt-3"><BookTags key={lookupId} tags={detailTags} onSearch={onSearchCatalog} /></div>
             ) : null}
             {discovery?.sourceCount != null && !metadata && <p className="mt-3 text-xs opacity-65">조회·다운로드 {discovery.sourceCount.toLocaleString('ko')}</p>}
           </div>

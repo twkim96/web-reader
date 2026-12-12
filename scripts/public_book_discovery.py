@@ -94,6 +94,14 @@ def build_discovery(
             validated_ai.append(indices)
         content["tagSlots"] = compact_slots
         content["aiSlots"] = validated_ai
+        secondary = [records[str(i)].get("b") for i in range(len(books))]
+        if any(secondary):
+            for i, extra in enumerate(secondary):
+                if validated_ai[i] != records[str(i)].get("a"):
+                    raise ValueError("inconsistent primary AI slots")
+                if extra and validated_ai[i] is None:
+                    raise ValueError("missing primary AI slots")
+            content["aiSecondary"] = secondary
     return {"generation": checksum(content), **content}
 
 

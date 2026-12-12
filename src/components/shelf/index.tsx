@@ -6,6 +6,8 @@ import { ThemeModal } from '../ThemeModal';
 import { ConfirmDialog } from '../ConfirmDialog';
 import { getThemeClasses, getThemeColors } from '../../lib/themeUtils';
 
+import { queryTagSlotMatches } from '../../lib/discoveryTagSlots';
+import { EMPTY_TAG_GRAPH } from '../../lib/discoveryTagGraph';
 import { ShelfHeader } from './ShelfHeader';
 import { ShelfMenuEdgeShade } from './ShelfMenuEdgeShade';
 import { BookCard } from './BookCard';
@@ -137,6 +139,17 @@ export const Shelf: React.FC<ShelfProps> = ({
   const catalog = usePublicBookCatalog(books, books.length > 0 || showSearch || showFilter);
   const { offlineIds, refreshOfflineBookIds } = useOfflineBookIds(books);
   const preparedBooks = usePreparedShelfBooks(books, progress, catalog.booksById);
+  const matchedSlots = useMemo(() => {
+    const snapshot = catalog.snapshot;
+    const slots = snapshot?.tagSlots;
+    if (!slots) return filters.aiSlotIds;
+    const labels = [
+      ...(filters.aiSlotIds ?? []).map(id => slots.values[id]?.label),
+      ...filters.tagIds.map(id => snapshot.tags.get(id)?.label),
+    ];
+    return labels.flatMap(label => label
+      ? [...queryTagSlotMatches(slots, snapshot.tagGraph ?? EMPTY_TAG_GRAPH, label).keys()] : []);
+  }, [catalog.snapshot, filters]);
   const activeFilterCount = getActiveShelfFilterCount(filters);
   const hasActiveShelfQuery = Boolean(searchKeyword) || activeFilterCount > 0;
   const filteredBooks = useFilteredBooks(
@@ -495,6 +508,7 @@ export const Shelf: React.FC<ShelfProps> = ({
                 progress={progress[book.id]}
                 isDownloaded={isOfflineMode || offlineIds.has(book.id)}
                 viewMode={viewMode}
+                matchedSlots={matchedSlots}
                 measureListTags={viewMode === 'list' && measureListTags}
                 theme={theme}
                 themeBackgroundColor={themeBackgroundColor}
@@ -569,7 +583,8 @@ export const Shelf: React.FC<ShelfProps> = ({
               const currentSlots = current.aiSlotIds ?? [];
               return currentSlots.includes(slotId)
                 ? current
-                : { ...current, aiSlotIds: [...currentSlots, slotId] };
+                : { ...current, aiSlotIds: [...currentSlots, slotId],
+                    excludedTags: current.excludedTags?.filter(label => label !== catalog.snapshot?.tagSlots?.values[slotId]?.label) };
             });
             setSearchKeyword('');
           }}
@@ -596,6 +611,7 @@ export const Shelf: React.FC<ShelfProps> = ({
               sources: [...nextFilters.sources],
               genreIds: [...nextFilters.genreIds],
               tagIds: [...nextFilters.tagIds],
+              excludedTags: nextFilters.excludedTags,
               aiSlotIds: [...(nextFilters.aiSlotIds ?? [])],
             });
             setShowFilter(false);

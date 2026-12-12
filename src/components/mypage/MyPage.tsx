@@ -1,5 +1,6 @@
 'use client';
 
+import { ExcludedTags } from '../BookTags';
 import type { SharedDriveConnection } from './SharedDriveImport';
 
 import { useCallback, useDeferredValue, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -9,15 +10,18 @@ import { isGuestOwner, type OwnerKey } from '../../lib/ownerIdentity';
 import { getDiscoveryAuthorBooks, getDiscoveryTagGraph, getDiscoveryTagSlots, getGroupedBookDiscovery, loadBookDiscovery, resolveReadBookDiscovery, searchDiscoveryAuthors, type DiscoveryBook } from '../../lib/bookDiscovery';
 import { EMPTY_TAG_GRAPH, tagKey, TAG_TIER_EXACT, TAG_TIER_NARROWER } from '../../lib/discoveryTagGraph';
 import {
+  buildDiscoveryCatalogTags,
   buildSlotTagSearch,
   EMPTY_TAG_SLOTS,
   getUnifiedDisplayTags,
   rankBookSlotTagSearch,
   rankUnifiedDisplayTagsForSearch,
+  previewTagsForBook,
   SEARCH_GROUP_DEMOTED,
   slotSearchVisualOrder,
   slotSearchVisualSection,
   type DiscoveryTagSlotGroup,
+  type SearchableCatalogTag,
   type SlotSearchMatch,
   type SlotTagSearch,
 } from '../../lib/discoveryTagSlots';
@@ -25,7 +29,6 @@ import { bookDetailHref, hasBookReviewTarget, readBookDetailId } from '../../lib
 import { finishDiscoveryTiming, startDiscoveryTiming } from '../../lib/myPagePerformance';
 import type { ReadBook } from '../../lib/readBooks';
 import type { MyPageBrowseSection } from '../../lib/myPageSocial';
-import type { PublicBookCatalogTag } from '../../lib/publicBookCatalogSchema';
 import { useAccountWishlist } from '../../hooks/useAccountWishlist';
 import { useMouseDragScroll } from '../../hooks/useMouseDragScroll';
 import { useMyPageReviews } from '../../hooks/useMyPageReviews';
@@ -94,7 +97,7 @@ type DiscoveryList = {
   searchableTitles: ReadonlyMap<string, readonly string[]>;
   genres: readonly string[];
   tags: readonly string[];
-  catalogTags: readonly PublicBookCatalogTag[];
+  catalogTags: readonly SearchableCatalogTag[];
   aiTagGroups: readonly DiscoveryTagSlotGroup[];
   books: readonly DiscoveryBook[];
 };
@@ -155,38 +158,23 @@ function getDiscoveryList(rows: readonly DiscoveryBook[], sort: CatalogSort): Di
     }
     const genres = new Set<string>();
     const platformCounts = new Map<string, number>();
-    const unifiedCounts = new Map<string, { label: string; count: number }>();
     const aiSlotCounts = new Map<number, number>();
     for (const book of grouped.books) {
       if (book.genre) genres.add(book.genre);
-      const bookUnifiedKeys = new Map<string, string>();
       if (book.aiSlots?.length && tagSlots.values.length) {
         for (const slotId of book.aiSlots) {
           const val = tagSlots.values[slotId];
           if (!val || !val.searchable) continue;
           aiSlotCounts.set(slotId, (aiSlotCounts.get(slotId) ?? 0) + 1);
-          const k = tagKey(val.label);
-          if (!bookUnifiedKeys.has(k)) bookUnifiedKeys.set(k, val.label);
         }
       }
       for (const name of book.tags) {
         platformCounts.set(name, (platformCounts.get(name) ?? 0) + 1);
-        const k = tagKey(name);
-        if (!bookUnifiedKeys.has(k)) bookUnifiedKeys.set(k, name);
-      }
-      for (const [k, label] of bookUnifiedKeys) {
-        const entry = unifiedCounts.get(k);
-        if (entry) entry.count += 1;
-        else unifiedCounts.set(k, { label, count: 1 });
       }
     }
     const tags = [...platformCounts].sort((a, b) => b[1] - a[1]).slice(0, 120)
       .map(([name]) => name).sort(compareKoreanText);
-    const catalogTags = [...unifiedCounts.values()].map(({ label, count }, id) => ({
-      id,
-      label,
-      titleCount: count,
-    }));
+    const catalogTags = buildDiscoveryCatalogTags(grouped.books, grouped.tagGraph, tagSlots);
     const filteredGroups = tagSlots.searchableGroups
       .map((group) => ({
         ...group,
@@ -227,7 +215,7 @@ const readDiscoveryPreset = () => {
   const [path, params] = window.location.hash.split('?');
   return path === '#mypage/discover' ? new URLSearchParams(params).get('q') ?? '' : '';
 };
-type DiscoverySearch = { query: string; exactAuthor: boolean; source: string; genre: string; selectedTags: string[]; visibleCount: number };
+type DiscoverySearch = { query: string; exactAuthor: boolean; source: string; genre: string; selectedTags: string[]; excludedTags?: string[]; visibleCount: number };
 const emptyDiscoverySearch = (query: string): DiscoverySearch => ({
   query, exactAuthor: query.startsWith('@'), source: '', genre: '', selectedTags: [], visibleCount: 60,
 });
@@ -288,6 +276,7 @@ export function MyPage(props: Props) {
   const [exactAuthor, setExactAuthor] = useState(initialSearch.exactAuthor);
   const [source, setSource] = useState(initialSearch.source);
   const [genre, setGenre] = useState(initialSearch.genre);
+  const [excludedTags, setExcludedTags] = useState(initialSearch.excludedTags ?? []);
   const [selectedTags, setSelectedTags] = useState(initialSearch.selectedTags);
   const [openDemotedKey, setOpenDemotedKey] = useState<string | null>(null);
   const discoverySearchRef = useRef<HTMLInputElement>(null);
@@ -357,9 +346,10 @@ export function MyPage(props: Props) {
     setSource(search.source);
     setGenre(search.genre);
     setSelectedTags(search.selectedTags);
+    setExcludedTags(search.excludedTags ?? []);
     setVisibleCount(search.visibleCount);
   }, []);
-  const currentDiscoverySearch = { query, exactAuthor, source, genre, selectedTags, visibleCount };
+  const currentDiscoverySearch = { query, exactAuthor, source, genre, selectedTags, excludedTags, visibleCount };
   const saveDiscoverySearch = () => {
     if (tab !== 'discover') return;
     window.history.replaceState({
@@ -472,12 +462,12 @@ export function MyPage(props: Props) {
   const aiTagGroups = discoveryList?.aiTagGroups ?? [];
   const tagMode = query.trim().startsWith('#');
   const authorMode = query.trim().startsWith('@');
-  const searchInput = useMemo(() => ({ query, exactAuthor, source, genre, selectedTags }), [query, exactAuthor, source, genre, selectedTags]);
+  const searchInput = useMemo(() => ({ query, exactAuthor, source, genre, selectedTags, excludedTags }), [query, exactAuthor, source, genre, selectedTags, excludedTags]);
   const deferredSearch = useDeferredValue(searchInput);
   const searchPending = deferredSearch !== searchInput;
   const canShowSearchResults = deferredSearch.exactAuthor === exactAuthor
     && deferredSearch.source === source && deferredSearch.genre === genre
-    && deferredSearch.selectedTags === selectedTags;
+    && deferredSearch.selectedTags === selectedTags && deferredSearch.excludedTags === excludedTags;
   const deferredQuery = deferredSearch.query.trim();
   const searchByTag = deferredQuery.startsWith('#');
   const searchByAuthor = deferredQuery.startsWith('@');
@@ -508,25 +498,30 @@ export function MyPage(props: Props) {
     matches?: Map<DiscoveryBook, SlotSearchMatch>;
   } => {
     if (!discovering || bookId || !catalog || !canShowSearchResults) return { books: [], demotedBooks: [] };
-    const { source, genre, selectedTags } = deferredSearch;
+    const { source, genre, selectedTags, excludedTags } = deferredSearch;
     const { books, searchableTitles } = getDiscoveryList(catalog, discoverySort);
     const normalized = searchByAuthor ? authorQuery : deferredQuery.normalize('NFC').toLocaleLowerCase();
-    if (!normalized && !source && !genre && !selectedTags.length) return { books, demotedBooks: [] };
+    if (!normalized && !source && !genre && !selectedTags.length && !excludedTags.length) return { books, demotedBooks: [] };
     const started = startDiscoveryTiming();
     const graph = getDiscoveryTagGraph(catalog);
     const slots = getDiscoveryTagSlots(catalog);
+    const excluded = new Set(slots.searchableValues.filter(value => excludedTags.includes(value.label)).map(value => value.id));
     const typedTag = searchByTag ? deferredQuery.slice(1).trim() : '';
     const typedKey = tagKey(typedTag);
     const typedComplete = Boolean(typedKey) && (
       graph.conceptByKey.has(typedKey)
       || slots.valueByKey.has(typedKey)
       || slots.exactByKey.has(typedKey)
-      || tagMatches.some(({ label }) => tagKey(label) === typedKey)
+      || tagMatches.some(({ label, aliases }) => (
+        tagKey(label) === typedKey || Boolean(aliases?.some((alias) => tagKey(alias) === typedKey))
+      ))
     );
     const slotSearch: SlotTagSearch | undefined = searchByTag || selectedTags.length
       ? buildSlotTagSearch(graph, slots, {
           typedTag: typedTag || undefined,
-          typedLabels: searchByTag ? new Set(tagMatches.map(({ label }) => label)) : undefined,
+          typedLabels: searchByTag
+            ? new Set(tagMatches.flatMap(({ label, aliases }) => [label, ...(aliases ?? [])]))
+            : undefined,
           typedLabelTier: typedComplete ? TAG_TIER_NARROWER : TAG_TIER_EXACT,
           selectedTags,
         })
@@ -545,6 +540,7 @@ export function MyPage(props: Props) {
     const filtered: DiscoveryBook[] = [];
     const demoted: DiscoveryBook[] = [];
     for (const book of books) {
+      if (excluded.size && book.aiSlots?.some(id => excluded.has(id))) continue;
       if (!matchesQuery(book) || (source && !book.platforms.some((platform) => platform.id === source))
         || (genre && book.genre !== genre)) continue;
       if (!slotSearch) {
@@ -573,7 +569,7 @@ export function MyPage(props: Props) {
   }, [authorMatches, authorQuery, bookId, canShowSearchResults, catalog, deferredQuery, deferredSearch, discovering, discoverySort, searchByAuthor, searchByTag, tagMatches]);
   const discoveryResults = discoverySearch.books;
   const discoveryDemotedResults = discovering ? discoverySearch.demotedBooks : [];
-  const demotedSearchKey = JSON.stringify([deferredQuery, source, genre, selectedTags]);
+  const demotedSearchKey = JSON.stringify([deferredQuery, source, genre, selectedTags, excludedTags]);
   const demotedOpen = openDemotedKey === demotedSearchKey;
   useLayoutEffect(() => {
     if (!discovering || bookId) {
@@ -593,6 +589,7 @@ export function MyPage(props: Props) {
   const results = discovering ? discoveryResults : wishlistResults;
   const addTag = (name: string, clearQuery = tagMode) => {
     if (!name) return;
+    setExcludedTags(current => current.filter(label => label !== name));
     setSelectedTags((current) => current.includes(name) ? current : [...current, name]);
     if (clearQuery) setQuery('');
     setVisibleCount(60);
@@ -726,10 +723,13 @@ export function MyPage(props: Props) {
       book.aiSlots,
       groupedCatalog?.tagSlots ?? EMPTY_TAG_SLOTS,
       groupedCatalog?.tagGraph ?? EMPTY_TAG_GRAPH,
+      { secondary: book.aiSecondary },
     );
-    const previewTags = slotSearch
+    const rankedTags = slotSearch
       ? rankUnifiedDisplayTagsForSearch(unifiedTags, match, slotSearch)
       : unifiedTags;
+    const previewTags = previewTagsForBook(rankedTags, match?.matchedSlotIds).slice(0, 5);
+    const hidden = unifiedTags.length - previewTags.length;
     return <article key={book.id} className="mypage-book-list-item flex items-center">
       <BookDetailLink bookId={book.id} onOpen={() => openBook(book)} label={book.title} className="group flex min-w-0 flex-1 items-center gap-3 rounded-lg pr-3 sm:gap-4 sm:pr-4">
         <BookCover url={book.coverUrl} identity={book.id} title={book.title} coverLoading={deferCover ? 'direct-with-proxy-fallback' : undefined} />
@@ -737,8 +737,9 @@ export function MyPage(props: Props) {
           <h3 className="line-clamp-2 text-sm font-semibold leading-6 group-hover:text-accent-500">{book.title}</h3>
           <div className="mt-1 flex flex-wrap gap-x-2 text-[11px] leading-5 opacity-50">{book.author && <span>{book.author}</span>}{book.genre && <span>{book.genre}</span>}{[...new Set(book.platforms.map(({ label }) => label))].map((label) => <span key={label}>{label}</span>)}{book.sourceCount !== null && <span>{sourceCountFormat.format(book.sourceCount)} 조회·다운로드</span>}</div>
           {previewTags.length > 0 && (
-            <p className="mt-1 truncate text-[11px]">
-              {previewTags.slice(0, 5).map((item, idx) => (
+            <div className="mt-1 flex items-center gap-1 text-[11px]">
+            <p className="truncate">
+              {previewTags.map((item, idx) => (
                 <span
                   key={item.key}
                   data-ai-tag={item.isAi ? 'true' : undefined}
@@ -749,6 +750,8 @@ export function MyPage(props: Props) {
                 </span>
               ))}
             </p>
+            {hidden > 0 && <small className="shrink-0 opacity-60">+{hidden}</small>}
+            </div>
           )}
         </div>
       </BookDetailLink>
@@ -983,6 +986,12 @@ export function MyPage(props: Props) {
                   </select>
                 )}
               </div>
+              {aiTagGroups.length > 0 && <ExcludedTags groups={aiTagGroups} selected={excludedTags}
+                onChange={labels => {
+                  setExcludedTags(labels);
+                  setSelectedTags(current => current.filter(label => !labels.includes(label)));
+                  setVisibleCount(60);
+                }} />}
             </section>}
             <section aria-label="도서 목록" aria-busy={discovering && searchPending}>
               {loading ? <div role="status" className="py-10 text-center text-sm opacity-65">{tab === 'discover' ? '도서 정보를 불러오는 중…' : '위시리스트를 불러오는 중…'}</div>

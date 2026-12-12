@@ -58,7 +58,8 @@ async function prepare() {
       }
     }
     for (const [id, record] of Object.entries(shard.records)) {
-      if (JSON.stringify(record.a ?? null) !== JSON.stringify(discovery.aiSlots?.[id] ?? null)) {
+      if (JSON.stringify(record.a ?? null) !== JSON.stringify(discovery.aiSlots?.[id] ?? null)
+        || JSON.stringify(record.b ?? null) !== JSON.stringify(discovery.aiSecondary?.[id] ?? null)) {
         throw new Error('Shelf and discovery AI slot assignments differ');
       }
     }

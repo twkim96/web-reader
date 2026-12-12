@@ -397,7 +397,7 @@ export const joinBooksToPublicCatalog = async (
           record.aiSlotIds,
           snapshot.tagSlots,
           snapshot.tagGraph ?? EMPTY_TAG_GRAPH,
-          { excludeLabel: genreLabel },
+          { excludeLabel: genreLabel, secondary: record.aiSecondary },
         )
       : undefined;
     joined.set(book.id, { record, genreLabel, tags, ...(displayTags ? { displayTags } : {}) });

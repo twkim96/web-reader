@@ -24,6 +24,7 @@ export type ShelfFilters = {
   genreIds: number[];
   tagIds: number[];
   aiSlotIds?: number[];
+  excludedTags?: string[];
 };
 export const EMPTY_SHELF_FILTERS: ShelfFilters = {
   formats: [],
@@ -167,6 +168,7 @@ export const getActiveShelfFilterCount = (filters: ShelfFilters) => (
   + filters.genreIds.length
   + filters.tagIds.length
   + (filters.aiSlotIds?.length ?? 0)
+  + (filters.excludedTags?.length ?? 0)
 );
 
 export const getShelfFilterKey = (filters: ShelfFilters) => [
@@ -174,6 +176,7 @@ export const getShelfFilterKey = (filters: ShelfFilters) => [
   [...filters.sources].sort().join(','),
   [...filters.genreIds].sort((a, b) => a - b).join(','),
   [...filters.tagIds].sort((a, b) => a - b).join(','),
+  JSON.stringify([...(filters.excludedTags ?? [])].sort()),
   [...(filters.aiSlotIds ?? [])].sort((a, b) => a - b).join(','),
 ].join('|');
 
@@ -190,6 +193,9 @@ export const matchesShelfFilters = (
     if (!filters.formats.includes(format)) return false;
   }
   const record = prepared.catalog?.record;
+  if (filters.excludedTags?.length && record?.aiSlotIds?.some(id => (
+    filters.excludedTags?.includes(catalog?.tagSlots?.values[id]?.label ?? '')
+  ))) return false;
   if (filters.sources.length > 0) {
     const matchesSource = filters.sources.some((source) => (
       source === 'none'

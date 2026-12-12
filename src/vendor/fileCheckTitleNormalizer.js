@@ -7,7 +7,7 @@
 
 export const SUPPORTED_EXTENSIONS = [".txt", ".epub", ".pdf"];
 
-export const NORMALIZER_VERSION = "1.3.3";
+export const NORMALIZER_VERSION = "1.3.4";
 
 export const PASS_MARKER = "〔P〕";
 
@@ -56,12 +56,22 @@ export const PREFIX_NOISE_WORDS = [
   "꾸롶",
 ];
 
+// Python urllib.parse.unquote와 같은 동작: 연속한 %XX 바이트를 UTF-8로 풀고
+// 잘못된 바이트는 U+FFFD로 바꾼다. 뒤에 hex 두 자리가 없는 %는 그대로 둔다.
+// decodeURIComponent처럼 잘못된 시퀀스 하나 때문에 전체 해독을 포기하지 않는다.
+const _PERCENT_RUN_RE = /(?:%[0-9A-Fa-f]{2})+/g;
+const _UTF8_DECODER = new TextDecoder("utf-8");
+
 export function safeDecode(value) {
-  try {
-    return decodeURIComponent(value);
-  } catch (e) {
-    return value;
-  }
+  const text = String(value ?? "");
+  if (!text.includes("%")) return text;
+  return text.replace(_PERCENT_RUN_RE, (run) => {
+    const bytes = new Uint8Array(run.length / 3);
+    for (let i = 0; i < bytes.length; i += 1) {
+      bytes[i] = parseInt(run.slice(i * 3 + 1, i * 3 + 3), 16);
+    }
+    return _UTF8_DECODER.decode(bytes);
+  });
 }
 
 export function normalizeNfc(value) {
@@ -163,7 +173,11 @@ export function applyTitleCleanupRules(value) {
   let candidate = normalizeNfc(value);
   candidate = candidate.replace(/%25(28|29|40|5b|5d)/gi, "%$1");
   candidate = candidate.split("＠").join("@");
-  candidate = candidate.replace(/_dup_\d+(?=\.[^.]+$)/i, "");
+  // Python _strip_internal_dup: 지원 확장자를 뗀 base의 끝에서만 제거한다.
+  {
+    const [base, ext] = splitSupportedExtension(candidate);
+    candidate = base.replace(/_dup_\d+$/i, "") + ext;
+  }
   candidate = candidate.replace(/^NWN\s+/, "");
   candidate = candidate.replace(
     /^\s*(?:19\s*[\)）]|[\(（]\s*19\s*[\)）]|[\[［]\s*19\s*[\]］])\s*/,
@@ -241,7 +255,9 @@ export function removeExtension(value) {
   }
   // 확장자 앞 접미사 마커(〔P〕/〔Dn〕) 제거
   normalized = normalized.replace(/〔P〕/g, "").replace(/〔D\d+〕/g, "");
-  return normalized;
+  // Python _without_extension: the base is percent-decoded once here, so span,
+  // unit and volume analysis see `권`, not `%EA%B6%8C`.
+  return safeDecode(normalized);
 }
 
 export function getExtension(value) {
@@ -289,7 +305,7 @@ function stripLeadingPostStatus(value) {
 }
 
 export function extractReadableTitle(value) {
-  let base = _stripStructureHints(safeDecode(removeExtension(value)));
+  let base = _stripStructureHints(removeExtension(value));
   const literalState = _maskTitleLiterals(base);
   base = literalState.masked;
   const statusPrefix = base.match(LEADING_POST_STATUS_RE);
