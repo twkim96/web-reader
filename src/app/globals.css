@@ -525,7 +525,7 @@ html[data-viewer-menu-style] .app-modal-close {
 .app-control-radius-2xl { border-radius: var(--app-radius-2xl); }
 
 /* Resolve the theme color on the surface, inside the active theme provider. */
-html[data-viewer-menu-style='glass'] :is(.catalog-search, .app-menu-dock, .shelf-mobile-header-pill, [data-shelf-filter-modal]),
+html[data-viewer-menu-style='glass'] :is(.catalog-search, .library-section-tabs, .app-menu-dock, .shelf-mobile-header-pill, [data-shelf-filter-modal]),
 .app-menu-style-preview[data-menu-style-material='glass'] {
   --library-glass: linear-gradient(157deg, #ffffff14, transparent 42%, #ffffff05), var(--viewer-library-glass, #28282e7a);
 }
@@ -569,6 +569,15 @@ html[data-viewer-menu-style='glass'] :is(.catalog-search, .app-menu-dock, .shelf
     display: none;
   }
 
+  .library-section-tabs {
+    background-color: var(--app-menu-dock-surface, var(--viewer-theme-bg));
+    border: 1px solid var(--app-menu-dock-border);
+    box-shadow: var(--app-menu-dock-shadow);
+    -webkit-backdrop-filter: var(--app-menu-dock-filter);
+    backdrop-filter: var(--app-menu-dock-filter);
+  }
+
+  html[data-viewer-menu-style='glass'] .library-section-tabs,
   html[data-viewer-menu-style='glass'] .catalog-search .catalog-filters {
     border: 1px solid var(--library-rim);
     background: var(--library-glass);

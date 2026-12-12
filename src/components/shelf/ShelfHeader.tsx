@@ -1,4 +1,5 @@
 import React from 'react';
+import { ShelfMenuEdgeShade } from './ShelfMenuEdgeShade';
 import { LibraryActions } from '../LibraryActions';
 import { Library, Search, Compass, UserRound, LayoutGrid, List, SlidersHorizontal, FilePlus, CloudLightning, X } from 'lucide-react';
 import type { CloudSyncStatus } from './FileUploader';
@@ -28,6 +29,39 @@ interface ShelfHeaderProps {
   resume: React.ReactNode;
   onShowStatistics: () => void;
   onCancelSync: () => void;
+}
+
+export function LibraryHeader({ title, leading, trailing, status, mobileOnly, children }: {
+  title: string;
+  leading?: React.ReactNode;
+  trailing?: React.ReactNode;
+  status?: React.ReactNode;
+  mobileOnly?: boolean;
+  children: React.ReactNode;
+}) {
+  return <>
+    <div className={mobileOnly ? 'contents sm:hidden' : 'contents'}><ShelfMenuEdgeShade /></div>
+    <header data-shelf-top-dock={mobileOnly ? undefined : 'true'} data-mypage-mobile-header={mobileOnly || undefined}
+      className={`pointer-events-none sticky top-0 z-[80] pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2 transition-colors duration-300 ${mobileOnly ? 'sm:hidden' : ''}`}>
+      <div className="max-w-7xl mx-auto flex h-12 md:h-14 items-center justify-between gap-2 px-2 md:gap-0 md:px-6">
+        <div className="relative flex h-full min-w-0 flex-1 items-center gap-2">
+          <div className={`shelf-mobile-header-pill pointer-events-auto flex h-full min-w-0 items-center gap-1 md:gap-2 ${leading ? 'pl-1' : 'pl-4 md:pl-5'} ${trailing ? 'pr-1 md:pr-2' : 'pr-4 md:pr-5'}`}>
+            {leading}
+            <h1 className="truncate text-lg font-semibold tracking-tight">{title}</h1>
+            {trailing}
+          </div>
+          {status}
+        </div>
+        {children}
+      </div>
+    </header>
+  </>;
+}
+
+export function LibraryFooter({ children }: { children: React.ReactNode }) {
+  return <footer className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-[80] mx-auto w-[94%] max-w-sm">
+    {children}
+  </footer>;
 }
 
 export const ShelfHeader: React.FC<ShelfHeaderProps> = ({
@@ -67,59 +101,54 @@ export const ShelfHeader: React.FC<ShelfHeaderProps> = ({
   const mobileHeaderButtonClass = "flex size-10 md:size-11 md:[&>svg]:size-[26px] shrink-0 items-center justify-center rounded-full bg-transparent p-0 opacity-75 transition-all hover:bg-current/10 hover:opacity-100 active:scale-90";
   return (
     <>
-      <header data-shelf-top-dock="true" className="pointer-events-none sticky top-0 z-[80] pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2 transition-colors duration-300">
-        <div className="max-w-7xl mx-auto flex h-12 md:h-14 items-center justify-between gap-2 px-2 md:gap-0 md:px-6">
-          <div className="pointer-events-auto relative flex h-full min-w-0 flex-1 items-center gap-2">
-            <div className="shelf-mobile-header-pill flex h-full min-w-0 items-center gap-1 pl-4 pr-1 md:gap-2 md:pl-5 md:pr-2">
-              <h1 className="truncate text-lg font-semibold tracking-tight">서재</h1>
-              <button
-                type="button"
-                data-shelf-filter-control="true"
-                onClick={onShowFilters}
-                className={`${mobileHeaderButtonClass} ${filterActive ? 'text-accent-500 opacity-100' : ''}`}
-                title={filterTitle}
-                aria-label={filterTitle}
-              >
-                <div className="relative flex items-center justify-center">
-                  <SlidersHorizontal size={23} />
-                  {activeFilterCount > 0 && (
-                    <span className="pointer-events-none absolute -bottom-1.5 -right-2 min-w-3.5 rounded-full bg-accent-500 px-1 text-center text-[8px] font-bold leading-3.5 text-white">
-                      {activeFilterCount > 9 ? '9+' : activeFilterCount}
-                    </span>
-                  )}
-                </div>
-              </button>
-            </div>
-            {syncStatus && (
-              <div className="absolute right-0 top-[calc(100%+0.5rem)] flex shrink-0 items-center gap-1.5 px-3 py-1.5 md:static bg-accent-500/10 border border-accent-500/20 rounded-xl text-accent-500 animate-in fade-in zoom-in duration-300">
-                <CloudLightning size={14} className="animate-bounce" />
-                <span className="text-[10px] font-black uppercase tracking-[0.1em]">
-                  {syncStatus.retryCount > 0 ? `재시도 ${syncStatus.retryCount}` : `${syncStatus.progressPercent}%`}
+      <LibraryHeader title="서재"
+        trailing={
+          <button
+            type="button"
+            data-shelf-filter-control="true"
+            onClick={onShowFilters}
+            className={`${mobileHeaderButtonClass} ${filterActive ? 'text-accent-500 opacity-100' : ''}`}
+            title={filterTitle}
+            aria-label={filterTitle}
+          >
+            <div className="relative flex items-center justify-center">
+              <SlidersHorizontal size={23} />
+              {activeFilterCount > 0 && (
+                <span className="pointer-events-none absolute -bottom-1.5 -right-2 min-w-3.5 rounded-full bg-accent-500 px-1 text-center text-[8px] font-bold leading-3.5 text-white">
+                  {activeFilterCount > 9 ? '9+' : activeFilterCount}
                 </span>
-                <button
-                  type="button"
-                  onClick={onCancelSync}
-                  className="rounded p-0.5 hover:bg-accent-500/10"
-                  title="클라우드 업로드 취소"
-                  aria-label="클라우드 업로드 취소"
-                >
-                  <X size={13} />
-                </button>
-              </div>
-            )}
+              )}
+            </div>
+          </button>
+        }
+        status={syncStatus && (
+          <div className="pointer-events-auto absolute right-0 top-[calc(100%+0.5rem)] flex shrink-0 items-center gap-1.5 px-3 py-1.5 md:static bg-accent-500/10 border border-accent-500/20 rounded-xl text-accent-500 animate-in fade-in zoom-in duration-300">
+            <CloudLightning size={14} className="animate-bounce" />
+            <span className="text-[10px] font-black uppercase tracking-[0.1em]">
+              {syncStatus.retryCount > 0 ? `재시도 ${syncStatus.retryCount}` : `${syncStatus.progressPercent}%`}
+            </span>
+            <button
+              type="button"
+              onClick={onCancelSync}
+              className="rounded p-0.5 hover:bg-accent-500/10"
+              title="클라우드 업로드 취소"
+              aria-label="클라우드 업로드 취소"
+            >
+              <X size={13} />
+            </button>
           </div>
-
-          <LibraryActions account={{ isOfflineMode, isGuest, userEmail, onLogin, onLogout, onToggleCloud }}
-            onManage={() => setShowManage(true)} onSettings={() => setShowThemeModal(true)}
-            onProfile={() => onShowMyPage('sharing')} onStatistics={onShowStatistics} />
-        </div>
-      </header>
-      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-[80] mx-auto w-[94%] max-w-sm">
+        )}
+      >
+        <LibraryActions account={{ isOfflineMode, isGuest, userEmail, onLogin, onLogout, onToggleCloud }}
+          onManage={() => setShowManage(true)} onSettings={() => setShowThemeModal(true)}
+          onProfile={() => onShowMyPage('sharing')} onStatistics={onShowStatistics} />
+      </LibraryHeader>
+      <LibraryFooter>
         {resume}
         <ShelfDock dockStyle={dockStyle} viewMode={viewMode} onToggleViewMode={onToggleViewMode}
           onExplore={() => onShowMyPage()} onProfile={() => onShowMyPage('calendar')}
           onSearch={() => setShowSearch(true)} onImport={() => setShowImportConfirm(true)} searching={Boolean(searchKeyword)} />
-      </div>
+      </LibraryFooter>
     </>
   );
 };

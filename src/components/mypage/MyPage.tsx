@@ -6,9 +6,8 @@ import type { SharedDriveConnection } from './SharedDriveImport';
 import { useCallback, useDeferredValue, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Archive, AtSign, BookCopy, BookOpen, ChartNoAxesColumn, Check, Compass, Hash, House, Library, UserRound, SlidersHorizontal, Plus, RefreshCw, Search, X } from 'lucide-react';
 import type { ShelfAction } from '../../hooks/useMyPageNavigation';
-import { DockSearch, LibraryDock, ShelfDock } from '../shelf/ShelfHeader';
+import { DockSearch, LibraryDock, LibraryFooter, LibraryHeader, ShelfDock } from '../shelf/ShelfHeader';
 import { getStoredViewMode } from '../shelf/useShelfPreferences';
-import { ShelfMenuEdgeShade } from '../shelf/ShelfMenuEdgeShade';
 import { LibraryActions, ResumeBook } from '../LibraryActions';
 import { ManageModal } from '../ManageModal';
 import { ThemeModal } from '../ThemeModal';
@@ -716,7 +715,7 @@ export function MyPage(props: Props) {
   const loading = tab === 'discover' ? !catalog && !catalogError : wishlist.loading;
   const headerActionPosition = compactMenu ? '' : 'translate-y-[calc(-1.625rem_-_var(--mypage-title-height)/2)]';
   const headerActionMotion = 'motion-safe:transition-[translate,background-color] motion-safe:duration-200';
-  const headerButton = 'flex h-12 w-11 md:h-14 items-center justify-center rounded-full hover:bg-current/10';
+  const headerButton = 'flex shrink-0 size-10 opacity-75 hover:opacity-100 sm:h-12 sm:w-11 sm:opacity-100 md:h-14 items-center justify-center rounded-full hover:bg-current/10';
   const title = bookId ? '도서 상세정보' : showRecommendationList ? tabLabels.recommendations : '마이페이지';
   const closeRecommendations = () => {
     if (window.history.state?.myPageRecommendationsFromHome) window.history.back();
@@ -838,7 +837,7 @@ export function MyPage(props: Props) {
   };
 
   return (
-    <div data-my-page="true" className={`min-h-dvh [--mypage-title-height:4.8rem] [--mypage-title-half:calc(var(--mypage-title-height)/2)] [--mypage-actions-space:9.5rem] md:[--mypage-actions-space:12rem]`} style={{ ...themeVariables, backgroundColor: 'var(--viewer-theme-bg)', color: 'var(--viewer-theme-text)' }}>
+    <div data-my-page="true" className={`min-h-dvh ${theme.bg} ${theme.text} font-sans transition-colors duration-300 [--mypage-title-height:4.8rem] [--mypage-title-half:calc(var(--mypage-title-height)/2)] [--mypage-actions-space:9.5rem] md:[--mypage-actions-space:12rem]`} style={themeVariables}>
       <header ref={titleRow} className="hidden sm:block">
         <div className="mx-auto flex h-[var(--mypage-title-height)] max-w-5xl items-center pl-[5.25rem] pr-[var(--mypage-actions-space)]">
           <h1 className="text-[1.4375rem] leading-8 font-semibold tracking-tight">{title}</h1>
@@ -861,18 +860,13 @@ export function MyPage(props: Props) {
           </div>
         </div>
       </div>
-      <header data-mypage-mobile-header className="sticky top-0 z-30 bg-[var(--viewer-theme-bg)] pt-[env(safe-area-inset-top)] sm:hidden">
-        <div className="flex h-16 items-center justify-between gap-2 pl-4 pr-2">
-          {(bookId || showRecommendationList) && backButton}
-          <h1 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight">{mobileTitle}</h1>
-          {shortcuts}
-        </div>
-      </header>
+      <LibraryHeader mobileOnly title={mobileTitle} leading={(bookId || showRecommendationList) && backButton}>
+        {shortcuts}
+      </LibraryHeader>
       {panel === 'settings' && <ThemeModal settings={props.settings} onUpdateSettings={props.onUpdateSettings} onClose={() => setPanel(null)} theme={theme} />}
       {panel === 'offline' && <ManageModal onClose={() => setPanel(null)} onUpdate={() => setPanel(null)} theme={theme} />}
       <div className="sm:hidden">
-        <div className="relative z-10"><ShelfMenuEdgeShade /></div>
-        {!(discovering && !bookId && searchOpen) && <footer className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-[80] mx-auto w-[94%] max-w-sm">
+        {!(discovering && !bookId && searchOpen) && <LibraryFooter>
           {!bookId && !discovering && <ResumeBook books={books} progress={progress} onOpen={openDeviceBook} />}
           {personal && fromShelf
             ? <ShelfDock dockStyle={dockStyle} viewMode={shelfViewMode} personal
@@ -887,9 +881,9 @@ export function MyPage(props: Props) {
                   : { label: '도서', icon: BookCopy, onClick: showCatalog, selected: discovering },
                 { label: '내 정보', icon: UserRound, onClick: () => navigate('calendar'), selected: personal },
               ]} />}
-        </footer>}
+        </LibraryFooter>}
       </div>
-      <div className={`mx-auto max-w-5xl px-5 ${discovering && !bookId ? 'pb-[calc(45dvh+5rem+env(safe-area-inset-bottom))]' : 'pb-[calc(10rem+env(safe-area-inset-bottom))]'} sm:px-8 sm:pb-14 ${showSectionTabs ? 'pt-[1.05rem] sm:pt-[1.4rem]' : 'pt-6 sm:pt-8'}`}>
+      <div className={`mx-auto max-w-5xl px-6 pt-3 ${discovering && !bookId ? 'pb-[calc(45dvh+5rem+env(safe-area-inset-bottom))]' : 'pb-[calc(10rem+env(safe-area-inset-bottom))]'} sm:px-8 sm:pb-14 ${showSectionTabs ? 'sm:pt-[1.4rem]' : 'sm:pt-8'}`}>
         {personal && !bookId && (
           <nav aria-label="내 정보 메뉴" className="mb-2 grid grid-cols-3 rounded-2xl bg-current/5 p-1 sm:hidden">
             {personalTabs.map(([id, label, selected]) => (
@@ -901,7 +895,7 @@ export function MyPage(props: Props) {
           </nav>
         )}
         {showSectionTabs && (
-          <nav aria-label={`${activeGroup?.label} 메뉴`} className="sticky top-[calc(4rem+env(safe-area-inset-top))] z-20 mb-6 flex flex-wrap gap-x-5 bg-[var(--viewer-theme-bg)] sm:top-14 md:top-16 sm:mb-8 sm:gap-x-7">
+          <nav aria-label={`${activeGroup?.label} 메뉴`} className="library-section-tabs sticky top-[calc(4rem+env(safe-area-inset-top))] z-[75] mb-6 flex flex-wrap gap-x-5 max-sm:w-fit max-sm:rounded-3xl max-sm:px-3 sm:z-20 sm:bg-[var(--viewer-theme-bg)] sm:top-14 md:top-16 sm:mb-8 sm:gap-x-7">
             {sectionTabs.map(({ id, label, selected, select }) => (
               <button key={id} type="button" onClick={select} aria-current={selected ? (tab === 'browse' ? 'true' : 'page') : undefined}
                 className={`min-h-11 whitespace-nowrap border-b-2 px-1 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-accent-500 ${selected ? 'border-accent-500 font-semibold text-accent-500' : 'border-transparent opacity-65 hover:opacity-100'}`}>

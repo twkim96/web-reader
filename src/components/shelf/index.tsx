@@ -10,7 +10,6 @@ import { getThemeClasses, getThemeColors } from '../../lib/themeUtils';
 import { queryTagSlotMatches } from '../../lib/discoveryTagSlots';
 import { EMPTY_TAG_GRAPH } from '../../lib/discoveryTagGraph';
 import { ShelfHeader } from './ShelfHeader';
-import { ShelfMenuEdgeShade } from './ShelfMenuEdgeShade';
 import { BookCard } from './BookCard';
 import { EmptyState } from './EmptyState';
 import { CloudSyncStatus, FileUploader, FileUploaderHandle } from './FileUploader';
@@ -422,7 +421,6 @@ export const Shelf: React.FC<ShelfProps> = ({
       className={`min-h-screen ${theme.bg} ${theme.text} font-sans pb-[calc(10rem+env(safe-area-inset-bottom))] transition-colors duration-300`}
       style={themeStyle}
     >
-      <ShelfMenuEdgeShade />
       <ShelfHeader 
         isOfflineMode={isOfflineMode}
         isGuest={isGuest}

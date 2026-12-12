@@ -1139,9 +1139,24 @@ test('mobile shelf opens home, catalog keeps filters, and account actions stay a
   await page.goto('/');
   await page.addStyleTag({ content: 'nextjs-portal { display: none; }' });
   const tap = (name: string) => page.getByRole('button', { name, exact: true }).click();
+  const headerLayout = (selector: string) => page.locator(selector).evaluate(header => {
+    const actions = header.querySelector('[data-shelf-mobile-layout-controls]')!;
+    const title = header.querySelector('h1')!.parentElement!;
+    return {
+      background: getComputedStyle(header).backgroundColor,
+      titleSurface: getComputedStyle(title).backgroundColor,
+      titleHeight: title.getBoundingClientRect().height,
+      actions: actions.getBoundingClientRect().toJSON(),
+      canvas: getComputedStyle(header.parentElement!).backgroundImage,
+    };
+  });
+  await page.addStyleTag({ content: '[data-app-view] > div { --viewer-theme-texture: linear-gradient(red, blue) !important; }' });
+  const shelfLayout = await headerLayout('[data-shelf-top-dock]');
+  expect(shelfLayout.canvas).toContain('linear-gradient');
   await tap('탐색');
   await expect(page.getByRole('heading', { name: '홈', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: '위시리스트' })).toBeVisible();
+  expect(await headerLayout('[data-mypage-mobile-header]')).toEqual(shelfLayout);
   const uuid = await page.evaluate(() => crypto.randomUUID());
   expect(uuid).toMatch(/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/);
   await tap('도서');
