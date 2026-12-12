@@ -76,6 +76,14 @@ def generate_index(output: Path, *, preview_only: bool) -> None:
     )
 
 
+def shelf_generation(directory: Path) -> str:
+    payload = json.loads((directory / Path(SHELF_MANIFEST).name).read_bytes())
+    generation = payload.get("manifest", {}).get("generation")
+    if not isinstance(generation, str) or not generation:
+        raise RuntimeError("서재 카탈로그 세대가 없습니다.")
+    return generation
+
+
 def update_preview(worktree: Path, source: Path) -> str:
     source_dir = source.parent / "synopses"
     files = {p.name: p for p in source_dir.iterdir() if SYNOPSIS_FILENAME.fullmatch(p.name)} if source_dir.is_dir() else {}
@@ -88,14 +96,13 @@ def update_preview(worktree: Path, source: Path) -> str:
         raise RuntimeError(f"프리뷰 인덱스가 일반 파일이 아닙니다 ({INDEX}).")
     shelf_manifest = worktree / SHELF_MANIFEST
     paths = [INDEX]
-    # Older preview branches still read the base catalog directly from Firestore.
-    if shelf_manifest.is_file():
-        source_manifest = source.parent / shelf_manifest.name
-        if (not source_manifest.is_file()
-                or json.loads(source_manifest.read_bytes()).get("discoveryGeneration") != discovery.get("generation")):
-            raise RuntimeError("탐색 인덱스와 같은 세대의 서재 카탈로그 manifest가 필요합니다.")
-        shutil.copyfile(source_manifest, shelf_manifest)
-        paths.append(SHELF_MANIFEST)
+
+    source_manifest = source.parent / shelf_manifest.name
+    if (not source_manifest.is_file()
+            or json.loads(source_manifest.read_bytes()).get("discoveryGeneration") != discovery.get("generation")):
+        raise RuntimeError("탐색 인덱스와 같은 세대의 서재 카탈로그 manifest가 필요합니다.")
+    shutil.copyfile(source_manifest, shelf_manifest)
+    paths.append(SHELF_MANIFEST)
     shutil.copyfile(source, index)
     target_dir = worktree / SYNOPSES
     if target_dir.is_dir():
@@ -150,13 +157,23 @@ def run(preview_only: bool) -> None:
             worktree = staging / "preview"
             git("worktree", "add", "--detach", str(worktree), base)
             try:
+                # Prove the target can consume both tiers before any shared Firestore writes.
+                consumer = worktree / "src/lib/bookDiscovery.ts"
+                if (not (worktree / SHELF_MANIFEST).is_file() or not consumer.is_file()
+                        or "aiSecondary" not in consumer.read_text(encoding="utf-8")):
+                    raise RuntimeError("프리뷰 브랜치에 주·부 태그와 서재 manifest 지원이 필요합니다.")
                 bundle = staging / "catalog"
                 source = bundle / "discovery.json"
                 if pending.exists():
                     source = pending / "discovery.json"
+                    check = bundle / "discovery.json"
+                    generate_index(check, preview_only=True)
+                    if (check.read_bytes() != source.read_bytes()
+                            or shelf_generation(bundle) != shelf_generation(pending)):
+                        raise RuntimeError("보관한 게시 묶음과 현재 검수 결과가 다릅니다. 대기 자료를 보존하고 재게시를 검토하세요.")
                     print("이전에 생성한 탐색 인덱스와 소개글로 프리뷰 배포를 재개합니다.")
                 elif legacy_pending.exists():
-                    source = legacy_pending
+                    raise RuntimeError("구형 대기 자료에는 서재 세대가 없습니다. 재게시를 검토하세요.")
                 else:
                     generate_index(source, preview_only=preview_only)
                     if not preview_only:

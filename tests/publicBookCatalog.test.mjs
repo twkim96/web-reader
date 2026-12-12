@@ -165,6 +165,9 @@ for (const lan of [false, true]) test('loads verified shards and joins filename 
   const joined = await joinBooksToPublicCatalog(books, catalog);
   assert.equal(joined.get('book-1')?.genreLabel, '판타지');
   assert.deepEqual(joined.get('book-1')?.record.sourceCounts, [1234, 5678, null]);
+  const exact = createHash('sha256').update('테스트작품1231완').digest('hex');
+  const aliases = new Map(catalog.aliases).set(exact, 0).set(aliasId, 1);
+  assert.equal((await joinBooksToPublicCatalog(books, { ...catalog, aliases })).size, 0);
 });
 
 test('falls back to the server only for missing cached generation documents', async () => {

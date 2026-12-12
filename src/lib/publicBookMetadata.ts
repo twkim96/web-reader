@@ -58,6 +58,7 @@ export const loadPublicBookMetadata = async (
     await readDocument(doc(db, PUBLIC_BOOK_METADATA_COLLECTION, bucketId)),
   ] as const));
   const buckets = new Map(snapshots);
+  let match: ReturnType<typeof parsePublicBookMetadata> = null;
   for (const aliasId of aliasIds) {
     const snapshot = buckets.get(aliasId.slice(0, 2));
     if (snapshot?.exists()) {
@@ -69,10 +70,15 @@ export const loadPublicBookMetadata = async (
         && !Array.isArray(data.entries)
       ) {
         const parsed = parsePublicBookMetadata((data.entries as Record<string, unknown>)[aliasId]);
-        if (parsed) return parsed;
+        if (parsed && match && parsed.titleKey !== match.titleKey) {
+          markUncertain?.();
+          return null;
+        }
+        if (parsed) match = parsed;
       }
     }
   }
+  if (match) return match;
   const aliasId = aliasIds[0];
   const onDemand = await readDocument(doc(db, PUBLIC_BOOK_METADATA_ON_DEMAND_COLLECTION, aliasId));
   if (!onDemand.exists()) return null;

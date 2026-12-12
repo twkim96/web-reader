@@ -48,7 +48,7 @@ const subscribeTagLayout = (onChange: () => void) => {
   return () => query.removeEventListener('change', onChange);
 };
 
-export type ShelfListReturn = { ownerKey: OwnerKey; y: number; count: number; keyword: string; filters: ShelfFilters };
+export type ShelfListReturn = { generation?: string; ownerKey: OwnerKey; y: number; count: number; keyword: string; filters: ShelfFilters };
 interface ShelfProps {
   listReturn?: ShelfListReturn;
   books: Book[];
@@ -140,6 +140,14 @@ export const Shelf: React.FC<ShelfProps> = ({
   const { viewMode, sortMode, toggleViewMode, setSortMode } = useShelfPreferences();
   const measureListTags = useSyncExternalStore(subscribeTagLayout, shouldMeasureListTags, measureListTagsOnServer);
   const catalog = usePublicBookCatalog(books, books.length > 0 || showSearch || showFilter);
+  const generation = catalog.snapshot?.manifest.generation;
+  const [filterGeneration, setFilterGeneration] = useState(resume?.generation);
+  if (generation && generation !== filterGeneration) {
+    setFilterGeneration(generation);
+    if (filterGeneration) {
+      setFilters(current => ({ ...current, genreIds: [], tagIds: [], aiSlotIds: [] }));
+    }
+  }
   const { offlineIds, refreshOfflineBookIds } = useOfflineBookIds(books);
   const preparedBooks = usePreparedShelfBooks(books, progress, catalog.booksById);
   const matchedSlots = useMemo(() => {
@@ -198,9 +206,9 @@ export const Shelf: React.FC<ShelfProps> = ({
   const effectiveVisibleCount = paginationChanged ? resetCount : visibleBookCount;
   const openFromShelf = useCallback((book: Book) => {
     onOpen(book, viewMode === 'list' ? {
-      ownerKey, y: window.scrollY, count: effectiveVisibleCount, keyword: searchKeyword, filters,
+      generation: filterGeneration, ownerKey, y: window.scrollY, count: effectiveVisibleCount, keyword: searchKeyword, filters,
     } : undefined);
-  }, [effectiveVisibleCount, filters, onOpen, ownerKey, searchKeyword, viewMode]);
+  }, [effectiveVisibleCount, filterGeneration, filters, onOpen, ownerKey, searchKeyword, viewMode]);
   const visibleBooks = useMemo(
     () => filteredBooks.slice(0, effectiveVisibleCount),
     [effectiveVisibleCount, filteredBooks],

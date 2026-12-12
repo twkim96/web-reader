@@ -119,6 +119,18 @@ export const getDoc = (ref) => globalThis.publicMetadataTestRead(ref);`;
   globalThis.publicMetadataTestRead = async () => { calls++; await gate; return missing; };
   try {
     const { loadPublicBookMetadata, readDefaultPublicBookMetadataDocument, readSharedPublicBookMetadataDocument } = await import('../src/lib/publicBookMetadata.ts');
+    const { createHash } = await import('node:crypto');
+    const name = '마왕은 학원에 간다 1-703화 完.epub';
+    const entries = Object.fromEntries(getPublicBookMetadataAliasCandidates(name).map(titleKey => [
+      createHash('sha256').update(titleKey).digest('hex'),
+      { schemaVersion: 1, titleKey, displayTitle: titleKey, normalizerVersion: '1.3.4',
+        publishedAt: '2026-08-14T00:00:00+00:00', platforms: [] },
+    ]));
+    let uncertain = false;
+    assert.equal(await loadPublicBookMetadata(name, async () => ({
+      exists: () => true, data: () => ({ schemaVersion: 1, entries }),
+    }), () => { uncertain = true; }), null);
+    assert.equal(uncertain, true);
     const first = readDefaultPublicBookMetadataDocument({ path: 'publicBookMetadataV1/ab' });
     const second = readSharedPublicBookMetadataDocument({ path: 'publicBookMetadataV1/ab' });
     const other = readDefaultPublicBookMetadataDocument({ path: 'publicBookMetadataV1/cd' });

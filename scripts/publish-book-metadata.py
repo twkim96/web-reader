@@ -24,6 +24,7 @@ from public_book_catalog import (
     load_genre_resolver,
     load_tag_graph_payload,
     load_tag_slots_export,
+    reconcile_work_tags,
 )
 from public_book_discovery import SYNOPSIS_FILENAME, build_discovery, build_discovery_details, discovery_bytes
 
@@ -575,30 +576,44 @@ def main() -> int:
             published_at,
             args.normalizer_version,
         )
+        link_holds = set()
+        provider_holds = set()
+        title_keys = sorted({str(alias["titleKey"]) for alias in aliases})
+        slots_export = load_tag_slots_export(
+            args.database, title_keys, slots_database=args.slots_database,
+            source_conn=connection, link_holds=link_holds, provider_holds=provider_holds,
+        )
+        publishing = args.apply or args.shelf_manifest_output is not None
+        if publishing and slots_export is None:
+            raise RuntimeError("AI slot database required for publication")
+        if provider_holds:
+            for alias in aliases:
+                key = alias["titleKey"]
+                alias["platforms"] = [row for row in alias["platforms"]
+                                      if (key, row["platform"]) not in provider_holds]
+                if not alias["platforms"]:
+                    link_holds.add(key)
+        aliases = [a for a in aliases if a["titleKey"] not in link_holds]
         documents = bucket_documents(
-            aliases,
-            published_at=published_at,
-            normalizer_version=args.normalizer_version,
+            aliases, published_at=published_at, normalizer_version=args.normalizer_version,
         )
         if not args.skip_catalog:
-            title_keys = sorted({str(alias["titleKey"]) for alias in aliases})
-            slots_export = load_tag_slots_export(
-                args.database,
-                title_keys,
-                slots_database=args.slots_database,
-            )
             tag_graph_payload = (
                 load_tag_graph_payload(args.database)
                 if (args.discovery_output or slots_export is not None)
                 else None
             )
             tag_slots_payload = slots_export[0] if slots_export is not None else None
-            exported_ai_slots = slots_export[1] if slots_export is not None else None
-            ai_slots_by_title = (
-                dict(zip(title_keys, exported_ai_slots))
-                if exported_ai_slots is not None
-                else None
-            )
+            conflicts = 0
+            exported_ai_slots = ai_slots_by_title = None
+            if slots_export is not None:
+                ai_slots_by_title = dict(zip(title_keys, slots_export[1], strict=True))
+                for key in link_holds:
+                    ai_slots_by_title.pop(key, None)
+                conflicts = reconcile_work_tags(aliases, ai_slots_by_title)
+                exported_ai_slots = list(ai_slots_by_title.values())
+            if publishing and not any(exported_ai_slots or ()):
+                raise RuntimeError("No eligible AI assignments for publication")
             catalog_documents, catalog_manifest, catalog_summary = build_catalog_documents(
                 connection,
                 aliases,
@@ -634,11 +649,14 @@ def main() -> int:
         "normalizerVersion": args.normalizer_version,
         "excludedAliasCollisions": collision_count,
         "aliases": len(aliases),
+        "withheldTitles": len(link_holds),
+        "withheldProviderLinks": len(provider_holds),
     }
     if catalog_summary is not None:
         summary["catalog"] = {
             "collection": args.catalog_collection,
             **catalog_summary,
+            "conflictingAiGroups": conflicts,
         }
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)

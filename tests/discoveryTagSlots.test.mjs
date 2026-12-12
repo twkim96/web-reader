@@ -743,3 +743,22 @@ test('both tiers satisfy AND search, while general recommendations require a non
   assert.ok(materials.includes(onlySecondary));
   assert.ok(materials.indexOf(material) < materials.indexOf(onlySecondary));
 });
+
+
+test('isolates invalid rows and withholds conflicting tags on a shared URL', () => {
+  const rows = parseDiscoveryIndex({
+    schemaVersion: 1, generation: 'mixed', genres: [], tags: [], tagSlots: publishedSlots,
+    books: ['a', 'b', 'c', 'd', 'e', 'f'].map(id => [
+      id, id, null, [['series', 'https://books.example/' + (id === 'b' ? 'a' : id)]], null, [], null, null,
+    ]),
+    aiSlots: [[0], [1], [0, 1], [3], [3], ['length']], aiSecondary: [null, null, null, [3], [4], null],
+  });
+  assert.equal(rows[2].aiSlots, undefined);
+  assert.equal(rows[3].aiSlots, undefined);
+  assert.deepEqual(rows[4].aiSlots, [3, 4]);
+  assert.equal(rows[5].aiSlots, undefined);
+  const grouped = getGroupedBookDiscovery(rows);
+  assert.equal(grouped.byId.get('a').aiSlots, undefined);
+  assert.equal(grouped.byId.get('b').aiSlots, undefined);
+  assert.deepEqual(grouped.byId.get('e').aiSecondary, [4]);
+});

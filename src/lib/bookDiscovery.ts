@@ -10,6 +10,7 @@ import {
   getRecommendationFeatures,
   SECONDARY_FACTOR,
   parseDiscoveryTagSlots,
+  validSlotTier,
   type DiscoveryTagSlots,
   type RecommendationFeatureKey,
   type RecommendationTagSource,
@@ -105,23 +106,30 @@ export function parseDiscoveryIndex(value: unknown): DiscoveryBook[] {
       if (secondary !== undefined && (!Array.isArray(secondary) || secondary.length !== books.length)) {
         throw new Error('Invalid aiSecondary alignment');
       }
+      let rejectedRows = 0;
       parsedAiSlots = rawAiSlots.map((entry, index) => {
         const extra = Array.isArray(secondary) ? secondary[index] ?? [] : [];
         if (!Array.isArray(extra) || extra.length > 16 || (entry === null && extra.length)) {
-          throw new Error('Invalid aiSecondary entry');
+          rejectedRows++;
+          return undefined;
         }
         if (entry === null) return undefined;
         if (
           !Array.isArray(entry)
           || entry.length + extra.length > 16
+          || !validSlotTier(entry, candidateSlots) || !validSlotTier(extra, candidateSlots)
           || new Set([...entry, ...extra]).size !== entry.length + extra.length
-          || ![...entry, ...extra].every((slotId) => isIndex(slotId, candidateSlots.values.length))
         ) {
-          throw new Error('Invalid aiSlots entry');
+          rejectedRows++;
+          return undefined;
         }
         if (extra.length) parsedSecondary[index] = extra;
         return [...entry, ...extra] as number[];
       });
+      if (rejectedRows) {
+        if (!parsedAiSlots.some(Boolean)) throw new Error('No usable AI assignments');
+        console.warn('Ignoring invalid AI assignments', rejectedRows);
+      }
       slots = candidateSlots;
     } catch (error) {
       console.warn('Ignoring the discovery tag slots', error);
@@ -219,11 +227,13 @@ export function groupDiscoveryBooks(rows: readonly DiscoveryBook[]) {
         platforms.set(key, root);
       });
     }
-    const tagged = selected.aiSlots !== undefined ? selected : group.find((book) => book.aiSlots !== undefined);
+    const conflict = group.length > 1 && new Set(
+      group.map(book => JSON.stringify([book.aiSlots, book.aiSecondary ?? []])),
+    ).size > 1;
     const canonical = {
       ...selected,
       platforms: [...links.values()],
-      ...(tagged && { aiSlots: tagged.aiSlots, aiSecondary: tagged.aiSecondary }),
+      ...(conflict && { aiSlots: undefined, aiSecondary: undefined }),
       author: selected.author ?? group.find((book) => book.author)?.author,
       synopsis: selected.synopsis ?? group.find((book) => book.synopsis)?.synopsis,
     };

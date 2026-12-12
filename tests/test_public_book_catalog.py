@@ -84,6 +84,9 @@ class DiscoveryPreviewPublishTests(unittest.TestCase):
             index.write_text("old")
             shelf_manifest = repo / PREVIEW.SHELF_MANIFEST
             shelf_manifest.write_text("old")
+            consumer = repo / "src/lib/bookDiscovery.ts"
+            consumer.parent.mkdir(parents=True)
+            consumer.write_text("export const aiSecondary = []")
             old_shard = repo / PREVIEW.SYNOPSES / ("a" * 64 + ".json")
             old_shard.parent.mkdir()
             old_shard.write_text("{}")
@@ -112,8 +115,10 @@ class DiscoveryPreviewPublishTests(unittest.TestCase):
                 "from pathlib import Path\n"
                 "import os, sys\n"
                 "assert sys.argv[3] == '--shelf-manifest-output'\n"
-                "assert sys.argv[5:] == ['--apply', '--project', 'web-novel-viewer']\n"
-                "assert os.environ['GOOGLE_APPLICATION_CREDENTIALS'] == 'fixture-credentials'\n"
+                "if sys.argv[5:]:\n"
+                "    assert sys.argv[5:] == ['--apply', '--project', 'web-novel-viewer']\n"
+                "    assert os.environ['GOOGLE_APPLICATION_CREDENTIALS'] == 'fixture-credentials'\n"
+                "else: assert 'GOOGLE_APPLICATION_CREDENTIALS' not in os.environ\n"
                 "index = Path(sys.argv[2])\n"
                 "index.parent.mkdir(parents=True)\n"
                 "index.write_bytes(Path('source.txt').read_bytes())\n"
@@ -125,7 +130,7 @@ class DiscoveryPreviewPublishTests(unittest.TestCase):
             )
             source = repo / "source.txt"
             published_index = json.dumps({"generation": "fixture-generation", "synopsisShards": ["b" * 64]})
-            published_shelf_manifest = json.dumps({"discoveryGeneration": "fixture-generation"})
+            published_shelf_manifest = json.dumps({"discoveryGeneration": "fixture-generation", "manifest": {"generation": "shelf"}})
             source.write_text(published_index)
             (repo / "shelf-source.txt").write_text(published_shelf_manifest)
             reject_publish = repo / "reject-publish"
@@ -153,6 +158,14 @@ class DiscoveryPreviewPublishTests(unittest.TestCase):
                 self.assertEqual(tip(PREVIEW.BRANCH), original)
                 verify.assert_not_called()
                 source.write_text("changed after Firestore publish")
+                with self.assertRaisesRegex(RuntimeError, "현재 검수 결과"):
+                    PREVIEW.run(preview_only=False)
+                self.assertEqual(tip(PREVIEW.BRANCH), original)
+                source.write_text(published_index)
+                (repo / "shelf-source.txt").write_text(published_shelf_manifest.replace("shelf", "next"))
+                with self.assertRaisesRegex(RuntimeError, "현재 검수 결과"):
+                    PREVIEW.run(preview_only=False)
+                (repo / "shelf-source.txt").write_text(published_shelf_manifest)
                 verify.side_effect = [RuntimeError("build failed"), None]
                 with patch.dict("os.environ", {"CATALOG_TEST_REJECT_PUSH": "no"}):
                     with self.assertRaisesRegex(RuntimeError, "build failed"):
@@ -475,6 +488,16 @@ class PublicBookCatalogPublisherTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_discovery(self.aliases, docs, manifest, ai_slots=[[0], None])
 
+    def test_transitive_platform_conflicts_withhold_both_tiers(self):
+        self.aliases[0]["platforms"][0]["url"] = "https://series.example/2"
+        self.aliases.append({"titleKey": "다", "platforms": [{"platform": "kakao", "url": "https://kakao.example/2"}]})
+        assignments = {k: {"primary": [0], "secondary": [1]} for k in "가나다라"}
+        self.assertEqual(PUBLISHER.reconcile_work_tags(self.aliases, assignments), 0)
+        assignments["다"] = {"primary": [1], "secondary": [0]}
+        self.assertEqual(PUBLISHER.reconcile_work_tags(self.aliases, assignments), 1)
+        self.assertEqual([assignments[k] for k in "가나다"], [None] * 3)
+        self.assertEqual(assignments["라"]["primary"], [0])
+
     def test_load_tag_slots_export_handles_optional_and_explicit_missing_db(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             db = Path(directory) / ".dedup_state" / "dedup.sqlite3"
@@ -505,6 +528,21 @@ class PublicBookCatalogPublisherTests(unittest.TestCase):
                         with self.assertRaisesRegex(ValueError, "must differ"):
                             PUBLISHER.main()
                     self.assertEqual(target.read_bytes(), expected)
+
+    def test_publication_stops_before_writing_when_ai_disappears(self) -> None:
+        self.connection.commit()
+        for slots, error in [(None, "AI slot database"), ((TAG_SLOTS_PAYLOAD, [None, None]), "No eligible AI")]:
+            with self.subTest(error=error), patch.object(sys, "argv", ["publisher", "--apply", "--project", "fixture"]), \
+                 patch.object(PUBLISHER, "open_readonly", return_value=self.connection), \
+                 patch.object(PUBLISHER, "require_schema"), \
+                 patch.object(PUBLISHER, "build_documents", return_value=(self.aliases, 0)), \
+                 patch.object(PUBLISHER, "bucket_documents", return_value=[]), \
+                 patch.object(PUBLISHER, "load_tag_graph_payload", return_value=TAG_GRAPH_PAYLOAD), \
+                 patch.object(PUBLISHER, "load_tag_slots_export", return_value=slots), \
+                 patch.object(PUBLISHER, "publish_documents") as write:
+                with self.assertRaisesRegex(RuntimeError, error):
+                    PUBLISHER.main()
+                write.assert_not_called()
 
     def test_cli_writes_discovery_and_reports_counts(self) -> None:
         self.connection.commit()

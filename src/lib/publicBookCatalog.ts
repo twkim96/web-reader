@@ -13,7 +13,7 @@ import {
   type PublicBookCatalogTag,
 } from './publicBookCatalogSchema.ts';
 import { EMPTY_TAG_GRAPH, type DiscoveryTagGraph } from './discoveryTagGraph.ts';
-import { getUnifiedDisplayTags, type DiscoveryTagSlots } from './discoveryTagSlots.ts';
+import { validSlotTier, getUnifiedDisplayTags, type DiscoveryTagSlots } from './discoveryTagSlots.ts';
 import {
   loadPublicBookCatalogDelta,
   mergePublicBookCatalogDelta,
@@ -296,6 +296,11 @@ export const loadPublicBookCatalog = async (
       }
       if (record.aiSlotIds !== undefined) {
         if (!tagSlots) throw new Error('Public catalog AI slot dictionary is missing');
+        const secondary = record.aiSecondary ?? [];
+        const primary = record.aiSlotIds.slice(0, record.aiSlotIds.length - secondary.length);
+        if (!validSlotTier(primary, tagSlots) || !validSlotTier(secondary, tagSlots)) {
+          throw new Error('Invalid public catalog AI slot tier');
+        }
         for (const slotId of record.aiSlotIds) {
           if (slotId >= tagSlots.values.length) {
             throw new Error(`Public catalog AI slot target is missing: ${slotId}`);
@@ -358,11 +363,9 @@ export const joinBooksToPublicCatalog = async (
       normalizedNames.set(book.name, aliasPromise);
     }
     const aliasIds = await aliasPromise;
-    const titleId = aliasIds.reduce<number | undefined>(
-      (matched, aliasId) => matched ?? snapshot.aliases.get(aliasId),
-      undefined,
-    );
-    if (titleId === undefined) return;
+    const matches = new Set(aliasIds.map(id => snapshot.aliases.get(id)).filter(id => id !== undefined));
+    if (matches.size !== 1) return;
+    const [titleId] = matches;
     const record = snapshot.records.get(titleId);
     if (!record) return;
     const genreLabel = record.canonicalGenreId === null

@@ -970,3 +970,15 @@ export function matchesShelfPlatformTag(
   if (slotMatches.size === 0) return false;
   return aiSlotIds.some((slotId) => slotMatches.has(slotId));
 }
+
+export function validSlotTier(ids: readonly number[], dictionary: DiscoveryTagSlots) {
+  const counts = new Map<number, number>();
+  for (const id of ids) {
+    if (!Number.isInteger(id) || id < 0 || id >= dictionary.values.length) return false;
+    const value = dictionary.values[id];
+    const count = (counts.get(value.slot) ?? 0) + 1;
+    if (count > dictionary.slots[value.slot].max) return false;
+    counts.set(value.slot, count);
+  }
+  return true;
+}

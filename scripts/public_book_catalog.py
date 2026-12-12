@@ -97,6 +97,7 @@ def load_tag_slots_export(
     title_keys: Sequence[str],
     *,
     slots_database: Path | None = None,
+    source_conn=None, link_holds=None, provider_holds=None,
 ) -> tuple[dict[str, Any], list[dict[str, list[int]] | None]] | None:
     """Load file_check's AI slot vocabulary and export judgements aligned with ``title_keys``."""
     slots_path = (
@@ -127,7 +128,8 @@ def load_tag_slots_export(
         graph = tag_graph_mod.load_tag_graph()
         slots = tag_slots_mod.load_tag_slots(graph=graph)
         exported = slot_store_mod.export_public_slots_tiered(
-            slots_path, slots, list(title_keys), strict=True,
+            slots_path, slots, list(title_keys), strict=True, source_conn=source_conn,
+            link_holds=link_holds, provider_holds=provider_holds,
         )
         return slots.to_payload(), exported
     except BaseException:
@@ -242,6 +244,35 @@ def _document(
             f"catalog document exceeds safe Firestore size: {document_id}={size}"
         )
     return document
+
+
+def reconcile_work_tags(aliases, assignments):
+    """Withhold conflicting tiers across a whole connected platform component."""
+    owners = {}
+    parent = {}
+
+    def root(key):
+        while key in parent:
+            key = parent[key]
+        return key
+
+    for alias in aliases:
+        key = alias["titleKey"]
+        for row in alias["platforms"]:
+            link = (row["platform"], row["url"])
+            a, b = root(owners.setdefault(link, key)), root(key)
+            if a != b:
+                parent[b] = a
+    groups = defaultdict(list)
+    for key in assignments:
+        groups[root(key)].append(key)
+    conflicts = 0
+    for keys in groups.values():
+        if len(keys) > 1 and len({stable_json(assignments[k]) for k in keys}) > 1:
+            conflicts += 1
+            for k in keys:
+                assignments[k] = None
+    return conflicts
 
 
 def build_catalog_documents(
@@ -422,6 +453,13 @@ def build_catalog_documents(
                     type(idx) is not int or not 0 <= idx < slot_value_count for idx in ai_list
                 ):
                     raise ValueError(f"invalid AI slot indices for title: {title_key}")
+                for tier in (primary, secondary):
+                    counts_by_slot = defaultdict(int)
+                    for idx in tier:
+                        slot = tag_slots["values"][idx]["slot"]
+                        counts_by_slot[slot] += 1
+                        if counts_by_slot[slot] > tag_slots["slots"][slot]["max"]:
+                            raise ValueError("AI tier exceeds slot capacity")
                 record["a"] = primary
                 if secondary:
                     record["b"] = secondary

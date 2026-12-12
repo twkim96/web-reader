@@ -1,8 +1,11 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { parseDiscoveryIndex, getDiscoveryTagSlots } from '../src/lib/bookDiscovery.ts';
 import { dirname } from 'node:path';
 import {
   parsePublicBookCatalogManifest,
+  parsePublicBookCatalogDataShard,
+  parsePublicBookCatalogAliasShard,
   stablePublicBookCatalogJson,
 } from '../src/lib/publicBookCatalogSchema.ts';
 
@@ -33,6 +36,15 @@ async function prepare() {
   const releaseBytes = await readFile(releaseFile);
   const { discoveryGeneration, manifest: rawManifest } = JSON.parse(releaseBytes);
   const discovery = JSON.parse(await readFile(`${root}/discovery.v1.json`, 'utf8'));
+  const { generation, ...content } = discovery;
+  if (digest(stablePublicBookCatalogJson(content)) !== generation) {
+    throw new Error('Discovery generation checksum mismatch');
+  }
+  const rows = parseDiscoveryIndex(discovery);
+  if (discovery.tagSlots && (!getDiscoveryTagSlots(rows).version ||
+      rows.some((row, i) => JSON.stringify(row.aiSlots ?? null) !== JSON.stringify(
+        discovery.aiSlots[i] === null ? null : [...discovery.aiSlots[i], ...(discovery.aiSecondary?.[i] ?? [])]
+      )))) throw new Error('Discovery AI assignments did not survive parsing');
   const manifest = parsePublicBookCatalogManifest(rawManifest);
   if (!manifest || discovery.generation !== discoveryGeneration || discovery.books?.length !== manifest.titleCount) {
     throw new Error('Shelf and discovery catalog releases do not match');
@@ -48,7 +60,11 @@ async function prepare() {
     return [id, data];
   }));
   for (const [, shard] of entries) {
-    if (shard.kind !== 'catalog') continue;
+    if (shard.kind !== 'catalog') {
+      if (!parsePublicBookCatalogAliasShard(shard, manifest)) throw new Error('Invalid shelf alias shard');
+      continue;
+    }
+    if (!parsePublicBookCatalogDataShard(shard, manifest)) throw new Error('Invalid shelf data shard');
     if (shard.shard === 0) {
       for (const field of ['tagGraph', 'tagSlots']) {
         const dictionary = shard[field] === undefined ? undefined : JSON.parse(shard[field]);
