@@ -716,7 +716,7 @@ export function MyPage(props: Props) {
   const headerActionPosition = compactMenu ? '' : 'translate-y-[calc(-1.625rem_-_var(--mypage-title-height)/2)]';
   const headerActionMotion = 'motion-safe:transition-[translate,background-color] motion-safe:duration-200';
   const headerButton = 'flex shrink-0 size-10 opacity-75 hover:opacity-100 sm:h-12 sm:w-11 sm:opacity-100 md:h-14 items-center justify-center rounded-full hover:bg-current/10';
-  const title = bookId ? '도서 상세정보' : showRecommendationList ? tabLabels.recommendations : '마이페이지';
+  const title = bookId ? '상세정보' : showRecommendationList ? tabLabels.recommendations : '마이페이지';
   const closeRecommendations = () => {
     if (window.history.state?.myPageRecommendationsFromHome) window.history.back();
     else openTab('overview');
@@ -732,7 +732,7 @@ export function MyPage(props: Props) {
       onProfile={() => navigate('sharing')} onManage={() => setPanel('offline')} onSettings={() => setPanel('settings')} />
   );
   const personal = isPersonal(tab);
-  const mobileTitle = bookId ? '도서 상세정보' : personal ? '내 정보' : showOverview ? '홈' : discovering ? '도서' : detailLabel;
+  const mobileTitle = bookId ? title : personal ? '내 정보' : showOverview ? '홈' : discovering ? '도서' : detailLabel;
   const showCatalog = () => navigate('discover', '', currentDiscoverySearch);
   const dockStyle = props.settings?.shelfDockStyle ?? 'glass';
   const searchSurface = `app-reader-menu-surface relative rounded-full border shadow-lg ${theme.border} ${dockStyle === 'glass' ? 'viewer-cime-glass' : ''}`;
@@ -860,7 +860,8 @@ export function MyPage(props: Props) {
           </div>
         </div>
       </div>
-      <LibraryHeader mobileOnly title={mobileTitle} leading={(bookId || showRecommendationList) && backButton}>
+      <LibraryHeader mobileOnly title={mobileTitle} icon={personal ? UserRound : activeGroup?.icon}
+        leading={(bookId || showRecommendationList) && backButton}>
         {shortcuts}
       </LibraryHeader>
       {panel === 'settings' && <ThemeModal settings={props.settings} onUpdateSettings={props.onUpdateSettings} onClose={() => setPanel(null)} theme={theme} />}

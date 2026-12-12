@@ -677,7 +677,7 @@ test('My Page brings its desktop back button, menu and shortcuts together on scr
   }
 
   await firstBook.click();
-  await expect(page.getByRole('heading', { name: '도서 상세정보' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '상세정보', exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: '도서 기본정보' }).locator('[data-generated-book-cover-title]')).toHaveText('테스트 도서 0');
   await expect(page.getByText('테스트 평가 19')).toBeAttached();
   await page.setViewportSize({ width: 640, height: 700 });

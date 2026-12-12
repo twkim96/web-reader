@@ -31,8 +31,9 @@ interface ShelfHeaderProps {
   onCancelSync: () => void;
 }
 
-export function LibraryHeader({ title, leading, trailing, status, mobileOnly, children }: {
+export function LibraryHeader({ title, icon: Icon, leading, trailing, status, mobileOnly, children }: {
   title: string;
+  icon?: typeof Library;
   leading?: React.ReactNode;
   trailing?: React.ReactNode;
   status?: React.ReactNode;
@@ -46,7 +47,7 @@ export function LibraryHeader({ title, leading, trailing, status, mobileOnly, ch
       <div className="max-w-7xl mx-auto flex h-12 md:h-14 items-center justify-between gap-2 px-2 md:gap-0 md:px-6">
         <div className="relative flex h-full min-w-0 flex-1 items-center gap-2">
           <div className={`shelf-mobile-header-pill pointer-events-auto flex h-full min-w-0 items-center gap-1 md:gap-2 ${leading ? 'pl-1' : 'pl-4 md:pl-5'} ${trailing ? 'pr-1 md:pr-2' : 'pr-4 md:pr-5'}`}>
-            {leading}
+            {leading || (Icon && <Icon aria-hidden="true" size={20} className="mr-0.5 shrink-0 opacity-80" />)}
             <h1 className="truncate text-lg font-semibold tracking-tight">{title}</h1>
             {trailing}
           </div>
@@ -101,7 +102,7 @@ export const ShelfHeader: React.FC<ShelfHeaderProps> = ({
   const mobileHeaderButtonClass = "flex size-10 md:size-11 md:[&>svg]:size-[26px] shrink-0 items-center justify-center rounded-full bg-transparent p-0 opacity-75 transition-all hover:bg-current/10 hover:opacity-100 active:scale-90";
   return (
     <>
-      <LibraryHeader title="서재"
+      <LibraryHeader title="서재" icon={Library}
         trailing={
           <button
             type="button"
