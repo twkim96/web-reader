@@ -51,9 +51,9 @@ export function LibraryActions({ account, onManage, onSettings, onProfile, onSta
     </div>
     {open && createPortal(
       <ReaderModalFrame menuSheet theme={theme} onClose={close} ariaLabel="계정 정보"
-        className="flex max-h-[80dvh] flex-col">
+        className="account-sheet flex max-h-full flex-col">
         <MenuSheetHeader kind="account" title="계정 정보" onClose={close} borderClass={theme.border} secondaryClass={theme.secondary} />
-        <div className="min-h-0 overflow-y-auto overscroll-contain px-5 pb-4">
+        <div className={`min-h-0 overflow-y-auto overscroll-contain px-5 ${isGuest ? 'pb-4' : ''}`}>
           <div className="flex items-center gap-3 py-3">
             <span className="grid size-11 shrink-0 place-items-center rounded-full bg-current/5">
               <UserRound size={24} className="text-accent-500" aria-hidden="true" />
@@ -82,9 +82,9 @@ export function LibraryActions({ account, onManage, onSettings, onProfile, onSta
           </section>
           {onProfile && action('마이페이지 설정', Settings, onProfile)}
           {onStatistics && action('독서 통계', ChartNoAxesColumn, onStatistics)}
-          {!isGuest && <button type="button" aria-label="로그아웃" onClick={() => { close(); onLogout(); }}
-            className="mt-2 min-h-11 w-full text-sm font-semibold hover:text-accent-500">로그아웃</button>}
         </div>
+        {!isGuest && <button type="button" aria-label="로그아웃" onClick={() => { close(); onLogout(); }}
+          className="mx-5 mt-2 mb-4 min-h-11 shrink-0 text-sm font-semibold hover:text-accent-500">로그아웃</button>}
       </ReaderModalFrame>, document.body)}
   </>;
 }

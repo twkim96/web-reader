@@ -446,6 +446,10 @@ html[data-viewer-menu-style='glass'] .app-dialog-backdrop,
     animation: app-menu-sheet-enter 220ms cubic-bezier(0.22, 1, 0.36, 1) !important;
   }
 
+  .app-menu-sheet.account-sheet {
+    max-height: calc(100% - max(0.75rem, env(safe-area-inset-top))) !important;
+  }
+
   .app-menu-sheet .app-menu-sheet-header {
     touch-action: none;
     user-select: none;
