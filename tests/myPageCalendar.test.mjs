@@ -188,6 +188,18 @@ test('dashboard updates day and month totals at midnight and on resume without r
     t.mock.timers.setTime(beforeMidnight.getTime());
     await act(async () => window.dispatchEvent(new window.Event('focus')));
     assert.deepEqual(totals(), ['2분', '2분', '2분']);
+    await act(async () => root.render(React.createElement(ReadingDashboard, {
+      ownerKey, records() {}, onOpenStatistics() {}, onOpenAnnotations() {},
+    })));
+    const weekly = () => window.document.querySelector('[aria-label="이번 주 독서 시간"]');
+    assert.match(weekly().textContent, /2분.*7일 중 1일/);
+    assert.equal(weekly().querySelectorAll('li').length, 7);
+    assert.match(weekly().querySelector('li').textContent, /월2분/);
+    await act(async () => t.mock.timers.tick(1000));
+    assert.match(weekly().textContent, /2분.*7일 중 1일/);
+    t.mock.timers.setTime(new Date(2026, 11, 7).getTime());
+    await act(async () => window.dispatchEvent(new window.Event('focus')));
+    assert.match(weekly().textContent, /0분.*7일 중 0일/);
     assert.equal(reads.mock.callCount(), 1);
   } finally {
     await act(async () => root.unmount());

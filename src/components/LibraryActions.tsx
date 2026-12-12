@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ArrowRight, BookOpen, Cloud, HardDrive, Settings, Smartphone, UserRound, ChartNoAxesColumn, CloudOff, LogIn, LogOut, ChevronRight } from 'lucide-react';
+import { ArrowRight, BookOpen, Cloud, HardDrive, Settings, Smartphone, UserRound, ChartNoAxesColumn, LogIn, ChevronRight } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { ReaderModalFrame } from './reader/ReaderModalFrame';
 import { MenuSheetHeader } from './MenuSheetHeader';
@@ -29,10 +29,10 @@ export function LibraryActions({ account, onManage, onSettings, onProfile, onSta
   const { isGuest, isOfflineMode, userEmail, onLogin, onLogout, onToggleCloud } = account;
   const status = isGuest ? '게스트' : isOfflineMode ? '로그인 · 로컬 서재' : '로그인 · Drive 연결됨';
   const Badge = isOfflineMode ? Smartphone : Cloud;
-  const StatusIcon = isGuest ? UserRound : Badge;
+  const driveAction = isOfflineMode ? 'Google Drive 연결' : 'Google Drive 연결 해제';
   const action = (label: string, Icon: typeof Settings, run: () => void) => (
     <button type="button" aria-label={label} onClick={() => { close(); run(); }}
-      className={`app-menu-sheet-action flex min-h-12 w-full items-center gap-3 rounded-xl border ${theme.border} px-4 py-2 text-left text-sm font-semibold hover:text-accent-500`}>
+      className={`flex min-h-11 w-full items-center gap-3 border-b ${theme.border} px-1 py-2 text-left text-sm font-semibold hover:text-accent-500`}>
       <Icon size={18} aria-hidden="true" />
       <span className="flex-1">{label}</span>
       <ChevronRight size={16} className="opacity-50" aria-hidden="true" />
@@ -53,23 +53,37 @@ export function LibraryActions({ account, onManage, onSettings, onProfile, onSta
       <ReaderModalFrame menuSheet theme={theme} onClose={close} ariaLabel="계정 정보"
         className="flex max-h-[80dvh] flex-col">
         <MenuSheetHeader kind="account" title="계정 정보" onClose={close} borderClass={theme.border} secondaryClass={theme.secondary} />
-        <div className="min-h-0 space-y-2 overflow-y-auto overscroll-contain px-4 pb-4">
-          <div className="flex items-center gap-3 px-1 py-3">
-            <StatusIcon size={24} className="shrink-0 text-accent-500" aria-hidden="true" />
-            <div className="min-w-0 text-sm">
-              <p className="font-bold">{status}</p>
+        <div className="min-h-0 overflow-y-auto overscroll-contain px-5 pb-4">
+          <div className="flex items-center gap-3 py-3">
+            <span className="grid size-11 shrink-0 place-items-center rounded-full bg-current/5">
+              <UserRound size={24} className="text-accent-500" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="font-bold">{isGuest ? '게스트' : '로그인됨'}</p>
               {!isGuest && <p className="app-menu-secondary mt-1 break-all text-xs">{userEmail}</p>}
             </div>
           </div>
-          {!isGuest && action(isOfflineMode ? 'Google Drive 연결' : 'Google Drive 연결 해제', isOfflineMode ? Cloud : CloudOff, onToggleCloud)}
+          <section className="mb-2 space-y-3 rounded-2xl bg-current/5 p-4">
+            <h3 className="flex items-center justify-between text-sm font-bold">
+              {isGuest || isOfflineMode ? '기기 서재' : 'Google Drive 서재'}
+              {isGuest || isOfflineMode ? <Smartphone size={18} /> : <Cloud size={18} />}
+            </h3>
+            <p className="text-[13px] leading-relaxed opacity-75">
+              {isGuest ? '이 기기에 저장한 책을 읽고 있어요. 로그인하면 Google Drive를 연결할 수 있어요.'
+                : isOfflineMode ? 'Google Drive가 연결되어 있지 않아요. 이 기기에 저장한 책을 읽고 있어요.'
+                : 'Google Drive가 연결되어 있어요. Drive에 저장한 책을 서재에서 읽을 수 있어요.'}
+            </p>
+            <button type="button" aria-label={isGuest ? 'Google 계정으로 로그인' : driveAction}
+              onClick={() => { close(); if (isGuest) onLogin(); else onToggleCloud(); }}
+              className={`flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border ${theme.border} text-sm font-semibold hover:bg-current/5`}>
+              {isGuest && <LogIn size={17} />}
+              {isGuest ? 'Google 계정으로 로그인' : driveAction}
+            </button>
+          </section>
           {onProfile && action('마이페이지 설정', Settings, onProfile)}
           {onStatistics && action('독서 통계', ChartNoAxesColumn, onStatistics)}
-          <button type="button" aria-label={isGuest ? 'Google 계정으로 로그인' : '로그아웃'}
-            onClick={() => { close(); if (isGuest) onLogin(); else onLogout(); }}
-            className={`app-menu-sheet-action ${isGuest ? 'app-menu-sheet-accent-action' : ''} flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border ${theme.border} text-sm font-bold`}>
-            {isGuest ? <LogIn size={18} /> : <LogOut size={18} />}
-            {isGuest ? 'Google 계정으로 로그인' : '로그아웃'}
-          </button>
+          {!isGuest && <button type="button" aria-label="로그아웃" onClick={() => { close(); onLogout(); }}
+            className="mt-2 min-h-11 w-full text-sm font-semibold hover:text-accent-500">로그아웃</button>}
         </div>
       </ReaderModalFrame>, document.body)}
   </>;

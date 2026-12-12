@@ -464,6 +464,35 @@ html[data-viewer-menu-style] .app-modal-close {
     touch-action: none;
     user-select: none;
     cursor: grab;
+    position: relative;
+    padding-top: 1.25rem;
+    min-height: 3.75rem;
+  }
+  .app-menu-sheet .app-menu-sheet-header::before {
+    content: "";
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 36px;
+    height: 4px;
+    border-radius: 99px;
+    background: currentColor;
+    opacity: 0.28;
+  }
+  .app-menu-sheet .app-menu-sheet-header:not(:has(.app-menu-sheet-header-actions)) h2 {
+    text-align: center;
+    padding-inline: 0 40px;
+  }
+  html[data-viewer-menu-style] .app-menu-sheet .app-menu-sheet-header .app-modal-close {
+    border: 0;
+    background: transparent !important;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .app-menu-sheet .app-menu-sheet-header .app-modal-close::before {
+    content: none;
   }
   .app-menu-sheet[data-sheet-dragging='true'] {
     transition: none;

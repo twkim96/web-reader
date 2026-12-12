@@ -11,7 +11,7 @@ export function useMyPageNavigation({ view, setView, isLibraryBootstrapReady, au
   isLibraryBootstrapReady: boolean;
   autoOpenHandledRef: MutableRefObject<boolean>;
 }) {
-  const openMyPage = useCallback((section?: 'calendar' | 'sharing') => {
+  const openMyPage = useCallback((section?: 'records' | 'sharing') => {
     autoOpenHandledRef.current = true;
     window.history.pushState({ fromShelf: Boolean(section) }, '', section ? '#mypage/' + section : '#mypage');
     setView('mypage');

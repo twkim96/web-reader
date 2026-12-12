@@ -1,6 +1,6 @@
 // src/components/SettingsModal.tsx
 import React, { useState } from 'react';
-import { ChevronDown, Languages, RotateCcw } from 'lucide-react';
+import { ChevronDown, Languages, RotateCcw, Minus, Plus } from 'lucide-react';
 import type {
   AnnotationPaletteItem,
   HighlightColorId,
@@ -29,6 +29,12 @@ import {
   READER_TRANSLATION_PROVIDERS,
 } from '../lib/readerLanguageTools';
 import { isBrowserTranslatorExposed } from '../lib/browserTranslator';
+import { defaultSettings } from '../hooks/useViewerSettings';
+
+const fonts = [
+  ['ridi', '리디 바탕'], ['chosunIlboMyungjo', '조선 명조'],
+  ['chosunGu', '조선 굴림'], ['gowunBatang', '고운바탕'], ['gowunDodum', '고운돋움'],
+] as const;
 
 interface SettingsModalProps {
   settings: ViewerSettings;
@@ -54,14 +60,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onUpdatePaletteItem,
   onResetPalette,
 }) => {
+  const [screenOptions, setScreenOptions] = useState(false);
+  const [showFonts, setShowFonts] = useState(false);
+  const behavior = isFixedLayout || screenOptions;
   const [showAdvancedSizing, setShowAdvancedSizing] = useState(false);
   const [showAnnotationPalette, setShowAnnotationPalette] = useState(false);
   const [showLanguageTools, setShowLanguageTools] = useState(false);
   const labelStyle = "text-xs font-semibold block text-left mb-1 app-menu-secondary";
   const optionBtnStyle = `app-menu-sheet-action app-menu-sheet-choice h-9 px-3 rounded-lg text-xs font-bold transition-all active:scale-95`;
-  const stepperBtnStyle = `app-menu-sheet-action w-7 h-7 flex items-center justify-center rounded-md font-bold transition-transform active:scale-95 text-xs shadow-sm leading-none`;
-  const stepperGroupStyle = "flex items-center gap-1.5 mr-1.5";
-  const valueStyle = "font-black text-lg tabular-nums leading-none w-10 text-left";
+  const stepperBtnStyle = 'grid size-10 place-items-center rounded-full hover:bg-current/5 active:scale-95 disabled:opacity-30';
+  const resetTypography = () => {
+    const { fontSize, lineHeight, fontFamily, paragraphSpacing, horizontalMarginStep, verticalMarginStep, firstLineIndent, koreanWordWrap } = defaultSettings;
+    onUpdateSettings({ fontSize, lineHeight, fontFamily, paragraphSpacing, horizontalMarginStep, verticalMarginStep, firstLineIndent, koreanWordWrap });
+  };
   const toggleAdvancedSizing = () => setShowAdvancedSizing((current) => !current);
   const fontDragHandlers = useMouseDragScroll();
   const paragraphSpacing = settings.paragraphSpacing ?? 1;
@@ -98,16 +109,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     decreaseDisabled?: boolean;
     increaseDisabled?: boolean;
   }) => (
-    <div>
-      <div className="flex items-end justify-between gap-4">
-        <div>
-          <label className={labelStyle}>{label}</label>
-          <div className={valueStyle}>{value}</div>
-        </div>
-        <div className={stepperGroupStyle}>
-          <button aria-label={decreaseLabel} onClick={onDecrease} disabled={decreaseDisabled} className={stepperBtnStyle}>-</button>
-          <button aria-label={increaseLabel} onClick={onIncrease} disabled={increaseDisabled} className={stepperBtnStyle}>+</button>
-        </div>
+    <div className="flex min-h-14 items-center justify-between gap-2 border-t border-current/10 text-sm">
+      <span className="font-medium">{label}</span>
+      <div className="flex shrink-0 items-center gap-1">
+        <button aria-label={decreaseLabel} onClick={onDecrease} disabled={decreaseDisabled} className={stepperBtnStyle}><Minus size={17} /></button>
+        <span className="w-10 text-center font-bold tabular-nums">{value}</span>
+        <button aria-label={increaseLabel} onClick={onIncrease} disabled={increaseDisabled} className={stepperBtnStyle}><Plus size={17} /></button>
       </div>
     </div>
   );
@@ -192,15 +199,105 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       theme={theme}
       onClose={onClose}
       size="content"
-      className="font-sans h-[34rem] sm:h-[42rem] max-h-[85dvh] p-0 flex flex-col"
+      className="font-sans sm:h-[36rem] max-h-[85dvh] p-0 flex flex-col"
     >
-      <MenuSheetHeader kind="settings" title="리더 설정" onClose={onClose} borderClass={theme.border} secondaryClass={theme.secondary} />
+      <MenuSheetHeader kind="settings" title="읽기 설정" closeLabel="리더 설정 닫기" onClose={onClose}
+        borderClass={theme.border} secondaryClass={theme.secondary} />
+      {!isFixedLayout && (
+        <div role="group" aria-label="읽기 설정 분류" className="flex shrink-0 gap-2 px-5 pb-2 sm:px-6">
+          {['글자와 간격', '화면과 동작'].map((label, index) => (
+            <button type="button" key={label} data-settings-panel={index ? "behavior" : "text"} aria-pressed={behavior === (index === 1)}
+              onClick={() => setScreenOptions(index === 1)}
+              className={`min-h-9 rounded-xl border px-3 text-xs font-semibold ${behavior === (index === 1)
+                ? 'border-accent-500/40 bg-accent-500/10 text-accent-500' : 'border-current/10 bg-current/5'}`}>{label}</button>
+          ))}
+        </div>
+      )}
+      <div key={String(behavior)} data-reader-settings-content="true" className="min-h-0 overflow-y-auto overscroll-contain px-5 pb-4 sm:px-6">
+        {!isFixedLayout && <div hidden={behavior}>
+          <button type="button" aria-expanded={showFonts} onClick={() => setShowFonts(value => !value)}
+            className="flex min-h-12 w-full items-center justify-between gap-2 text-sm">
+            <span>글꼴</span>
+            <span className="flex items-center gap-1 font-semibold">{fonts.find(([key]) => key === settings.fontFamily)?.[1] ?? '리디 바탕'}
+              <ChevronDown size={15} className={showFonts ? 'rotate-180' : ''} />
+            </span>
+          </button>
+          <div hidden={!showFonts}>
+            <div {...fontDragHandlers} data-reader-font-options="true" className="app-font-options flex flex-nowrap items-center justify-start gap-2 overflow-x-auto overscroll-x-contain py-1.5">
+              {fonts.map(([f, label]) => (
+                <button
+                  key={f}
+                  aria-pressed={settings.fontFamily === f}
+                  onClick={() => onUpdateSettings({ fontFamily: f })}
+                  className={`${optionBtnStyle} shrink-0 whitespace-nowrap ${settings.fontFamily === f ? 'bg-accent-600 text-white' : ''}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+          {renderStepperRow({
+            label: '글자 크기', value: settings.fontSize,
+            decreaseLabel: '글자 크기 줄이기', increaseLabel: '글자 크기 늘리기',
+            decreaseDisabled: settings.fontSize <= 12, increaseDisabled: settings.fontSize >= 40,
+            onDecrease: () => onUpdateSettings({ fontSize: Math.max(12, settings.fontSize - 1) }),
+            onIncrease: () => onUpdateSettings({ fontSize: Math.min(40, settings.fontSize + 1) }),
+          })}
+          {renderStepperRow({
+            label: '줄간격',
+            value: settings.lineHeight.toFixed(1),
+            decreaseLabel: '줄간격 줄이기',
+            increaseLabel: '줄간격 늘리기',
+            onDecrease: () => onUpdateSettings({
+              lineHeight: Math.max(1.0, parseFloat((settings.lineHeight - 0.1).toFixed(1))),
+            }),
+            onIncrease: () => onUpdateSettings({
+              lineHeight: Math.min(3.0, parseFloat((settings.lineHeight + 0.1).toFixed(1))),
+            }),
+          })}
+          {renderStepperRow({
+            label: '좌/우 여백',
+            value: `${horizontalMarginStep}/7`,
+            decreaseLabel: '좌/우 여백 줄이기',
+            increaseLabel: '좌/우 여백 늘리기',
+            decreaseDisabled: horizontalMarginStep <= 1,
+            increaseDisabled: horizontalMarginStep >= 7,
+            onDecrease: () => onUpdateSettings({ horizontalMarginStep: clampReaderMarginStep(horizontalMarginStep - 1) }),
+            onIncrease: () => onUpdateSettings({ horizontalMarginStep: clampReaderMarginStep(horizontalMarginStep + 1) }),
+          })}
+          {renderSizeDisclosureToggle()}
+          {showAdvancedSizing && <div className="space-y-3">
+            {renderStepperRow({
+              label: '단락 간격',
+              value: paragraphSpacing.toFixed(1),
+              decreaseLabel: '단락 간격 줄이기',
+              increaseLabel: '단락 간격 늘리기',
+              onDecrease: () => onUpdateSettings({
+                paragraphSpacing: Math.max(0, parseFloat((paragraphSpacing - 0.1).toFixed(1))),
+              }),
+              onIncrease: () => onUpdateSettings({
+                paragraphSpacing: Math.min(3, parseFloat((paragraphSpacing + 0.1).toFixed(1))),
+              }),
+            })}
+            {renderStepperRow({
+              label: '상/하 여백',
+              value: `${verticalMarginStep}/7`,
+              decreaseLabel: '상/하 여백 줄이기',
+              increaseLabel: '상/하 여백 늘리기',
+              decreaseDisabled: verticalMarginStep <= 1,
+              increaseDisabled: verticalMarginStep >= 7,
+              onDecrease: () => onUpdateSettings({ verticalMarginStep: clampReaderMarginStep(verticalMarginStep - 1) }),
+              onIncrease: () => onUpdateSettings({ verticalMarginStep: clampReaderMarginStep(verticalMarginStep + 1) }),
+            })}
 
-      <div
-        data-reader-settings-content="true"
-        className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-5 sm:px-6 sm:pb-6"
-      >
-        <div className="space-y-5">
+            {textChoice('첫 줄 들여쓰기', 'firstLineIndent', [['book', '책 기본'], ['none', '없음'], ['one-em', '한 글자']])}
+            {textChoice('한글 줄바꿈', 'koreanWordWrap', [['book', '책 기본'], ['syllable', '글자 단위'], ['word', '단어 유지']])}
+          </div>}
+          <button type="button" onClick={resetTypography} className="mt-2 flex min-h-10 items-center gap-2 text-xs font-medium opacity-70 hover:opacity-100">
+            <RotateCcw size={14} />기본값으로 복원
+          </button>
+        </div>}
+        <div hidden={!behavior} className="space-y-4 pt-5">
           <div data-reader-settings-navigation="true">
             <label className={labelStyle}>열람방식</label>
             <div className="flex flex-wrap items-center justify-start gap-2 pt-1.5">
@@ -217,114 +314,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           </div>
 
-          {!isFixedLayout && (
-            <div>
-              <label className={labelStyle}>글꼴</label>
-              <div {...fontDragHandlers} data-reader-font-options="true" className="app-font-options flex flex-nowrap items-center justify-start gap-2 overflow-x-auto overscroll-x-contain py-1.5">
-                {([
-                  ['ridi', '리디 바탕'], ['chosunIlboMyungjo', '조선 명조'],
-                  ['chosunGu', '조선 굴림'], ['gowunBatang', '고운바탕'], ['gowunDodum', '고운돋움'],
-                ] as const).map(([f, label]) => (
-                  <button
-                    key={f}
-                    aria-pressed={settings.fontFamily === f}
-                    onClick={() => onUpdateSettings({ fontFamily: f })}
-                    className={`${optionBtnStyle} shrink-0 whitespace-nowrap ${settings.fontFamily === f ? 'bg-accent-600 text-white' : ''}`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <div className="w-full h-px bg-black/10 dark:bg-white/10" />
-
-          {!isFixedLayout ? (
-            <div className="space-y-4">
-              <div className="flex items-end justify-between gap-3">
-                <button
-                  type="button"
-                  aria-expanded={showAdvancedSizing}
-                  aria-label="글자 크기 상세 전환"
-                  onClick={toggleAdvancedSizing}
-                  className="min-w-0 flex-1 text-left transition-opacity active:opacity-70"
-                >
-                  <span className={labelStyle}>글자 크기</span>
-                  <span className={`block ${valueStyle}`}>{settings.fontSize}</span>
-                </button>
-                <div className={stepperGroupStyle}>
-                  <button aria-label="글자 크기 줄이기" onClick={() => onUpdateSettings({ fontSize: Math.max(12, settings.fontSize - 1) })} className={stepperBtnStyle}>-</button>
-                  <button aria-label="글자 크기 늘리기" onClick={() => onUpdateSettings({ fontSize: Math.min(40, settings.fontSize + 1) })} className={stepperBtnStyle}>+</button>
-                </div>
-              </div>
-
-              {showAdvancedSizing && (
-                <div className="grid gap-4 sm:grid-cols-2 sm:gap-x-8">
-                  {renderStepperRow({
-                    label: '단락 간격',
-                    value: paragraphSpacing.toFixed(1),
-                    decreaseLabel: '단락 간격 줄이기',
-                    increaseLabel: '단락 간격 늘리기',
-                    onDecrease: () => onUpdateSettings({
-                      paragraphSpacing: Math.max(0, parseFloat((paragraphSpacing - 0.1).toFixed(1))),
-                    }),
-                    onIncrease: () => onUpdateSettings({
-                      paragraphSpacing: Math.min(3, parseFloat((paragraphSpacing + 0.1).toFixed(1))),
-                    }),
-                  })}
-
-                  {renderStepperRow({
-                    label: '줄간격',
-                    value: settings.lineHeight.toFixed(1),
-                    decreaseLabel: '줄간격 줄이기',
-                    increaseLabel: '줄간격 늘리기',
-                    onDecrease: () => onUpdateSettings({
-                      lineHeight: Math.max(1.0, parseFloat((settings.lineHeight - 0.1).toFixed(1))),
-                    }),
-                    onIncrease: () => onUpdateSettings({
-                      lineHeight: Math.min(3.0, parseFloat((settings.lineHeight + 0.1).toFixed(1))),
-                    }),
-                  })}
-
-                  {renderStepperRow({
-                    label: '좌/우 여백',
-                    value: `${horizontalMarginStep}/7`,
-                    decreaseLabel: '좌/우 여백 줄이기',
-                    increaseLabel: '좌/우 여백 늘리기',
-                    decreaseDisabled: horizontalMarginStep <= 1,
-                    increaseDisabled: horizontalMarginStep >= 7,
-                    onDecrease: () => onUpdateSettings({ horizontalMarginStep: clampReaderMarginStep(horizontalMarginStep - 1) }),
-                    onIncrease: () => onUpdateSettings({ horizontalMarginStep: clampReaderMarginStep(horizontalMarginStep + 1) }),
-                  })}
-
-                  {renderStepperRow({
-                    label: '상/하 여백',
-                    value: `${verticalMarginStep}/7`,
-                    decreaseLabel: '상/하 여백 줄이기',
-                    increaseLabel: '상/하 여백 늘리기',
-                    decreaseDisabled: verticalMarginStep <= 1,
-                    increaseDisabled: verticalMarginStep >= 7,
-                    onDecrease: () => onUpdateSettings({ verticalMarginStep: clampReaderMarginStep(verticalMarginStep - 1) }),
-                    onIncrease: () => onUpdateSettings({ verticalMarginStep: clampReaderMarginStep(verticalMarginStep + 1) }),
-                  })}
-
-                  {textChoice('첫 줄 들여쓰기', 'firstLineIndent', [['book', '책 기본'], ['none', '없음'], ['one-em', '한 글자']])}
-                  {textChoice('한글 줄바꿈', 'koreanWordWrap', [['book', '책 기본'], ['syllable', '글자 단위'], ['word', '단어 유지']])}
-                  {tapAreaControls}
-                </div>
-              )}
-
-              {renderSizeDisclosureToggle()}
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {tapAreaControls}
-            </div>
-          )}
-
-          <div className="w-full h-px bg-black/10 dark:bg-white/10" />
-
+          <div>{tapAreaControls}</div>
           <div data-reader-settings-toggle-group="true" className="space-y-3">
             <label
               data-reader-settings-summarize-titles="true"

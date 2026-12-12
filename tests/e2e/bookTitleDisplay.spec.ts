@@ -54,6 +54,7 @@ test('summary titles toggle live, persist, and leave book details and stored nam
     const button = page.getByRole('button', { name: '설정', exact: true });
     if (!await button.isVisible()) await page.locator('[data-reader-content]').click({ position: { x: 180, y: 300 } });
     await button.click();
+    await page.getByRole('button', { name: '화면과 동작' }).click();
   };
   await openSettings();
   const toggle = page.getByRole('checkbox', { name: '제목 요약으로 보기', exact: true });

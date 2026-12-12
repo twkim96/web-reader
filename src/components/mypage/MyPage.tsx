@@ -66,6 +66,7 @@ const tabLabels = {
   read: '읽은 책',
   wishlist: '위시리스트',
   reviews: '내 평가',
+  records: '독서 기록',
   calendar: '캘린더',
   statistics: '통계',
   annotations: '주석',
@@ -705,13 +706,13 @@ export function MyPage(props: Props) {
     return () => input.removeEventListener('beforeinput', beforeInput);
   }, [discovering, bookId]);
   const detailLabel = tabLabels[tab];
-  const activeGroup = primaryMenu.find(({ tabs }) => tabs.some((id) => id === (showRecommendationList ? 'overview' : tab)));
+  const activeGroup = primaryMenu.find(({ tabs }) => tabs.some((id) => id === (showRecommendationList ? 'overview' : tab === 'records' ? 'calendar' : tab)));
   const sectionTabs = tab === 'browse'
     ? feedTabs.map(({ id, label }) => ({ id, label, selected: feedSection === id, select: () => setFeedSection(id) }))
     : activeGroup && activeGroup.tabs.length > 1
       ? activeGroup.tabs.map((id) => ({ id, label: tabLabels[id], selected: tab === id, select: () => openTab(id) }))
       : [];
-  const showSectionTabs = !bookId && sectionTabs.length > 0;
+  const showSectionTabs = !bookId && tab !== 'records' && sectionTabs.length > 0;
   const loading = tab === 'discover' ? !catalog && !catalogError : wishlist.loading;
   const headerActionPosition = compactMenu ? '' : 'translate-y-[calc(-1.625rem_-_var(--mypage-title-height)/2)]';
   const headerActionMotion = 'motion-safe:transition-[translate,background-color] motion-safe:duration-200';
@@ -748,16 +749,16 @@ export function MyPage(props: Props) {
     })),
   ];
   const personalTabs: [Tab, string, boolean][] = [
-    ['calendar', '기록', activeGroup?.label === '기록'],
+    ['records', '독서 기록', activeGroup?.label === '기록'],
     ['read', '보관', activeGroup?.label === '보관'],
-    ['sharing', '내 설정', tab === 'sharing'],
+    ['sharing', '설정', tab === 'sharing'],
   ];
   const mainItems = primaryMenu.map((group) => {
     const selected = group === activeGroup;
     const { icon: Icon, label, tabs: [firstTab] } = group;
     return (
       <button key={firstTab} type="button" aria-current={selected ? 'page' : undefined}
-        onClick={() => firstTab === 'discover' ? showCatalog() : navigate(selected && !showRecommendationList ? tab : firstTab)}
+        onClick={() => firstTab === 'discover' ? showCatalog() : navigate(selected && !showRecommendationList && tab !== 'records' ? tab : firstTab)}
         className={`flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 whitespace-nowrap px-1 text-[11px] transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-500 sm:min-h-12 md:min-h-14 sm:flex-row sm:gap-1.5 sm:rounded-xl sm:px-2.5 sm:text-sm ${selected ? 'font-semibold text-accent-500 sm:bg-accent-500/10' : 'font-medium opacity-65 hover:bg-current/5 hover:opacity-100'}`}>
         <Icon size={19} aria-hidden="true" className="shrink-0" />
         <span>{label}</span>
@@ -880,16 +881,16 @@ export function MyPage(props: Props) {
                 discovering && !bookId
                   ? { label: '검색', icon: Search, onClick: () => setSearchOpen(true), selected: true }
                   : { label: '도서', icon: BookCopy, onClick: showCatalog, selected: discovering },
-                { label: '내 정보', icon: UserRound, onClick: () => navigate('calendar'), selected: personal },
+                { label: '내 정보', icon: UserRound, onClick: () => navigate('records'), selected: personal },
               ]} />}
         </LibraryFooter>}
       </div>
       <div className={`mx-auto max-w-5xl px-6 pt-3 ${discovering && !bookId ? 'pb-[calc(45dvh+5rem+env(safe-area-inset-bottom))]' : 'pb-[calc(10rem+env(safe-area-inset-bottom))]'} sm:px-8 sm:pb-14 ${showSectionTabs ? 'sm:pt-[1.4rem]' : 'sm:pt-8'}`}>
         {personal && !bookId && (
-          <nav aria-label="내 정보 메뉴" className="mb-2 grid grid-cols-3 rounded-2xl bg-current/5 p-1 sm:hidden">
+          <nav aria-label="내 정보 메뉴" className="mb-5 flex gap-5 sm:hidden">
             {personalTabs.map(([id, label, selected]) => (
               <button key={id} type="button" onClick={() => navigate(id)} aria-current={selected ? 'page' : undefined}
-                className={`min-h-10 rounded-xl text-sm font-semibold ${selected ? 'bg-accent-500/10 text-accent-500' : 'opacity-70'}`}>
+                className={`min-h-11 border-b-2 text-sm font-semibold ${selected ? 'border-accent-500 text-accent-500' : 'border-transparent opacity-70'}`}>
                 {label}
               </button>
             ))}
@@ -924,7 +925,7 @@ export function MyPage(props: Props) {
               </section>}
           </div>}
           {tab === 'browse' && <div hidden={Boolean(bookId)}><PublicBrowse key={`${ownerKey}:${feedSection}`} section={feedSection} owner={ownerKey} onOpenBook={openBookById} /></div>}
-          {(showOverview || showRecommendationList || tab === 'calendar') && <div hidden={Boolean(bookId)} className="space-y-8 [--mypage-cover-width:clamp(3.85rem,20.3vw,5.25rem)] sm:space-y-10">
+          {(showOverview || showRecommendationList || tab === 'records' || tab === 'calendar') && <div hidden={Boolean(bookId)} className="space-y-8 [--mypage-cover-width:clamp(3.85rem,20.3vw,5.25rem)] sm:space-y-10">
             {showOverview && (
               <DashboardBookRow title="위시리스트" books={dashboardWishlist ?? []}
                 onOpenBook={openBook} onShowAll={() => openTab('wishlist')}>
@@ -959,6 +960,7 @@ export function MyPage(props: Props) {
               ownerKey={ownerKey}
               active={!bookId}
               onRefresh={props.canRefresh && !bookId ? props.onRefresh : undefined}
+              records={tab === 'records' ? openTab : undefined}
               onOpenStatistics={() => openTab('statistics')}
               onOpenAnnotations={() => openTab('annotations')}
             />}

@@ -3153,6 +3153,8 @@ try {
       await window.__regressionNextFrame();
     }
     const settingsFrame = document.querySelector(settingsSelector);
+    settingsFrame?.querySelector('[data-settings-panel="behavior"]')?.click();
+    await window.__regressionNextFrame();
     const navButtons = settingsFrame?.querySelectorAll('[data-reader-settings-navigation] button') ?? [];
     const scrollModeButton = [...navButtons]
       .find((button) => button.textContent?.trim() === '스크롤');
@@ -3458,6 +3460,8 @@ try {
     [...document.querySelectorAll('button')]
       .find((button) => button.textContent?.trim() === '설정')?.click();
     await window.__regressionNextFrame();
+    document.querySelector('[data-settings-panel="behavior"]')?.click();
+    await window.__regressionNextFrame();
     const checkbox = document.querySelector('[data-reader-settings-landscape-two-page] input');
     const initiallyChecked = checkbox?.checked ?? null;
     checkbox?.click();
@@ -3529,6 +3533,8 @@ try {
   });
   const restoredSinglePageLayout = await evaluate(`(async () => {
     await window.__regressionNextFrame(2);
+    document.querySelector('[data-settings-panel="behavior"]')?.click();
+    await window.__regressionNextFrame();
     const checkbox = document.querySelector('[data-reader-settings-landscape-two-page] input');
     checkbox?.click();
     await new Promise((resolve) => setTimeout(resolve, 200));
@@ -4822,6 +4828,7 @@ try {
     'Boolean(document.querySelector(\'[data-modal-header="settings"]\'))',
     'reader settings modal header',
   );
+  await evaluate(`document.querySelector('[data-settings-panel="behavior"]')?.click()`);
   const settingsModalHeader = await evaluate(`(() => {
     const header = document.querySelector('[data-modal-header="settings"]');
     const navigation = document.querySelector('[data-reader-settings-navigation="true"]');
@@ -4829,7 +4836,7 @@ try {
       '[data-reader-settings-landscape-two-page="true"]',
     );
     const autoOpenRow = document.querySelector('[data-reader-settings-auto-open="true"]');
-    const headerRect = header?.getBoundingClientRect();
+    const headerRect = document.querySelector('[data-settings-panel="behavior"]')?.parentElement?.getBoundingClientRect();
     const navigationRect = navigation?.getBoundingClientRect();
     const landscapeRect = landscapeRow?.getBoundingClientRect();
     const autoOpenRect = autoOpenRow?.getBoundingClientRect();
@@ -5651,7 +5658,7 @@ try {
     'MyPage reading records menu',
   );
   await evaluate(`Array.from(document.querySelectorAll('[data-my-page] nav[aria-label="기록 메뉴"] button'))
-    .find((button) => button.textContent.trim() === '주석')?.click()`);
+    .find((button) => ['주석', '책갈피와 주석'].includes(button.textContent.trim()))?.click()`);
   await waitFor(
     'Boolean(document.querySelector("[data-library-annotation-page]"))',
     'standalone library annotations',
@@ -5988,6 +5995,8 @@ try {
     button?.click();
     return Boolean(button);
   })()`);
+  await waitFor(`Boolean(document.querySelector('[data-modal-header="settings"]'))`, 'reader settings');
+  await evaluate(`document.querySelector('[data-settings-panel="behavior"]')?.click()`);
   await waitFor(
     `document.body.innerText.includes('상/하 탭 영역')
       && document.body.innerText.includes('좌/우 탭 영역')
@@ -6003,7 +6012,7 @@ try {
     autoOpenCheckbox?.click();
     await window.__regressionNextFrame();
     const getRowText = (label) => {
-      const labelNode = [...document.querySelectorAll('label')]
+      const labelNode = [...document.querySelectorAll('[data-reader-settings-content] span')]
         .find((node) => node.textContent?.trim() === label);
       return labelNode?.parentElement?.textContent?.replace(/\\s+/g, ' ').trim() ?? '';
     };

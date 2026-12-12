@@ -49,6 +49,7 @@ test('reader fonts stay on one scrollable row and selected local font reaches th
     if (style === null) element.removeAttribute('style');
     else element.setAttribute('style', style);
   }, savedStyle);
+  await page.getByRole('button', { name: /^글꼴/ }).click();
   const row = page.locator('[data-reader-font-options]');
   await expect(row.locator('button')).toHaveText(['리디 바탕', '조선 명조', '조선 굴림', '고운바탕', '고운돋움']);
   const geometry = await row.evaluate(element => ({
@@ -114,6 +115,7 @@ test('reader fonts stay on one scrollable row and selected local font reaches th
   ]) {
     if (!await settings.isVisible()) await page.locator('[data-reader-content]').click({ position: { x: 150, y: 350 } });
     await settings.click();
+    await page.getByRole('button', { name: /^글꼴/ }).click();
     await row.getByRole('button', { name: label, exact: true }).click();
     await expect.poll(() => selectedBookFontIsLoaded(family), { timeout: 30000 }).toBe(true);
     await page.getByRole('button', { name: '리더 설정 닫기', exact: true }).click();
@@ -167,8 +169,13 @@ test('Korean spacing controls apply and persist seven levels without texturing d
   const dialog = page.getByRole('dialog', { name: '리더 설정', exact: true });
   await expect(dialog).not.toHaveCSS('background-image', gridTexture);
   await expect(page.locator('[data-reader-shell]')).not.toHaveCSS('background-image', 'none');
+  await dialog.getByRole('button', { name: '화면과 동작' }).click();
   await expect(page.locator('[data-reader-settings-navigation] button')).toHaveText(['스크롤', '상/하', '좌/우', '4방향']);
-  for (const label of ['열람방식', '글꼴', '글자 크기', '단락 간격', '줄간격', '상/하 탭 영역', '좌/우 탭 영역']) {
+  for (const label of ['열람방식', '상/하 탭 영역', '좌/우 탭 영역']) {
+    await expect(dialog.getByText(label, { exact: true })).toBeVisible();
+  }
+  await dialog.getByRole('button', { name: '글자와 간격' }).click();
+  for (const label of ['글꼴', '글자 크기', '단락 간격', '줄간격']) {
     await expect(dialog.getByText(label, { exact: true })).toBeVisible();
   }
   const horizontalMinus = dialog.getByRole('button', { name: '좌/우 여백 줄이기', exact: true });
@@ -207,4 +214,8 @@ test('Korean spacing controls apply and persist seven levels without texturing d
   await expect(verticalPlus).toBeDisabled();
   await expect.poll(rendererMargin).toBe('8%');
   await expect(page.locator('[data-reader-content]')).toHaveCSS('padding-top', '36px');
+  await dialog.getByRole('button', { name: '기본값으로 복원' }).click();
+  await expect(horizontalMinus.locator('../..')).toContainText('4/7');
+  await expect(verticalMinus.locator('../..')).toContainText('4/7');
+  await expect(page.locator('[data-reader-content]')).toHaveCSS('padding-top', '24px');
 });

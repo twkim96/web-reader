@@ -2,7 +2,7 @@
 
 import { measureMyPageWork } from '../../lib/myPagePerformance';
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowUpRight, ChevronLeft, ChevronRight, Bookmark, CalendarDays, ChartNoAxesColumn } from 'lucide-react';
 import { useBookTitleDisplay } from '../../contexts/BookTitleDisplayContext';
 import { useLocalReadingDate } from '../../hooks/useLocalReadingDate';
 import { useMyPageReadingCalendar, useMyPageReadingWeek } from '../../hooks/useMyPageList';
@@ -22,6 +22,7 @@ type Props = {
   ownerKey: OwnerKey;
   active?: boolean;
   onRefresh?: () => void;
+  records?: (tab: 'calendar' | 'read' | 'wishlist' | 'reviews') => void;
   onOpenStatistics: () => void;
   onOpenAnnotations: () => void;
 };
@@ -32,7 +33,36 @@ const dateKey = (year: number, month: number, day: number) => (
   `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
 );
 
-export function ReadingDashboard({ ownerKey, active = true, onRefresh, onOpenStatistics, onOpenAnnotations }: Props) {
+function WeeklyReading({ today, totals }: { today: number; totals?: ReadonlyMap<string, number> }) {
+  const now = new Date(today);
+  const weekday = (now.getDay() + 6) % 7;
+  const values = ['월', '화', '수', '목', '금', '토', '일'].map((day, index) => {
+    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - weekday + index);
+    const key = dateKey(date.getFullYear(), date.getMonth(), date.getDate());
+    return { day, duration: index <= weekday ? totals?.get(key) ?? 0 : 0 };
+  });
+  const maximum = Math.max(1, ...values.map(item => item.duration));
+  const total = values.reduce((sum, item) => sum + item.duration, 0);
+  return <section aria-label="이번 주 독서 시간" className="rounded-[22px] bg-gradient-to-br from-accent-500/15 to-current/5 p-5">
+    <h2 className="flex items-center justify-between text-sm font-bold">이번 주<ChartNoAxesColumn size={19} aria-hidden="true" /></h2>
+    <p className="mt-3 text-3xl font-bold tracking-tight tabular-nums">{totals ? formatReadingDuration(total) : '—'}</p>
+    <p className="mt-1 text-xs opacity-75">{totals && `7일 중 ${values.filter(item => item.duration > 0).length}일 읽었어요`}</p>
+    <ol className="mt-5 flex justify-between gap-2">
+      {values.map(({ day, duration }, index) => (
+        <li key={day} className="flex flex-1 flex-col items-center gap-2 text-xs">
+          <div className="flex h-20 w-full max-w-6 items-end" aria-hidden="true">
+            <div className={`w-full rounded-t-lg bg-accent-500 ${index === weekday ? '' : 'opacity-65'}`}
+              style={{ height: duration ? `max(3px, ${duration / maximum * 100}%)` : 0 }} />
+          </div>
+          <span className={index === weekday ? 'font-bold' : 'opacity-70'}>{day}</span>
+          <span className="sr-only">{index > weekday ? '예정' : totals ? formatReadingDuration(duration) : '확인 중'}</span>
+        </li>
+      ))}
+    </ol>
+  </section>;
+}
+
+export function ReadingDashboard({ ownerKey, active = true, onRefresh, records, onOpenStatistics, onOpenAnnotations }: Props) {
   const displayBookTitle = useBookTitleDisplay();
   const today = useLocalReadingDate();
   const [month, setMonth] = useState(() => {
@@ -93,7 +123,7 @@ export function ReadingDashboard({ ownerKey, active = true, onRefresh, onOpenSta
   const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
   const selectedTotalMs = statistics?.dayTotals.get(selectedDay) ?? 0;
   const selectedWeek = calendar && publishedCalendarCovers(calendar, selectedDay) ? readingRollupWeekForDay(selectedDay) : null;
-  const wantsDetails = Boolean(selectedWeek) && selectedTotalMs > 0;
+  const wantsDetails = !records && Boolean(selectedWeek) && selectedTotalMs > 0;
   const week = useMyPageReadingWeek(ownerKey, selectedWeek, active && wantsDetails);
   const missingWeek = wantsDetails && week.data?.week === null;
   const selectedSessions = useMemo(() => {
@@ -119,6 +149,42 @@ export function ReadingDashboard({ ownerKey, active = true, onRefresh, onOpenSta
     setSelectedDay(dateKey(next.getFullYear(), next.getMonth(), 1));
   };
 
+  const notice = <>
+      {(!currentData || currentData.error) && (
+        <p role="status" className="text-sm opacity-70">{currentData?.error ? '독서 기록을 불러오지 못했습니다.' : '독서 기록을 불러오는 중입니다.'}</p>
+      )}
+      {currentData?.recentOnly && (
+        <p role="status" className="text-sm opacity-70">{calendar
+          ? '확정된 독서 기록을 표시하고 있습니다. 이후 기록은 확인 중입니다.'
+          : '서버는 최근 14일에 올라온 기록만 확인합니다. 이전 기록은 이 기기에 있는 만큼 표시합니다.'}</p>
+      )}
+  </>;
+  if (records) return <div className="space-y-5">
+    <WeeklyReading today={today} totals={statistics?.dayTotals} />
+    {notice}
+    <nav aria-label="기록 메뉴">
+      <h2 className="mb-2 text-sm font-bold">나의 기록</h2>
+      {[
+        { label: '독서 캘린더', icon: CalendarDays, action: () => records('calendar') },
+        { label: '독서 통계', icon: ChartNoAxesColumn, action: onOpenStatistics },
+        { label: '책갈피와 주석', icon: Bookmark, action: onOpenAnnotations },
+      ].map(({ label, icon: Icon, action }) => (
+        <button key={label} type="button" className="flex min-h-12 w-full items-center gap-3 border-b border-current/10 text-sm font-medium hover:text-accent-500" onClick={action}>
+          <Icon size={18} aria-hidden="true" />{label}
+        </button>
+      ))}
+    </nav>
+    <section aria-label="보관 바로가기">
+      <h2 className="mb-2 text-sm font-bold">보관</h2>
+      <div className="flex flex-wrap gap-2">
+        {([['read', '읽은 책'], ['wishlist', '위시리스트'], ['reviews', '내 평가']] as const).map(([tab, label]) => (
+          <button type="button" key={tab} onClick={() => records(tab)}
+            className="min-h-10 rounded-xl border border-current/10 bg-current/5 px-3 text-sm font-medium hover:text-accent-500">{label}</button>
+        ))}
+      </div>
+    </section>
+  </div>;
+
   return (
     <div className="space-y-6 sm:space-y-8">
       <section aria-label="독서 시간 요약">
@@ -133,14 +199,7 @@ export function ReadingDashboard({ ownerKey, active = true, onRefresh, onOpenSta
         </dl>
       </section>
 
-      {(!currentData || currentData.error) && (
-        <p role="status" className="text-sm opacity-70">{currentData?.error ? '독서 기록을 불러오지 못했습니다.' : '독서 기록을 불러오는 중입니다.'}</p>
-      )}
-      {currentData?.recentOnly && (
-        <p role="status" className="text-sm opacity-70">{calendar
-          ? '확정된 독서 기록을 표시하고 있습니다. 이후 기록은 확인 중입니다.'
-          : '서버는 최근 14일에 올라온 기록만 확인합니다. 이전 기록은 이 기기에 있는 만큼 표시합니다.'}</p>
-      )}
+      {notice}
 
       <div className="grid items-start gap-6 sm:gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <section aria-label="독서 달력">

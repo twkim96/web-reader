@@ -911,10 +911,12 @@ test('My Page keeps all five mobile labels visible and opens its grouped tabs', 
     await page.goBack();
     await expect(collectionTabs.getByRole('button', { name: '읽은 책' })).toHaveAttribute('aria-current', 'page');
     await page.goBack();
-    await expect(page).toHaveURL(/#mypage\/calendar$/);
+    await expect(page).toHaveURL(/#mypage\/records$/);
 
     const records = personal.getByRole('button', { name: '기록' });
     await records.click();
+    await expect(page.getByRole('region', { name: '이번 주 독서 시간' }).getByRole('listitem')).toHaveCount(7);
+    await page.getByRole('button', { name: '독서 캘린더', exact: true }).click();
     await expect(page).toHaveURL(/#mypage\/calendar$/);
     const recordTabs = page.getByRole('navigation', { name: '기록 메뉴', exact: true });
     await expect(recordTabs.getByRole('button')).toHaveText(['캘린더', '통계', '주석']);
@@ -1198,6 +1200,9 @@ test('mobile shelf opens home, catalog keeps filters, and account actions stay a
   await tap('오프라인 저장소 닫기');
   await tap('서재');
   await tap('내 정보');
+  await expect(page).toHaveURL(/#mypage\/records$/);
+  await expect(page.getByRole('region', { name: '이번 주 독서 시간' })).toBeVisible();
+  await tap('독서 캘린더');
   await expect(page).toHaveURL(/#mypage\/calendar$/);
 });
 

@@ -14,7 +14,7 @@
 | `.wr-field`, `.wr-input`, `.wr-error`, `.wr-toggle`, `.wr-range`, `.wr-progress` | `ui-kit/components.css` | input/select/textarea, validation, toggle, range/progress control이다. |
 | `.wr-list`, `.wr-list-button`, `.wr-notice`, `.wr-skeleton` | `ui-kit/components.css` | 분리된 list row, feedback notice, loading placeholder다. |
 | `.wr-dock`, `.wr-reader-bar` | `ui-kit/components.css` | dock와 reader chrome 표면 (고정 위치는 대상 앱에서 지정)이다. `.wr-menu` width/list action도 이 구간에 있다. |
-| native `<dialog>`, `::backdrop`, `.wr-dialog-header`, `.wr-dialog-body`, `.wr-dialog-footer`, `.wr-dialog--compact`, `.wr-sheet` | `ui-kit/components.css`, `ui-kit/index.html` | dialog frame, header/body/footer, compact dialog와 640px 미만 bottom sheet다. `showModal()`/Escape/backdrop close는 `ui-kit/preview.js`의 예시 동작이다. |
+| native `<dialog>`, `::backdrop`, `.wr-dialog-header`, `.wr-dialog-body`, `.wr-dialog-footer`, `.wr-dialog--compact`, `.wr-sheet` | `ui-kit/components.css`, `ui-kit/index.html` | dialog frame, header/body/footer, compact dialog와 640px 미만 bottom sheet다. 손잡이와 테두리 없는 닫기 버튼을 표시하고 드래그 동작은 대상 앱에서 연결한다. `showModal()`/Escape/backdrop close는 `ui-kit/preview.js`의 예시 동작이다. |
 | `@font-face: "WR Pretendard"` | `ui-kit/components.css`, `ui-kit/assets/PretendardVariable.woff2` | 키트가 제공하는 UI font다. `RIDIBatang`은 원본 Reader의 읽기 콘텐츠용 font이며 키트 UI font으로 번들하지 않는다. |
 
 `ui-kit/index.html`의 preview가 실제 조합 예시다. 다른 앱은 `tokens.css`와 `components.css`를 로드한 뒤 `.wr-kit` wrapper와 data 속성을 자기 화면에 붙여 필요한 실제 selector만 사용하면 된다. `data-transparency="reduced"`와 `prefers-reduced-motion` 처리도 `ui-kit/components.css`에 포함된다.

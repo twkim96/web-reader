@@ -72,7 +72,7 @@ interface ShelfProps {
   isCloudTokenValid?: () => boolean;
   onCloudAuthExpired?: () => void;
   themeStyle?: React.CSSProperties;
-  onShowMyPage: (section?: 'calendar' | 'sharing') => void;
+  onShowMyPage: (section?: 'records' | 'sharing') => void;
   onShowStatistics: () => void;
 }
 

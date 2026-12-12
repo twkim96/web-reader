@@ -25,7 +25,7 @@ interface ShelfHeaderProps {
   setShowThemeModal: (show: boolean) => void;
   setShowManage: (show: boolean) => void;
   setShowImportConfirm: (show: boolean) => void;
-  onShowMyPage: (section?: 'calendar' | 'sharing') => void;
+  onShowMyPage: (section?: 'records' | 'sharing') => void;
   resume: React.ReactNode;
   onShowStatistics: () => void;
   onCancelSync: () => void;
@@ -147,7 +147,7 @@ export const ShelfHeader: React.FC<ShelfHeaderProps> = ({
       <LibraryFooter>
         {resume}
         <ShelfDock dockStyle={dockStyle} viewMode={viewMode} onToggleViewMode={onToggleViewMode}
-          onExplore={() => onShowMyPage()} onProfile={() => onShowMyPage('calendar')}
+          onExplore={() => onShowMyPage()} onProfile={() => onShowMyPage('records')}
           onSearch={() => setShowSearch(true)} onImport={() => setShowImportConfirm(true)} searching={Boolean(searchKeyword)} />
       </LibraryFooter>
     </>
