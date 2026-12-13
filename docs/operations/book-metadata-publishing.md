@@ -12,7 +12,13 @@
 
 [일반도서 선별기](../../scripts/general_books.py)는 현재 파일과 수집 근거가 일치하는 완료 건에서 알라딘·YES24 상품 URL과 ISBN을 확인합니다. 세 웹소설 플랫폼에 이미 연결된 작품 키는 기존 플랫폼을 유지합니다. 같은 키에 여러 서점 상품이 연결되면 판본을 확정할 때까지 제외합니다. EPUB에서만 얻은 정보와 로컬 표지 경로는 공개하지 않습니다.
 
-일반도서를 새로 수집했거나 서점 정보가 바뀌면 먼저 저장소 루트에서 `python3 scripts/publish-book-metadata.py --refresh-general`을 실행합니다. 이 작업은 서점 공개 상품 페이지의 ISBN을 대조하고 [공개 상품 자료](../../scripts/general_book_products.json)에 제목·작가·표지 URL·소개글·ISBN만 갱신합니다. 변경분을 검토하고 게시할 인덱스와 함께 커밋합니다. 평소 미리보기와 게시는 서점에 접속하지 않습니다. 상품 자료와 현재 원본 양쪽에서 확인한 작품에 같은 AI 검수와 연결 보류 규칙을 적용합니다.
+기존 서점 상품의 표지·소개글 등 공개 자료 자체를 다시 수집할 때는 저장소 루트에서 `python3 scripts/publish-book-metadata.py --refresh-general`을 실행합니다. 이 작업은 서점 공개 상품 페이지의 ISBN을 대조하고 [공개 상품 자료](../../scripts/general_book_products.json)에 제목·작가·표지 URL·소개글·ISBN만 갱신합니다. 변경분을 검토하고 게시할 인덱스와 함께 커밋합니다. 미리보기와 게시는 새로 확정된 URL·ISBN이 저장된 상품 자료와 다를 때만 해당 상품을 자동 조회합니다. 전체 상품 자료를 갱신하기 전까지는 해당 상품을 게시할 때 다시 대조합니다. 상품 자료와 현재 원본 양쪽에서 확인한 작품에 같은 AI 검수와 연결 보류 규칙을 적용합니다.
+
+## AI 태그만 있는 일반도서
+
+세 플랫폼과 확정된 서점 상품이 없어도 현재 원본과 검수 상태를 확인한 주·부 태그가 하나 이상 있으면 정제한 제목과 태그로 게시합니다. 상품 연결 보류, 검수에서 제외한 판정, 타 작품이 점유하거나 여러 후보가 공유하는 별칭은 제외합니다. 이때 플랫폼 링크 배열은 비우고 서재의 일반도서 비트를 사용합니다. 작가, 표지 URL, 소개글이나 조회 수를 추정하지 않습니다. 게시 미리보기의 `aiOnlyTitles`로 수를 확인합니다.
+
+파일체크의 변경은 다음 카탈로그 게시와 앱 배포에 반영됩니다. 같은 작품 키에 정식 플랫폼이나 확정한 서점 정보가 생기면 정식 정보를 우선합니다. 직전 탐색 파일에 있는 기존 작품 ID를 우선하므로 미리보기와 게시에 같은 기준 파일을 사용합니다.
 
 ## 미리보기와 게시
 
@@ -34,7 +40,7 @@ python3 scripts/publish-book-metadata.py \
 
 게시기는 `source_conn`·`link_holds`·`provider_holds`·`exclusion_counts`를 받는 file_check 버전과 함께 사용합니다. `--skip-catalog`도 상세 연결 보류를 적용합니다. `--apply` 또는 서재 manifest 생성은 슬롯 DB가 없으면 중단합니다. 이때 카탈로그를 만들면 작품 키와 반환 판정의 개수가 다르거나 보류·충돌 처리 후 유효한 AI 판정이 0건일 때도 쓰기 전에 중단합니다. 출력 경로를 주지 않은 일반 미리보기만으로 이 조건을 확인할 수는 없습니다. `aiExclusions`는 링크와 그룹 충돌 처리 전 제목별 AI 제외 사유를 한 번씩 집계합니다. `missing_evidence`는 구형 검수 증거 누락이며 미판정(`unjudged`)과 구분합니다. `withheldTitles`와 `withheldProviderLinks`는 각각 제외한 제목과 플랫폼 연결 수입니다. 동일 플랫폼 URL로 연결된 작품들의 주·부 판정이 다르면 미판정이 섞인 경우까지 그룹 전체의 AI 태그를 제외하고 `catalog.conflictingAiGroups`에 집계합니다. 빌드에서 탐색 인덱스 내용 해시와 서재 조각 체크섬, 작품별 슬롯을 대조합니다.
 
-[사전 변환기](../../scripts/public_book_catalog.py)는 `backend/genre_flattening.py`와 `tag_graph.py`·`tag_slots.py`·`tag_slot_store.py`를 불러옵니다. `tag_graph`는 `tag_relations.json`을, `tag_slots`는 `tag_slots.json`을 검증합니다. 탐색 인덱스의 `tagGraph`와 `tagSlots`는 서재 조각 0에도 JSON 문자열로 담깁니다. 각 형식은 `compact_tag_graph`와 `compact_tag_slots`, 주·부 판정은 [전달 계약](../integrations/book-metadata.md#ai-메타데이터의-소유권과-전달)을 따릅니다. 판정 사유·소장 전용 작품·나무위키 원문은 공개 산출물에 넣지 않습니다.
+[사전 변환기](../../scripts/public_book_catalog.py)는 `backend/genre_flattening.py`와 `tag_graph.py`·`tag_slots.py`·`tag_slot_store.py`를 불러옵니다. `tag_graph`는 `tag_relations.json`을, `tag_slots`는 `tag_slots.json`을 검증합니다. 탐색 인덱스의 `tagGraph`와 `tagSlots`는 서재 조각 0에도 JSON 문자열로 담깁니다. 각 형식은 `compact_tag_graph`와 `compact_tag_slots`, 주·부 판정은 [전달 계약](../integrations/book-metadata.md#ai-메타데이터의-소유권과-전달)을 따릅니다. 파일명 원문·경로·본문·판정 사유·나무위키 원문은 공개 산출물에 넣지 않습니다.
 
 **게시 전 대조**
 

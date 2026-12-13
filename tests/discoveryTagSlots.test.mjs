@@ -437,6 +437,18 @@ const sharedDiscoveryPayload = {
   aiSecondary: [[6], null, null, null, [3], null],
 };
 
+test('AI-only books are discoverable and recommendable without a synthetic provider link', () => {
+  const books = parseDiscoveryIndex({
+    ...sharedDiscoveryPayload,
+    books: [['seed', '시작', null, [['series', 'https://books.example/1']], null, [], 9000, 10],
+      ['개미', '개미', null, [], null, [], null, null]],
+    aiSlots: [[4], [4]], aiSecondary: [null, null],
+  });
+  assert.equal(books[1].aiOnly, true);
+  assert.deepEqual(books[1].platforms, []);
+  assert.deepEqual(recommendDiscoveryBooks(books, [books[0]], []).map(book => book.id), ['개미']);
+});
+
 test('guest overview loads discovery index for legacy tagless wishlist books and recommends by AI slots', async () => {
   const { window } = parseHTML('<html><body><div id="root"></div></body></html>');
   const values = new Map();

@@ -21,6 +21,7 @@ export type DiscoveryBook = {
   title: string;
   coverUrl: string | null;
   platforms: Array<{ id: PublicBookPlatformId; label: string; url: string }>;
+  aiOnly?: boolean;
   genre: string | null;
   tags: string[];
   /** Search and filters always see the union, primary first. */
@@ -147,7 +148,8 @@ export function parseDiscoveryIndex(value: unknown): DiscoveryBook[] {
     const [id, title, coverUrl, rawPlatforms, genre, rawTags, popularity, sourceCount] = row;
     if (!isText(id, 500) || ids.has(id) || !isText(title, 500)
       || (coverUrl !== null && !isHttps(coverUrl, 2000))
-      || !Array.isArray(rawPlatforms) || !rawPlatforms.length || rawPlatforms.length > 3
+      || !Array.isArray(rawPlatforms) || rawPlatforms.length > 3
+      || (!rawPlatforms.length && !parsedAiSlots?.[index]?.length)
       || (genre !== null && !isIndex(genre, genres.length))
       || !Array.isArray(rawTags) || rawTags.length > 64
       || !isMetric(popularity, 10_000) || !isMetric(sourceCount)) return invalidIndex();
@@ -181,6 +183,7 @@ export function parseDiscoveryIndex(value: unknown): DiscoveryBook[] {
     const workAiSlots = parsedAiSlots?.[index];
     return {
       id, title, coverUrl, platforms,
+      ...(!platforms.length && { aiOnly: true }),
       genre: genre === null ? null : genres[genre],
       tags: rawTags.map((index) => isIndex(index, tags.length) ? tags[index] : invalidIndex()),
       ...(workAiSlots !== undefined && { aiSlots: workAiSlots }),

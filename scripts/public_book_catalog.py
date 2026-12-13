@@ -419,6 +419,10 @@ def build_catalog_documents(
     for title_key in title_keys:
         payload = title_payloads[title_key]
         platforms = {str(row["platform"]) for row in payload["platforms"]}
+        if not platforms:
+            if not ai_slots_by_title or not ai_slots_by_title.get(title_key):
+                raise ValueError("linkless book requires approved AI tags")
+            platforms = {"general"}
         counts = source_counts_by_title[title_key]
         source_counts = [counts[platform] for platform in SOURCE_METRICS]
         source_ranks = [

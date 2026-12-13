@@ -63,7 +63,7 @@ def select_products(editions, existing, products):
 
 
 def refresh_products(editions, existing):
-    """Explicit maintenance step. Regular publication never crawls storefronts."""
+    """Fetch public product data only from already confirmed bookstore links."""
     from general_book_sources import _detail, _fetch_text
     products = {}
     for key, url, isbn, _ in editions:

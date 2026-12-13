@@ -56,7 +56,7 @@ export function BookReviewEditor({
     setSaveFailed(false);
     try {
       const saved = await saveMyPageReview(ownerKey, {
-        ...fields, workId: targetId, detailWorkId: workId, revision: target?.revision ?? null,
+        ...fields, workId: targetId, detailWorkId: platformWorkKeys.length ? workId : undefined, revision: target?.revision ?? null,
         platformWorkKeys,
         fileIds: fileIds.slice(0, 32), readingSnapshot,
         ...(readingSnapshot ? { readingSnapshotVersion: REVIEW_READING_SNAPSHOT_VERSION, readingHistoryPartial } : {}),
@@ -82,7 +82,7 @@ export function BookReviewEditor({
     setFeedback('');
     try {
       const { deletion } = await myPageRequest<{ deletion?: MyPageReviewDeletion }>({ action: 'review' }, {
-        owner: ownerKey, body: { workId: target.workId, detailWorkId: workId, revision: target.revision, platformWorkKeys, remove: true },
+        owner: ownerKey, body: { workId: target.workId, detailWorkId: platformWorkKeys.length ? workId : undefined, revision: target.revision, platformWorkKeys, remove: true },
       });
       if (deletion) change(deletion);
       else refresh();

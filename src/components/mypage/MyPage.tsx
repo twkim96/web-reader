@@ -96,10 +96,11 @@ const wishlistSorts = [['saved', '최근 담은 순'], ...catalogSorts] as const
 const recommendationSorts = [['recommended', '추천순'], ...catalogSorts] as const;
 type CatalogSort = typeof catalogSorts[number][0];
 const compareKoreanText = new Intl.Collator('ko').compare;
+const metadataFirst = (a: DiscoveryBook, b: DiscoveryBook) => Number(!!a.aiOnly) - Number(!!b.aiOnly);
 const bookOrder: Record<CatalogSort, (a: DiscoveryBook, b: DiscoveryBook) => number> = {
-  title: (a, b) => compareKoreanText(a.title, b.title),
-  popular: (a, b) => (b.popularity ?? -1) - (a.popularity ?? -1) || compareKoreanText(a.title, b.title),
-  views: (a, b) => (b.sourceCount ?? -1) - (a.sourceCount ?? -1) || compareKoreanText(a.title, b.title),
+  title: (a, b) => metadataFirst(a, b) || compareKoreanText(a.title, b.title),
+  popular: (a, b) => metadataFirst(a, b) || (b.popularity ?? -1) - (a.popularity ?? -1) || compareKoreanText(a.title, b.title),
+  views: (a, b) => metadataFirst(a, b) || (b.sourceCount ?? -1) - (a.sourceCount ?? -1) || compareKoreanText(a.title, b.title),
 };
 const sourceCountFormat = new Intl.NumberFormat('ko', { notation: 'compact', maximumFractionDigits: 1 });
 type DiscoveryList = {
@@ -381,9 +382,13 @@ export function MyPage(props: Props) {
     }).sort((a, b) => b.position.lastRead - a.position.lastRead);
   }, [books, bookmarkProgress, formatBookTitle, showDeviceReadBooks]);
   const wishlist = useAccountWishlist(ownerKey, needsWishlist);
-  const { entries: wishlistEntries, loading: wishlistLoading } = wishlist;
-  const dashboardWishlist = useMemo(() => wishlistLoading ? undefined : wishlistEntries.map(({ book }) => book), [wishlistEntries, wishlistLoading]);
   const groupedCatalog = catalog ? getGroupedBookDiscovery(catalog) : null;
+  const wishlistLoading = wishlist.loading;
+  const wishlistEntries = useMemo(() => wishlist.entries.map(entry => {
+    const fresh = entry.book.aiOnly && groupedCatalog?.byId.get(entry.book.id);
+    return fresh && fresh.id === entry.book.id ? { ...entry, book: fresh } : entry;
+  }), [groupedCatalog, wishlist.entries]);
+  const dashboardWishlist = useMemo(() => wishlistLoading ? undefined : wishlistEntries.map(({ book }) => book), [wishlistEntries, wishlistLoading]);
   const recommendationRanker = useMemo(() => catalog ? { ownerKey, rank: createRecommendationRanker(catalog, (recommendationSeed + Math.imul(draw, 0x9e3779b1)) >>> 0) } : null,
     [catalog, ownerKey, recommendationSeed, draw]);
   // A redraw is deferred on slower devices. Keep the last row visible until its
@@ -396,8 +401,10 @@ export function MyPage(props: Props) {
   const rememberRecommendations = useCallback((books: readonly DiscoveryBook[]) => {
     if (catalog) setRecommended({ ownerKey, draw, catalog, books });
   }, [catalog, ownerKey, draw]);
-  const readBookDetailId = (book: ReadBook) =>
-    groupedCatalog && book.platformWorkKeys?.length ? resolveReadBookDiscovery(groupedCatalog, book).book?.id ?? null : null;
+  const readBookDetailId = (book: ReadBook) => {
+    const resolved = groupedCatalog && resolveReadBookDiscovery(groupedCatalog, book).book;
+    return resolved && (resolved.aiOnly || book.platformWorkKeys?.length) ? resolved.id : null;
+  };
   const reviews = useMyPageReviews(ownerKey, signedIn && tab === 'read' && !bookId);
   const applyDiscoverySearch = useCallback((search: DiscoverySearch) => {
     setQuery(search.query);
@@ -506,7 +513,8 @@ export function MyPage(props: Props) {
     && (wishlist.savedIds.has(bookId) || (detailBook !== undefined && wishlist.savedIds.has(detailBook.id)));
   const catalogLoading = !catalog && !catalogError;
   const hasWishlistForRecommendations = props.showRecommendedBooks && wishlistEntries.length > 0;
-  const needsCatalog = Boolean(bookId) || tab === 'discover' || (signedIn && tab === 'read')
+  const needsCatalog = ((showOverview || tab === 'wishlist') && wishlist.entries.some(entry => entry.book.aiOnly))
+    || Boolean(bookId) || tab === 'discover' || (signedIn && tab === 'read')
     || (showOverview && (signedIn || hasWishlistForRecommendations)) || (showRecommendationList && props.showRecommendedBooks);
   useEffect(() => {
     if (!needsCatalog || catalog) return;
@@ -603,7 +611,7 @@ export function MyPage(props: Props) {
     const demoted: DiscoveryBook[] = [];
     for (const book of books) {
       if (excluded.size && book.aiSlots?.some(id => excluded.has(id))) continue;
-      if (!matchesQuery(book) || (source && !book.platforms.some((platform) => platform.id === source))
+      if (!matchesQuery(book) || (source && !(book.aiOnly ? source === 'general' : book.platforms.some((platform) => platform.id === source)))
         || (genre && book.genre !== genre)) continue;
       if (!slotSearch) {
         filtered.push(book);
@@ -645,9 +653,9 @@ export function MyPage(props: Props) {
   }, [bookId, catalog, discovering, discoveryResults.length]);
   const wishlistResults = useMemo(() => {
     if (tab !== 'wishlist' || bookId) return [];
-    if (wishlistSort === 'saved') return [...wishlist.entries].sort((a, b) => b.addedAt - a.addedAt).map(({ book }) => book);
-    return wishlist.entries.map(({ book }) => book).sort(bookOrder[wishlistSort]);
-  }, [bookId, tab, wishlist.entries, wishlistSort]);
+    if (wishlistSort === 'saved') return [...wishlistEntries].sort((a, b) => b.addedAt - a.addedAt).map(({ book }) => book);
+    return wishlistEntries.map(({ book }) => book).sort(bookOrder[wishlistSort]);
+  }, [bookId, tab, wishlistEntries, wishlistSort]);
   const results = discovering ? discoveryResults : wishlistResults;
   const addTag = (name: string, clearQuery = tagMode, focus = true) => {
     if (!name) return;
@@ -795,7 +803,7 @@ export function MyPage(props: Props) {
         <BookCover url={book.coverUrl} identity={book.id} title={book.title} coverLoading={deferCover ? 'direct-with-proxy-fallback' : undefined} />
         <div className="min-w-0 flex-1">
           <h3 className="line-clamp-2 text-sm font-semibold leading-6 group-hover:text-accent-500">{book.title}</h3>
-          <div className="mt-1 flex flex-wrap gap-x-2 text-[11px] leading-5 opacity-50">{book.author && <span>{book.author}</span>}{book.genre && <span>{book.genre}</span>}{[...new Set(book.platforms.map(({ label }) => label))].map((label) => <span key={label}>{label}</span>)}{book.sourceCount !== null && <span>{sourceCountFormat.format(book.sourceCount)} 조회·다운로드</span>}</div>
+          <div className="mt-1 flex flex-wrap gap-x-2 text-[11px] leading-5 opacity-50">{book.author && <span>{book.author}</span>}{book.genre && <span>{book.genre}</span>}{book.aiOnly && <span>일반도서</span>}{[...new Set(book.platforms.map(({ label }) => label))].map((label) => <span key={label}>{label}</span>)}{book.sourceCount !== null && <span>{sourceCountFormat.format(book.sourceCount)} 조회·다운로드</span>}</div>
           {previewTags.length > 0 && (
             <div className="mt-1 flex items-center gap-1 text-[11px]">
             <p className="truncate">

@@ -487,6 +487,39 @@ test('home keeps a saved recommendation in place until leaving My Page', async (
   await expect(cards.first()).toHaveAccessibleName('다른 회귀 도서');
 });
 
+test('discovery keeps linked books first and upgrades a saved AI-only title on the next release', async ({ page }) => {
+  let upgraded = false;
+  await page.route('**/catalog/discovery.v1.json', route => route.fulfill({ json: {
+    schemaVersion: 1, generation: upgraded ? 'linked' : 'ai', genres: [], tags: [],
+    tagSlots: {
+      version: 'ai-only', searchRulesVersion: 2, slots: [['무대', 1, true]],
+      values: [[0, '추리물', [], []]],
+    },
+    books: [
+      ['first', '가나다', null, upgraded ? [['general', 'https://example.test/1']] : [], null, [], null, null],
+      ['last', '하늘', null, [['general', 'https://example.test/2']], null, [], null, null],
+    ],
+    aiSlots: [[], [0]], aiSecondary: [[0], null],
+  } }));
+  await page.goto('/#mypage/discover');
+  const articles = page.getByRole('region', { name: '도서 목록', exact: true }).locator('article');
+  const sort = page.getByRole('combobox', { name: '도서 정렬' });
+  for (const value of ['popular', 'views', 'title']) {
+    await sort.selectOption(value);
+    await expect(articles.first()).toContainText('하늘');
+  }
+  await expect(articles.last()).toContainText('일반도서');
+  await expect(articles.last()).toContainText('추리물');
+  await page.getByRole('button', { name: '가나다 위시리스트 추가' }).click();
+  await expect(page.getByRole('button', { name: '가나다 위시리스트 제거' })).toBeVisible();
+  upgraded = true;
+  await page.reload();
+  await expect(articles.first()).toContainText('가나다');
+  await expect(page.getByRole('button', { name: '가나다 위시리스트 제거' })).toBeVisible();
+  await articles.first().getByRole('link').click();
+  await expect(page.getByRole('link', { name: '일반도서' })).toHaveAttribute('href', 'https://example.test/1');
+});
+
 test('mobile book detail scrolls related covers and opens a material match from the same catalog', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   let catalogRequests = 0;

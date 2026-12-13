@@ -337,6 +337,24 @@ class PublicBookCatalogPublisherTests(unittest.TestCase):
             resolve_genre=self.resolve_genre,
         )
 
+    def test_ai_only_publishing_requires_approved_tags_and_preserves_id_on_upgrade(self):
+        aliases = []
+        slots = {"primary": [0], "secondary": [1]}
+        PUBLISHER.add_ai_titles(aliases, {"개미": "개미", "제외": "제외", "보류": "보류"},
+                                {"개미": slots, "보류": slots}, {"보류"}, "2026-12-14", "1.3.4")
+        self.assertEqual([a["titleKey"] for a in aliases], ["개미"])
+        self.assertEqual(aliases[0]["platforms"], [])
+        docs, manifest, _ = build_catalog_documents(
+            self.connection, aliases, published_at="now", normalizer_version="1.3.4",
+            excluded_alias_collisions=0, resolve_genre=self.resolve_genre,
+            tag_slots=TAG_SLOTS_PAYLOAD, ai_slots_by_title={"개미": slots})
+        index = build_discovery(aliases, docs, manifest, tag_slots=TAG_SLOTS_PAYLOAD, ai_slots=[[0]])
+        self.assertEqual(index["books"][0][:4], ["개미", "개미", None, []])
+        self.assertEqual(index["aiSecondary"], [[1]])
+        aliases[0].update(displayTitle="개미 1", platforms=[{"platform": "general", "url": "https://example.test/1"}])
+        PUBLISHER.stable_work_ids(aliases, {}, {"개미"})
+        self.assertEqual(aliases[0]["titleKey"], "개미")
+
     def test_general_product_is_public_only_and_has_no_view_rank(self):
         url = "https://www.yes24.com/product/goods/123"
         product = {"title": "서점 도서", "isbn": "9781234567890", "author": "작가",

@@ -138,7 +138,7 @@
 
 ## 카탈로그·표지의 남은 운영 확인
 
-- [일반도서](operations/book-metadata-publishing.md#일반도서-서점-정보)는 실제 로그인 환경에서 서재와 도서 탭의 동일 작품 연결, 평가와 독서 기록 복원을 확인합니다. 원본 정보가 달라 보류한 서점 판본 5건은 파일체크에서 재확인한 뒤 반영합니다.
+- [일반도서](operations/book-metadata-publishing.md#일반도서-서점-정보)는 실제 로그인 환경에서 AI 태그만 있는 작품의 평가 저장, 정식 정보 추가 후 서재와 도서 탭의 동일 작품 연결, 평가와 독서 기록 복원을 확인합니다. 원본 정보가 달라 보류한 서점 판본 5건은 파일체크에서 재확인한 뒤 반영합니다.
 
 - [1.8.14 남은 기기 게이트](updates/update_1.8.14.md#남은-실제-기기-게이트)의 모바일/PWA 재실행·완전 offline 및 다음 generation의 게시 중 단절/manifest rollback이 남아 있습니다. [1.8.15](updates/update_1.8.15.md)의 public 요청·저장/delta·배포 확인은 당시 완료 기록이 있습니다.
 - 다음 작업: 실제 모바일/PWA에서 정보창 요청·표시와 cached second load/offline을 확인합니다. 다음 실제 카탈로그 변경 때 immutable generation 전환·게시 단절·직전 manifest 복귀를 검증합니다. [1.8.29](updates/update_1.8.29.md)/[1.8.30](updates/update_1.8.30.md)의 TXT·fallback 표지가 성공한 도서 열기→서재 복귀 뒤 로컬 캐시에서 유지되는지 확인합니다.

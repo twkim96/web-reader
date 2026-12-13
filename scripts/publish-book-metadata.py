@@ -11,6 +11,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import sqlite3
 import sys
 import tempfile
@@ -130,7 +131,6 @@ def require_schema(
 
 
 def alias_text(value: str) -> str:
-    import re
     import unicodedata
 
     normalized = unicodedata.normalize("NFC", value).lower()
@@ -173,7 +173,7 @@ def build_documents(
     connection: sqlite3.Connection,
     published_at: str,
     normalizer_version: str,
-    editions=(), products=None,
+    editions=(), products=None, ai_candidates=None,
 ) -> tuple[list[dict[str, Any]], int]:
     if not normalizer_version:
         raise ValueError("normalizer version must not be empty")
@@ -203,6 +203,11 @@ def build_documents(
         if key in titles:
             platforms[key] = [product]
             titles[key] = {"display_title": product["title"]}
+
+    if ai_candidates is not None:
+        for key, title in titles.items():
+            if key not in platforms:
+                ai_candidates[key] = title["display_title"]
 
     aliases: dict[str, set[str]] = {title_key: set() for title_key in platforms}
     for title_key, title in titles.items():
@@ -246,6 +251,58 @@ def build_documents(
         if len(matches) == 1
     ]
     return documents, collisions
+
+
+def ai_work_id(key):
+    return "ai-" + hashlib.sha256(key.encode()).hexdigest()
+
+
+def stable_work_ids(aliases, products, previous_ids):
+    """Keep old review and wishlist IDs when an AI-only entry gains a provider."""
+    remapped = {}
+    original_keys = {alias["titleKey"] for alias in aliases}
+    for alias in aliases:
+        key = alias["titleKey"]
+        links = alias["platforms"]
+        opaque = ai_work_id(key)
+        if opaque in previous_ids:
+            remapped[key] = opaque
+        elif key not in previous_ids and key != alias_text(alias["displayTitle"]):
+            if not links:
+                remapped[key] = opaque
+            elif links[0]["platform"] == "general":
+                remapped[key] = "isbn" + products[links[0]["url"]]["isbn"]
+        alias["titleKey"] = remapped.get(key, key)
+    keys = {alias["titleKey"] for alias in aliases}
+    if len(keys) != len(original_keys):
+        raise ValueError("ambiguous public book identifier")
+    return remapped
+
+
+def add_ai_titles(aliases, candidates, assignments, held, published_at, version):
+    """Add approved title-only works without disrupting existing alias bindings."""
+    occupied = {alias["documentId"] for alias in aliases}
+    pending = {}
+    for key, raw_title in candidates.items():
+        slots = assignments.get(key)
+        if key in held or not slots or not (slots["primary"] or slots["secondary"]):
+            continue
+        title = re.sub(r"\s*@.*$|\.(?:txt|epub|pdf|cbz|zip|7z)$", "", raw_title or "", flags=re.I).strip()
+        if not title or re.search(r"[\x00-\x1f/\\]|https?:|www\.", title, re.I):
+            continue
+        if title.endswith(":") and re.fullmatch(r"외전[0-9]+[가-힣]+", key):
+            title += " 외전 " + re.search(r"[0-9]+", key).group()
+        for name in sorted({title, key}):
+            digest = alias_id(name)
+            if not digest or digest in occupied:
+                continue
+            pending.setdefault(digest, {})[key] = {
+                "schemaVersion": 1, "titleKey": key, "displayTitle": title, "documentId": digest,
+                "normalizerVersion": version, "publishedAt": published_at, "platforms": [],
+            }
+    for matches in pending.values():
+        if len(matches) == 1:
+            aliases.append(next(iter(matches.values())))
 
 
 def bucket_documents(
@@ -581,25 +638,30 @@ def main() -> int:
         connection.execute("BEGIN")
         require_schema(connection, include_catalog=not args.skip_catalog)
         editions = list(current_editions(connection, args.database, args.normalizer_version))
+        existing = {r[0] for r in connection.execute(
+            "SELECT title_key FROM catalog_platform_stats WHERE status='ok' AND platform IN ('series','kakao','novelpia')"
+        )} if editions else set()
         if args.refresh_general:
             if args.apply or not editions:
                 raise ValueError("refresh requires confirmed editions and cannot publish")
-            existing = {r[0] for r in connection.execute(
-                "SELECT title_key FROM catalog_platform_stats WHERE status='ok' AND platform IN ('series','kakao','novelpia')"
-            )}
             refreshed = refresh_products(editions, existing)
             write_atomic(PRODUCTS, (json.dumps(refreshed, ensure_ascii=False, sort_keys=True, indent=2) + "\n").encode())
             return 0
         products = json.loads(PRODUCTS.read_text(encoding="utf-8"))
+        ai_candidates = {}
+        # Only fetch newly confirmed ISBNs. Existing snapshots stay reproducible.
+        missing = [entry for entry in editions if products.get(entry[1], {}).get("isbn") != entry[2]]
+        if missing:
+            products.update(refresh_products(missing, existing))
         aliases, collision_count = build_documents(
             connection,
             published_at,
-            args.normalizer_version, editions, products,
+            args.normalizer_version, editions, products, ai_candidates,
         )
         link_holds = set()
         provider_holds = set()
         exclusion_counts = {}
-        title_keys = sorted({str(alias["titleKey"]) for alias in aliases})
+        title_keys = sorted({str(alias["titleKey"]) for alias in aliases}.union(ai_candidates))
         slots_export = load_tag_slots_export(
             args.database, title_keys, slots_database=args.slots_database,
             source_conn=connection, link_holds=link_holds, provider_holds=provider_holds,
@@ -616,17 +678,15 @@ def main() -> int:
                 if not alias["platforms"]:
                     link_holds.add(key)
         aliases = [a for a in aliases if a["titleKey"] not in link_holds]
-        # Use only public identifiers in the discovery asset. A local core
-        # title can contain annotations absent from the bookstore title.
-        public_keys = {}
-        for alias in aliases:
-            row = alias["platforms"][0]
-            key = alias["titleKey"]
-            if row["platform"] == "general" and key != alias_text(row["title"]):
-                public_keys[key] = "isbn" + products[row["url"]]["isbn"]
-                alias["titleKey"] = public_keys[key]
-        if len(set(public_keys.values())) != len(public_keys) or set(public_keys.values()).intersection(title_keys):
-            raise ValueError("ambiguous public book identifier")
+        assignments = {}
+        if slots_export is not None:
+            if len(title_keys) != len(slots_export[1]):
+                raise ValueError("AI slot count does not match title count")
+            assignments = dict(zip(title_keys, slots_export[1]))
+            add_ai_titles(aliases, ai_candidates, assignments, link_holds, published_at, args.normalizer_version)
+        previous_path = Path(__file__).resolve().parents[1] / "public/catalog/discovery.v1.json"
+        previous_ids = {row[0] for row in json.loads(previous_path.read_bytes())["books"]}
+        public_keys = stable_work_ids(aliases, products, previous_ids)
         documents = bucket_documents(
             aliases, published_at=published_at, normalizer_version=args.normalizer_version,
         )
@@ -640,13 +700,10 @@ def main() -> int:
             conflicts = 0
             exported_ai_slots = ai_slots_by_title = None
             if slots_export is not None:
-                if len(title_keys) != len(slots_export[1]):
-                    raise ValueError("AI slot count does not match title count")
-                ai_slots_by_title = dict(zip(title_keys, slots_export[1]))
-                for key in link_holds:
-                    ai_slots_by_title.pop(key, None)
+                published_keys = {alias["titleKey"] for alias in aliases}
                 ai_slots_by_title = dict(sorted(
-                    (public_keys.get(key, key), value) for key, value in ai_slots_by_title.items()
+                    (public_keys.get(key, key), value) for key, value in assignments.items()
+                    if public_keys.get(key, key) in published_keys
                 ))
                 conflicts = reconcile_work_tags(aliases, ai_slots_by_title)
                 exported_ai_slots = list(ai_slots_by_title.values())
@@ -687,6 +744,7 @@ def main() -> int:
         "normalizerVersion": args.normalizer_version,
         "excludedAliasCollisions": collision_count,
         "aliases": len(aliases),
+        "aiOnlyTitles": len({a["titleKey"] for a in aliases if not a["platforms"]}),
         "withheldTitles": len(link_holds),
         "aiExclusions": exclusion_counts,
         "withheldProviderLinks": len(provider_holds),

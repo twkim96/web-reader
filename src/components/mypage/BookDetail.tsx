@@ -316,7 +316,7 @@ export function BookDetail({ bookId, discovery, readBook, ownerKey, sharedDrive,
           <div className="w-20 shrink-0 sm:w-28"><BookCover url={cover} identity={lookupId} title={title} large coverLoading="direct-with-proxy-fallback" /></div>
           <div className="min-w-0 flex-1">
             <div className="mb-1 flex min-h-5 items-center justify-between gap-2">
-              <div className="min-w-0 break-words text-xs font-semibold text-accent-500">{discovery?.genre}</div>
+              <div className="min-w-0 break-words text-xs font-semibold text-accent-500">{discovery?.aiOnly ? '일반도서' : discovery?.genre}</div>
               <div className="flex shrink-0 items-center gap-2.5">
                 {personal.hasRead && <span role="img" aria-label="읽은 기록 있음" title="읽은 기록 있음" className="text-accent-500"><Check size={18} aria-hidden="true" /></span>}
                 {driveImport.button}

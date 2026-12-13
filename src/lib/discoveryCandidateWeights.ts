@@ -8,7 +8,7 @@ const maximumPlatformBonus = 0.2;
 
 export function weightDiscoveryPlatformMix(candidates: readonly ScoredDiscoveryBook[]): ScoredDiscoveryBook[] | null {
   const counts = new Map<PublicBookPlatformId, number>();
-  const choices = candidates.map(([book]) => [...new Set(book.platforms.map(({ id }) => id))]);
+  const choices = candidates.map(([book]) => book.aiOnly ? ['general' as const] : [...new Set(book.platforms.map(({ id }) => id))]);
   for (const platforms of choices) {
     for (const platform of platforms) {
       // Each work contributes one vote, split among its available platforms.

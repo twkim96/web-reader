@@ -555,6 +555,7 @@ export const BookInfoModal: React.FC<Props> = ({
                 <p role="status" className="app-menu-secondary py-2 text-xs">플랫폼 정보를 확인하는 중…</p>
               ) : metadataState === 'ready' && metadata ? (
                 <div data-book-platform-metadata="true" className="mt-2 grid gap-1.5">
+                  {!metadata.platforms.length && <span className="text-sm">일반도서</span>}
                   {metadata.platforms.map((platform) => (
                     <a
                       key={platform.platform}

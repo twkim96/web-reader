@@ -15,7 +15,7 @@ import {
 const minimumPopularity = 4_300;
 // Bookstores have no comparable view/download metric.
 const eligibleForRecommendation = (book: DiscoveryBook) => book.popularity === null
-  ? book.platforms.some(platform => platform.id === 'general')
+  ? book.aiOnly || book.platforms.some(platform => platform.id === 'general')
   : book.popularity >= minimumPopularity;
 const maximumRecommendationCandidates = 50;
 const minimumRelativeScore = 0.8;
