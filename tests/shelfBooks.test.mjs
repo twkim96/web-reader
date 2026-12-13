@@ -476,3 +476,39 @@ test('shelf filters, counts, and tag search unify AI slots with platform tags wi
   assert.equal(genreSuggestion.shelfTitleCount, booksWithGenreTag.length);
   assert.equal(getShelfPopularTags(prepared, snapshot).some(({ label }) => label === '판타지'), false);
 });
+
+test('edition candidates use parsed titles and isolate decisions by owner, direction and file revision', async t => {
+  const { editionSources, rememberTransfer } = await import('../src/lib/editionTransfer.ts');
+  const storage = new Map();
+  const previous = globalThis.localStorage;
+  globalThis.localStorage = { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) };
+  t.after(() => { if (previous) globalThis.localStorage = previous; else delete globalThis.localStorage; });
+  const original = book('a', '외신이 필요해요 1-478.txt');
+  const later = { ...book('b', '외신이 필요해요 1-499 외전 완.epub'), md5Checksum: 'first' };
+  const library = [original, later, book('c', '외신은 필요해요.txt'), book('d', '다른 책.txt')];
+  const progress = Object.fromEntries(library.map(({ id }) => [id, { lastRead: 1, cfi: 'old-position' }]));
+  const sources = (target = later, manual = false, owner = 'local') => editionSources(owner, target, library, progress, manual);
+  assert.deepEqual(sources().map(item => item.book.id), ['a', 'c']);
+  const { key } = sources()[0];
+  for (const decision of ['declined', 'imported']) {
+    rememberTransfer(key, decision);
+    assert.equal(sources().some(item => item.key === key), false);
+    assert.equal(sources(later, true)[0].key, key);
+  }
+  rememberTransfer(key, 'unmatched');
+  assert.equal(sources(later, true).some(item => item.key === key), false);
+  assert.equal(sources({ ...later, md5Checksum: 'second' })[0].book.id, 'a');
+  assert.equal(sources(later, false, 'other')[0].book.id, 'a');
+  assert.equal(sources(original)[0].book.id, 'b');
+});
+
+test('edition matching aligns a sentence inside edited text and detects repeated passages', async () => {
+  const { compactText, passageAt, passageHits } = await import('../src/lib/editionTransfer.ts');
+  const story = '오랜 여행이 끝나자 일행은 모두 고향으로 돌아왔다. 붉은 지붕 아래에 앉아 있던 소년이 일어섰다. 달빛이 창문에 비치자 잊었던 기억들이 밀려왔다.';
+  const passage = passageAt(story, story.indexOf('소년'));
+  const edited = compactText('새 서문. ' + story.replace('기억들이', '기억이').replace('붉은 지붕', '붉은지붕'));
+  assert.equal(passageHits(edited, passage)[0].offset, edited.indexOf('소년'));
+  assert.equal(passageHits(compactText(story.repeat(2)), passage).length, 2);
+  assert.deepEqual(passageHits(compactText('전혀 다른 이야기입니다.'.repeat(20)), passage), []);
+  assert.equal(passageAt('짧은 제목', 1), null);
+});

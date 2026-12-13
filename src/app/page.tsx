@@ -1,6 +1,7 @@
 // src/app/page.tsx
 'use client';
 
+import type { EditionSource } from '../lib/editionTransfer';
 import React, { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from 'react';
 import { auth } from '../lib/firebase';
 import { signOut, User as FirebaseUser } from 'firebase/auth';
@@ -116,6 +117,7 @@ export default function Page() {
     getCurrentDriveSessionId,
     revokeToken,
   } = useGoogleDriveToken();
+  const [editionRequest, setEditionRequest] = useState<EditionSource>();
   const [activeBook, setActiveBook] = useState<Book | null>(null);
   const [syncReviewOpen, setSyncReviewOpen] = useState(false);
   const [readerReopen, setReaderReopen] = useState<{ ownerKey: string; bookId: string; version: string }>();
@@ -809,7 +811,7 @@ export default function Page() {
     if (!ownerRuntime.isCurrent(owner)) return;
   }, []);
 
-  const handleOpenBook = useCallback((book: Book) => {
+  const handleOpenBook = useCallback((book: Book, request?: EditionSource) => {
     const limitError = getBookOpenLimitError(book.name, book.mimeType, book.size);
     if (limitError) {
       alert(limitError);
@@ -818,13 +820,14 @@ export default function Page() {
     if (settings.autoOpenLastBook) {
       saveLastReaderSession(book.id, progress[book.id]?.progressPercent);
     }
+    setEditionRequest(request);
     setActiveBook(book);
     setView('reader');
     return true;
   }, [progress, settings.autoOpenLastBook]);
 
-  const handleShelfOpen = useCallback((book: Book, position?: ShelfListReturn) => {
-    if (handleOpenBook(book)) shelfListReturn.current = position;
+  const handleShelfOpen = useCallback((book: Book, position?: ShelfListReturn, request?: EditionSource) => {
+    if (handleOpenBook(book, request)) shelfListReturn.current = position;
   }, [handleOpenBook]);
 
   const handleReaderBack = useCallback(() => {
@@ -893,6 +896,7 @@ export default function Page() {
     }
 
     document.documentElement.dataset.lastReaderAutoOpen = `opening:${lastBook.id}`;
+    setEditionRequest(undefined);
     setActiveBook(lastBook);
     setView('reader');
   }, [books, driveRefreshPending, isLibraryBootstrapReady, settings.autoOpenLastBook, view]);
@@ -1023,6 +1027,9 @@ export default function Page() {
         <EpubReader
           key={`${activeOwnerKey}:${activeBook.id}:${readerVersion}`}
           book={activeBook}
+          libraryBooks={books}
+          libraryProgress={shelfProgress}
+          editionRequest={editionRequest}
           ownerKey={activeOwnerKey}
           annotationSyncDeviceId={user ? deviceId.current : undefined}
           readingStatsDeviceId={deviceId.current}

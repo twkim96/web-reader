@@ -33,7 +33,11 @@ import { useShelfBookCover } from './useShelfBookCovers';
 import { GeneratedBookCover } from './GeneratedBookCover';
 import { MenuSheetHeader } from '../MenuSheetHeader';
 
+import type { EditionSource } from '../../lib/editionTransfer';
+
 type Props = {
+  editions?: EditionSource[];
+  onEdition?: (source: EditionSource) => void;
   book: Book;
   ownerKey: OwnerKey;
   progress?: UserProgress;
@@ -102,6 +106,8 @@ export const BookInfoModal: React.FC<Props> = ({
   showManagementActions = true,
   canDeleteLocalCopy = false,
   onOpen,
+  editions,
+  onEdition,
   onDelete,
   onDeleteLocalCopy,
   onCatalogRefresh,
@@ -244,6 +250,7 @@ export const BookInfoModal: React.FC<Props> = ({
       captureNode = source.cloneNode(true) as HTMLElement;
       // Header controls are UI, not part of the reading proof image.
       captureNode.querySelector('[data-book-info-actions]')?.remove();
+      captureNode.querySelector('[data-edition-actions]')?.remove();
       const cover = source.querySelector<HTMLImageElement>('[data-book-info-cover]');
       const coverFrame = captureNode.querySelector<HTMLElement>('[data-book-info-cover-frame]');
       if (cover && coverFrame) {
@@ -504,6 +511,19 @@ export const BookInfoModal: React.FC<Props> = ({
               </div>
             </div>
 
+            {!!editions?.length && onEdition && (
+              <section data-edition-actions className="mt-4 space-y-2">
+                <h4 className="text-sm font-bold">읽기 위치 가져오기</h4>
+                {editions.map(source => (
+                  <button key={source.key} type="button" disabled={isDeleting || capturing}
+                    className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl bg-current/5 px-3 py-2 text-left text-xs hover:bg-current/10"
+                    onClick={() => onEdition(source)}>
+                    <span className="break-all">{source.book.name}</span>
+                    <span className="shrink-0 font-semibold text-accent-500">{source.position.progressPercent.toFixed(1)}% 가져오기</span>
+                  </button>
+                ))}
+              </section>
+            )}
             <div className="mt-5 space-y-1 text-xs leading-relaxed">
               <p className="flex flex-wrap items-baseline gap-x-2 font-medium">
                 <span><span className="sr-only">파일 형식 </span>{getBookFormatLabel(book)}</span>

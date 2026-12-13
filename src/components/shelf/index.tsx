@@ -16,6 +16,7 @@ import { BookCard } from './BookCard';
 import { EmptyState } from './EmptyState';
 import { CloudSyncStatus, FileUploader, FileUploaderHandle } from './FileUploader';
 import { ImportBookModal } from './ImportBookModal';
+import { editionSources, type EditionSource } from '../../lib/editionTransfer';
 import { BookInfoModal } from './BookInfoModal';
 import { formatOptions, sourceOptions, sortOptions, ShelfFilterModal } from './ShelfFilterModal';
 import { useFilteredBooks, usePreparedShelfBooks } from './useFilteredBooks';
@@ -60,7 +61,7 @@ interface ShelfProps {
   driveCacheKey: string | null;
   settings: ViewerSettings;
   onUpdateSettings: (s: Partial<ViewerSettings>) => void;
-  onOpen: (book: Book, position?: ShelfListReturn) => void;
+  onOpen: (book: Book, position?: ShelfListReturn, request?: EditionSource) => void;
   onRefresh: () => void;
   onLogout: () => void;
   onLogin: () => void; 
@@ -666,6 +667,11 @@ export const Shelf: React.FC<ShelfProps> = ({
           book={selectedBookInfo}
           ownerKey={ownerKey}
           progress={progress[selectedBookInfo.id]}
+          editions={editionSources(ownerKey, selectedBookInfo, books, progress, true)}
+          onEdition={(source) => {
+            setSelectedBookInfo(null);
+            onOpen(selectedBookInfo, undefined, source);
+          }}
           isDownloaded={isOfflineMode || offlineIds.has(selectedBookInfo.id)}
           isOfflineMode={isOfflineMode}
           canDeleteLocalCopy={

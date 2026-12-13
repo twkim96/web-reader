@@ -9,6 +9,7 @@ import {
   RemoteProgressAdoptionResult,
   RemoteProgressUpdate,
   SaveProgressOptions,
+  UserProgress,
   ViewerSettings,
 } from '../types';
 import {
@@ -76,7 +77,13 @@ import { BookInfoModal } from './shelf/BookInfoModal';
 import { loadBookMetadataFromLocalV5 } from '../lib/localDBV5';
 import type { ManualBookmarkMutation } from '../lib/bookmarkSyncPolicy';
 
+import { EditionDialog, EditionSearch, type EditionMatch } from './reader/EditionTransfer';
+import { editionSources, type EditionSource } from '../lib/editionTransfer';
+
 interface EpubReaderProps {
+  libraryBooks: Book[];
+  libraryProgress: Record<string, UserProgress>;
+  editionRequest?: EditionSource;
   book: Book;
   ownerKey: OwnerKey;
   annotationSyncDeviceId?: string;
@@ -219,6 +226,9 @@ const releasePointerCaptureSafely = (element: HTMLElement, pointerId: number) =>
 
 const EpubReaderInner: React.FC<EpubReaderProps> = ({
   book,
+  libraryBooks,
+  libraryProgress,
+  editionRequest,
   ownerKey,
   annotationSyncDeviceId,
   readingStatsDeviceId,
@@ -376,6 +386,8 @@ const EpubReaderInner: React.FC<EpubReaderProps> = ({
   const registerAutoReadClose = useCallback((close: (() => void) | null) => {
     autoReadCloseRef.current = close;
   }, []);
+  const [editionSearch, setEditionSearch] = React.useState(editionRequest);
+  const [editionMatch, setEditionMatch] = React.useState<EditionMatch | null>(null);
   const [showBookInfo, setShowBookInfo] = React.useState(false);
   const [bookInfoDownloaded, setBookInfoDownloaded] = React.useState(
     isOfflineMode || book.source === 'local',
@@ -390,6 +402,7 @@ const EpubReaderInner: React.FC<EpubReaderProps> = ({
     || chrome.showSearchModal
     || chrome.showJumpInput
     || showBookInfo
+    || editionMatch !== null
     || autoReadContent !== null
     || editingAnnotationId !== null
     || interactionBlocked;
@@ -635,7 +648,7 @@ const EpubReaderInner: React.FC<EpubReaderProps> = ({
 
   useLayoutEffect(() => {
     registerTransientPanelCloser(
-      translation
+      editionMatch ? () => setEditionMatch(null) : translation
         ? closeTranslation
         : autoReadContent
           ? () => autoReadCloseRef.current?.()
@@ -646,7 +659,7 @@ const EpubReaderInner: React.FC<EpubReaderProps> = ({
           : null,
     );
     return () => registerTransientPanelCloser(null);
-  }, [autoReadContent, closeTranslation, registerTransientPanelCloser, showBookInfo, translation, tts.state.mode, tts.stop]);
+  }, [autoReadContent, closeTranslation, editionMatch, registerTransientPanelCloser, showBookInfo, translation, tts.state.mode, tts.stop]);
 
   const openAutoRead = useCallback(() => {
     const view = viewRef.current;
@@ -1946,6 +1959,20 @@ const EpubReaderInner: React.FC<EpubReaderProps> = ({
         onProgressSliderCancel={cancelSliderPreview}
       />
 
+      {isLoaded && !isFixedLayout && currentCfi && (
+        <EditionSearch target={book} books={libraryBooks} progress={libraryProgress} owner={ownerKey}
+          request={editionSearch} viewRef={viewRef} notify={showSelectionFeedback}
+          onMatch={match => {
+            if (isReaderPanelOpen || isProvisionalNavigationActive() || tts.state.mode || syncRecoveryVisible) return;
+            if (editionSearch || isQuietResumeEligible()) setEditionMatch(match);
+          }} />
+      )}
+      {editionMatch && !syncConflict && !interactionBlocked && (
+        <EditionDialog match={editionMatch} theme={theme} onClose={() => setEditionMatch(null)}
+          onWarning={showSelectionFeedback}
+          onJump={() => isProvisionalNavigationActive() ? Promise.resolve(false) : performCfiJump(editionMatch.cfi)} />
+      )}
+
       {showBookInfo && (
         <BookInfoModal
           book={book}
@@ -1965,6 +1992,11 @@ const EpubReaderInner: React.FC<EpubReaderProps> = ({
           catalogState={readerCatalog.state}
           onCatalogRefresh={readerCatalog.retry}
           showManagementActions={false}
+          editions={editionSources(ownerKey, book, libraryBooks, libraryProgress, true)}
+          onEdition={source => {
+            setShowBookInfo(false);
+            setEditionSearch(source);
+          }}
           onClose={() => setShowBookInfo(false)}
         />
       )}
