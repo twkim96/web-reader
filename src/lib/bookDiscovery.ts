@@ -38,6 +38,7 @@ const platformLabels: Record<PublicBookPlatformId, string> = {
   series: '네이버 시리즈',
   kakao: '카카오페이지',
   novelpia: '노벨피아',
+  general: '일반도서',
 };
 
 const isObject = (value: unknown): value is Record<string, unknown> => (
@@ -60,7 +61,7 @@ const isDictionary = (value: unknown, max: number): value is string[] => (
   Array.isArray(value) && value.every((item) => isText(item, max)) && new Set(value).size === value.length
 );
 const isPlatformId = (value: unknown): value is PublicBookPlatformId => (
-  value === 'series' || value === 'kakao' || value === 'novelpia'
+  typeof value === 'string' && Object.hasOwn(platformLabels, value)
 );
 const invalidIndex = (): never => { throw new Error('Invalid discovery index'); };
 const synopsisHash = /^[0-9a-f]{64}$/;

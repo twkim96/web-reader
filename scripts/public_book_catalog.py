@@ -13,8 +13,8 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Optional, Sequence, Tuple
 
 
-PLATFORMS = ("series", "kakao", "novelpia")
-PLATFORM_BITS = {"series": 1, "kakao": 2, "novelpia": 4}
+PLATFORMS = ("series", "kakao", "novelpia", "general")
+PLATFORM_BITS = {"series": 1, "kakao": 2, "novelpia": 4, "general": 8}
 SOURCE_METRICS = {
     "series": "downloadCount",
     "kakao": "viewCount",
@@ -376,7 +376,7 @@ def build_catalog_documents(
     tag_labels = sorted(tag_title_counts)
     tag_ids = {label: index for index, label in enumerate(tag_labels)}
 
-    source_values: dict[str, list[int | float]] = {platform: [] for platform in PLATFORMS}
+    source_values: dict[str, list[int | float]] = {platform: [] for platform in SOURCE_METRICS}
     source_counts_by_title: dict[str, dict[str, int | float | None]] = {}
     for title_key, payload in title_payloads.items():
         by_platform = {
@@ -384,7 +384,7 @@ def build_catalog_documents(
             for platform in payload["platforms"]
         }
         counts: dict[str, int | float | None] = {}
-        for platform in PLATFORMS:
+        for platform in SOURCE_METRICS:
             row = by_platform.get(platform)
             value = row.get(SOURCE_METRICS[platform]) if row else None
             count = (
@@ -420,11 +420,11 @@ def build_catalog_documents(
         payload = title_payloads[title_key]
         platforms = {str(row["platform"]) for row in payload["platforms"]}
         counts = source_counts_by_title[title_key]
-        source_counts = [counts[platform] for platform in PLATFORMS]
+        source_counts = [counts[platform] for platform in SOURCE_METRICS]
         source_ranks = [
             source_rank_maps[platform].get(counts[platform])
             if counts[platform] is not None else None
-            for platform in PLATFORMS
+            for platform in SOURCE_METRICS
         ]
         present_ranks = [rank for rank in source_ranks if rank is not None]
         popularity_score = (

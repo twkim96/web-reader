@@ -1,6 +1,7 @@
 import { catalogHash } from './catalogHash.ts';
 import type { DocumentData, DocumentSnapshot } from 'firebase/firestore';
 import {
+  PUBLIC_BOOK_CATALOG_PLATFORM_BITS,
   stablePublicBookCatalogJson,
   type PublicBookCatalogRecord,
   type PublicBookCatalogSnapshot,
@@ -145,7 +146,8 @@ const rerank = (records: Map<number, PublicBookCatalogRecord>, activeIds: Set<nu
 const hasAuthoritativeBaseMetadata = (record: PublicBookCatalogRecord | undefined) => Boolean(
   record
   && (
-    record.canonicalGenreId !== null
+    record.platformMask === PUBLIC_BOOK_CATALOG_PLATFORM_BITS.general
+    || record.canonicalGenreId !== null
     || record.tagIds.length > 0
     || record.sourceCounts.some((count) => count !== null)
   )

@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any, Iterable
 from urllib.parse import quote
 
+from general_books import PRODUCTS, current_editions, refresh_products, select_products
 from public_book_catalog import (
     build_catalog_documents,
     load_genre_resolver,
@@ -53,6 +54,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="file_check 플랫폼 메타데이터를 Web Reader 공개 컬렉션에 게시합니다.",
     )
+    parser.add_argument("--refresh-general", action="store_true", help="서점 상품 정보를 갱신하고 게시 없이 종료")
     parser.add_argument("--database", type=Path, default=DEFAULT_DATABASE)
     parser.add_argument("--project", help="Firebase project id. --apply에서 필수")
     parser.add_argument("--collection", default="publicBookMetadataV1")
@@ -98,6 +100,7 @@ def open_readonly(path: Path) -> sqlite3.Connection:
     if not path.is_file():
         raise FileNotFoundError(path)
     connection = sqlite3.connect(f"file:{path.resolve()}?mode=ro", uri=True)
+    connection.execute("PRAGMA query_only=ON")
     connection.row_factory = sqlite3.Row
     return connection
 
@@ -170,6 +173,7 @@ def build_documents(
     connection: sqlite3.Connection,
     published_at: str,
     normalizer_version: str,
+    editions=(), products=None,
 ) -> tuple[list[dict[str, Any]], int]:
     if not normalizer_version:
         raise ValueError("normalizer version must not be empty")
@@ -194,6 +198,11 @@ def build_documents(
         """
     ):
         platforms.setdefault(row["title_key"], []).append(public_platform(row))
+
+    for key, product in select_products(editions, platforms, products or {}).items():
+        if key in titles:
+            platforms[key] = [product]
+            titles[key] = {"display_title": product["title"]}
 
     aliases: dict[str, set[str]] = {title_key: set() for title_key in platforms}
     for title_key, title in titles.items():
@@ -546,7 +555,7 @@ def main() -> int:
         if args.slots_database is not None
         else resolved_database.parent / "ai_tag_slots.sqlite3"
     )
-    protected_inputs = {resolved_database, resolved_slots_database}
+    protected_inputs = {resolved_database, resolved_slots_database, PRODUCTS.resolve()}
     configured_outputs: list[tuple[str, Path]] = []
     for flag, raw_path in (
         ("--output", args.output),
@@ -571,10 +580,21 @@ def main() -> int:
     with open_readonly(args.database) as connection:
         connection.execute("BEGIN")
         require_schema(connection, include_catalog=not args.skip_catalog)
+        editions = list(current_editions(connection, args.database, args.normalizer_version))
+        if args.refresh_general:
+            if args.apply or not editions:
+                raise ValueError("refresh requires confirmed editions and cannot publish")
+            existing = {r[0] for r in connection.execute(
+                "SELECT title_key FROM catalog_platform_stats WHERE status='ok' AND platform IN ('series','kakao','novelpia')"
+            )}
+            refreshed = refresh_products(editions, existing)
+            write_atomic(PRODUCTS, (json.dumps(refreshed, ensure_ascii=False, sort_keys=True, indent=2) + "\n").encode())
+            return 0
+        products = json.loads(PRODUCTS.read_text(encoding="utf-8"))
         aliases, collision_count = build_documents(
             connection,
             published_at,
-            args.normalizer_version,
+            args.normalizer_version, editions, products,
         )
         link_holds = set()
         provider_holds = set()
@@ -596,6 +616,17 @@ def main() -> int:
                 if not alias["platforms"]:
                     link_holds.add(key)
         aliases = [a for a in aliases if a["titleKey"] not in link_holds]
+        # Use only public identifiers in the discovery asset. A local core
+        # title can contain annotations absent from the bookstore title.
+        public_keys = {}
+        for alias in aliases:
+            row = alias["platforms"][0]
+            key = alias["titleKey"]
+            if row["platform"] == "general" and key != alias_text(row["title"]):
+                public_keys[key] = "isbn" + products[row["url"]]["isbn"]
+                alias["titleKey"] = public_keys[key]
+        if len(set(public_keys.values())) != len(public_keys) or set(public_keys.values()).intersection(title_keys):
+            raise ValueError("ambiguous public book identifier")
         documents = bucket_documents(
             aliases, published_at=published_at, normalizer_version=args.normalizer_version,
         )
@@ -614,6 +645,9 @@ def main() -> int:
                 ai_slots_by_title = dict(zip(title_keys, slots_export[1]))
                 for key in link_holds:
                     ai_slots_by_title.pop(key, None)
+                ai_slots_by_title = dict(sorted(
+                    (public_keys.get(key, key), value) for key, value in ai_slots_by_title.items()
+                ))
                 conflicts = reconcile_work_tags(aliases, ai_slots_by_title)
                 exported_ai_slots = list(ai_slots_by_title.values())
             if publishing and not any(exported_ai_slots or ()):
@@ -641,7 +675,7 @@ def main() -> int:
                         for entry in exported_ai_slots
                     ] if exported_ai_slots is not None else None,
                 )
-                synopsis_files = build_discovery_details(connection, discovery)
+                synopsis_files = build_discovery_details(connection, discovery, products)
     if args.limit:
         documents = documents[: args.limit]
     summary = {

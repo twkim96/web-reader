@@ -3,7 +3,7 @@ import {
   NORMALIZER_VERSION as FILE_CHECK_TITLE_NORMALIZER_VERSION,
 } from '../vendor/fileCheckTitleNormalizer.js';
 
-export type PublicBookPlatformId = 'series' | 'kakao' | 'novelpia';
+export type PublicBookPlatformId = 'series' | 'kakao' | 'novelpia' | 'general';
 
 export type PublicBookPlatformMetadata = {
   platform: PublicBookPlatformId;
@@ -29,8 +29,8 @@ export type PublicBookMetadata = {
   platforms: PublicBookPlatformMetadata[];
 };
 
-const platformIds = new Set<PublicBookPlatformId>(['series', 'kakao', 'novelpia']);
-const coverPlatformPriority: readonly PublicBookPlatformId[] = ['series', 'kakao', 'novelpia'];
+const platformIds = new Set<PublicBookPlatformId>(['series', 'kakao', 'novelpia', 'general']);
+const coverPlatformPriority: readonly PublicBookPlatformId[] = ['series', 'kakao', 'novelpia', 'general'];
 
 export const normalizePublicBookMetadataAlias = (value: string) => value
   .normalize('NFC')

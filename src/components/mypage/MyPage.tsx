@@ -761,7 +761,7 @@ export function MyPage(props: Props) {
   const dockStyle = props.settings?.shelfDockStyle ?? 'glass';
   const searchSurface = `app-reader-menu-surface relative rounded-full border shadow-lg ${theme.border} ${dockStyle === 'glass' ? 'viewer-cime-glass' : ''}`;
   const chipClass = `${searchSurface} flex h-9 max-w-full shrink-0 items-center gap-1.5 px-3 text-xs font-semibold`;
-  const platformName = { series: '네이버 시리즈', kakao: '카카오페이지', novelpia: '노벨피아' }[source];
+  const platformName = { series: '네이버 시리즈', kakao: '카카오페이지', novelpia: '노벨피아', general: '일반도서' }[source];
   const chips: { label: string; clear: () => void; accessibleName?: string }[] = [
     ...(platformName ? [{ label: platformName, clear: () => setSource('') }] : []),
     ...(genre ? [{ label: genre, clear: () => setGenre('') }] : []),
@@ -993,7 +993,7 @@ export function MyPage(props: Props) {
               className="catalog-search app-radius-exempt pointer-events-none fixed inset-x-0 z-[81] mx-auto flex w-[94%] max-w-sm flex-col gap-1.5">
               <div className={`catalog-filters ${filtersOpen ? 'block' : 'hidden'} pointer-events-auto space-y-2 max-h-[min(40dvh,calc(var(--visible-height,100dvh)-12rem))] overflow-y-auto overscroll-contain rounded-3xl border border-current/10 bg-[var(--viewer-theme-bg)]/95 p-3 shadow-lg backdrop-blur-lg`}>
                 <div className="grid grid-cols-2 gap-2">
-                  <select aria-label="도서 플랫폼 필터" value={source} onChange={(event) => { setSource(event.target.value); setVisibleCount(60); }} className={inputClass}><option value="">모든 플랫폼</option><option value="series">네이버 시리즈</option><option value="kakao">카카오페이지</option><option value="novelpia">노벨피아</option></select>
+                  <select aria-label="도서 플랫폼 필터" value={source} onChange={(event) => { setSource(event.target.value); setVisibleCount(60); }} className={inputClass}><option value="">모든 플랫폼</option><option value="series">네이버 시리즈</option><option value="kakao">카카오페이지</option><option value="novelpia">노벨피아</option><option value="general">일반도서</option></select>
                   <select aria-label="도서 장르 필터" value={genre} onChange={(event) => { setGenre(event.target.value); setVisibleCount(60); }} className={inputClass}><option value="">모든 장르</option>{genres.map((name) => <option key={name}>{name}</option>)}</select>
                   <select aria-label="도서 태그 필터" value="" onChange={(event) => addTag(event.target.value, tagMode, false)} className={inputClass}><option value="">태그 추가</option>{tags.filter((name) => !selectedTags.includes(name)).map((name) => <option key={name}>{name}</option>)}</select>
                   {aiTagGroups.length > 0 && (

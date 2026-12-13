@@ -74,6 +74,14 @@ test('a refreshed base record wins over a stale request delta for the same alias
 });
 
 
+test('a bookstore match with no view metrics survives a web novel request for the same alias', () => {
+  const general = { id: 0, platformMask: 8, canonicalGenreId: null, tagIds: [], aiSlotIds: [1], sourceCounts: [null, null, null] };
+  const base = { aliases: new Map([[alias, 0]]), records: new Map([[0, general]]), tags: new Map(), genres: new Map() };
+  const delta = { canonicalKey: 'b'.repeat(64), platformMask: 2, genre: null, tags: [], sourceCounts: [null, 30, null] };
+  const merged = mergePublicBookCatalogDelta(base, { manifest: { generation }, entries: new Map([[alias, delta]]) });
+  assert.deepEqual(merged.records.get(merged.aliases.get(alias)), general);
+});
+
 test('unchanged verified delta manifest reuses parsed shards; changed checksum does not', async () => {
   const shards = new Map(documents.map((id, index) => [id, index === 10 ? shard : emptyShard(index)]));
   let reads = 0;

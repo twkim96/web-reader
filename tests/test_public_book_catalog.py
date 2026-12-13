@@ -337,6 +337,25 @@ class PublicBookCatalogPublisherTests(unittest.TestCase):
             resolve_genre=self.resolve_genre,
         )
 
+    def test_general_product_is_public_only_and_has_no_view_rank(self):
+        url = "https://www.yes24.com/product/goods/123"
+        product = {"title": "서점 도서", "isbn": "9781234567890", "author": "작가",
+                   "cover_url": "https://image.yes24.com/goods/123/xl", "description": "소개"}
+        rows = [(key, url, product["isbn"], "2026-12-01") for key in ("가", "서점도서", "동명")]
+        rows += [("동명", url + "4", "other", "date"), ("불일치", url, "other", "date")]
+        selected = PUBLISHER.select_products(rows, {"가"}, {url: product})
+        self.assertEqual(list(selected), ["서점도서"])
+        self.aliases.append({"documentId": "a" * 64, "titleKey": "서점도서",
+                             "displayTitle": "서점 도서", "platforms": [selected["서점도서"]]})
+        documents, manifest, _ = self.build("2026-12-01")
+        record = next(d["records"]["2"] for d in documents if "2" in d.get("records", {}))
+        self.assertEqual((record["p"], record["s"], record["c"]), (8, None, [None]*3))
+        index = build_discovery(self.aliases, documents, manifest)
+        files = build_discovery_details(self.connection, index, {url: product})
+        self.assertEqual(index["books"][2][3], [["general", url]])
+        self.assertEqual(index["details"][2][0], "작가")
+        self.assertEqual(json.loads(next(iter(files.values()))), {"서점도서": "소개"})
+
     def test_builds_content_addressed_shards_with_source_counts_and_tags(self) -> None:
         documents, manifest, summary = self.build("2026-08-17T00:00:00+00:00")
         self.assertEqual(len(documents), 24)

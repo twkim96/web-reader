@@ -6,12 +6,14 @@ export const PUBLIC_BOOK_CATALOG_PLATFORM_BITS = {
   series: 1,
   kakao: 2,
   novelpia: 4,
+  general: 8,
 } as const;
 
 export const PUBLIC_BOOK_CATALOG_PLATFORMS = [
   'series',
   'kakao',
   'novelpia',
+  'general',
 ] as const satisfies readonly PublicBookCatalogPlatformId[];
 
 export type PublicBookCatalogManifest = {
@@ -31,7 +33,7 @@ export type PublicBookCatalogManifest = {
   checksums: Record<string, string>;
 };
 
-export type PublicBookCatalogPlatformId = 'series' | 'kakao' | 'novelpia';
+export type PublicBookCatalogPlatformId = 'series' | 'kakao' | 'novelpia' | 'general';
 
 export type PublicBookCatalogRecord = {
   id: number;
@@ -237,7 +239,7 @@ const parseRecord = (
 ): PublicBookCatalogRecord | null => {
   if (!isObject(value) || !/^\d+$/.test(idText)) return null;
   const id = boundedInteger(Number(idText), 0, Math.max(0, manifest.titleCount - 1));
-  const platformMask = boundedInteger(value.p, 1, 7);
+  const platformMask = boundedInteger(value.p, 1, PUBLIC_BOOK_CATALOG_PLATFORM_BITS.general);
   const canonicalGenreId = nullableInteger(
     value.g,
     0,

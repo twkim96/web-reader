@@ -109,7 +109,7 @@ def discovery_bytes(discovery: dict[str, Any]) -> bytes:
     return (stable_json(discovery) + "\n").encode("utf-8")
 
 
-def build_discovery_details(connection: sqlite3.Connection, discovery: dict[str, Any]) -> dict[str, bytes]:
+def build_discovery_details(connection: sqlite3.Connection, discovery: dict[str, Any], products=None) -> dict[str, bytes]:
     """Add optional author and shard references without changing the V1 book rows."""
     tables = {row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
     books = {row[0]: row for row in discovery["books"]}
@@ -132,6 +132,15 @@ def build_discovery_details(connection: sqlite3.Connection, discovery: dict[str,
 
     authors = preferred("catalog_platform_authors", "author", 200)
     synopses = preferred("catalog_platform_synopses", "synopsis", 20_000)
+    for key, book in books.items():
+        for platform, url in book[3]:
+            if platform != "general":
+                continue
+            product = products[url]
+            for field, target, limit in (("author", authors, 200), ("description", synopses, 20_000)):
+                value = product.get(field)
+                if value and len(value.encode("utf-16-le")) // 2 <= limit:
+                    target[key] = value
     shards: dict[str, bytes] = {}
     references: dict[str, int] = {}
     pending: dict[str, str] = {}

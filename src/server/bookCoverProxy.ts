@@ -6,6 +6,8 @@ export const BOOK_COVER_PROXY_ALLOWED_HOSTS = new Set([
   'novelpia.com',
   'image.novelpia.com',
   'images.novelpia.com',
+  'image.aladin.co.kr',
+  'image.yes24.com',
 ]);
 
 export const parseBookCoverSourceUrl = (value: unknown) => {

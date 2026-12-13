@@ -1,3 +1,4 @@
+import { PUBLIC_BOOK_CATALOG_PLATFORM_BITS as sourceBits } from '../../lib/publicBookCatalogSchema.ts';
 import type { Book, UserProgress } from '../../types.ts';
 import { getBookTitleFromFileName, getSourceBookFormat, isArchiveFormat } from '../../lib/bookFormats.ts';
 import type {
@@ -56,6 +57,7 @@ export const canRequestPublicBookMetadata = (
   metadataState: 'loading' | 'ready' | 'missing' | 'error',
 ) => {
   if (catalogState !== 'ready' || (metadataState !== 'ready' && metadataState !== 'missing')) return false;
+  if (catalog?.record.platformMask === sourceBits.general || metadata?.platforms.some(p => p.platform === 'general')) return false;
   const hasSourceCount = Boolean(
     catalog?.record.sourceCounts.some((count) => count !== null)
     || metadata?.platforms.some((platform) => (
@@ -155,12 +157,6 @@ export const applyShelfCatalog = (
 const compareStableOrder = (a: PreparedShelfBook, b: PreparedShelfBook) => (
   a.originalIndex - b.originalIndex || a.book.id.localeCompare(b.book.id)
 );
-
-const sourceBits: Record<PublicBookCatalogPlatformId, number> = {
-  series: 1,
-  kakao: 2,
-  novelpia: 4,
-};
 
 export const getActiveShelfFilterCount = (filters: ShelfFilters) => (
   filters.formats.length

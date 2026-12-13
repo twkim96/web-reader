@@ -171,6 +171,16 @@ const aliasGraph = (groups) => ({
   version: 'test', synonymWeight: 0.95, concepts: groups.map(([label, ...aliases]) => [label, aliases, []]),
 });
 
+test('general books participate in discovery and recommendations without fabricated metrics', () => {
+  const url = 'https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=12';
+  const books = parseDiscoveryIndex({ ...index, books: [
+    ...index.books,
+    ['방주', '방주', null, [['general', url]], null, [0], null, null],
+  ] });
+  assert.deepEqual(books[1].platforms, [{ id: 'general', label: '일반도서', url }]);
+  assert.deepEqual(recommendDiscoveryBooks(books, [books[0]], []).map(book => book.id), ['방주']);
+});
+
 test('home recommendations combine both lists across tag spellings and apply the popularity cutoff', () => {
   const row = (id, tags, popularity, link = id) => [
     id, id, null, [['series', `https://books.example/${link}`]], 0, tags, popularity, null,

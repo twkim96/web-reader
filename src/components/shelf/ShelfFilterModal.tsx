@@ -48,6 +48,7 @@ export const sourceOptions: Array<{ id: ShelfSourceFilter; label: string }> = [
   { id: 'series', label: '시리즈' },
   { id: 'kakao', label: '카카오' },
   { id: 'novelpia', label: '노벨피아' },
+  { id: 'general', label: '일반도서' },
   { id: 'none', label: '없음(기타)' },
 ];
 

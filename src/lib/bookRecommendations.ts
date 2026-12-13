@@ -13,6 +13,10 @@ import {
 } from './discoveryTagSlots';
 
 const minimumPopularity = 4_300;
+// Bookstores have no comparable view/download metric.
+const eligibleForRecommendation = (book: DiscoveryBook) => book.popularity === null
+  ? book.platforms.some(platform => platform.id === 'general')
+  : book.popularity >= minimumPopularity;
 const maximumRecommendationCandidates = 50;
 const minimumRelativeScore = 0.8;
 const tagFrequencySmoothing = 30;
@@ -61,7 +65,7 @@ function getBonusTagIndex(books: readonly DiscoveryBook[], slots: DiscoveryTagSl
     const bonusFeatures = getRecommendationBonusFeatures(book.aiSlots, slots, book.aiSecondary);
     if (!bonusFeatures.size) continue;
     const extraFeatures = Math.max(0, coreFeatures.size - 6);
-    const eligible = book.popularity !== null && book.popularity >= minimumPopularity;
+    const eligible = eligibleForRecommendation(book);
     const tagCountWeight = eligible ? Math.max(2 / 3, Math.sqrt(12 / (12 + extraFeatures))) : 0;
     for (const [featureKey, featureWeight] of bonusFeatures) {
       const entry = counts.get(featureKey) ?? { frequency: 0, candidates: [] };
@@ -108,7 +112,7 @@ function getTagIndex(books: readonly DiscoveryBook[], source: RecommendationTagS
     taggedBookCount += 1;
     const extraFeatures = Math.max(0, features.size - 6);
     // Discount extra matching opportunities without rewarding sparsely tagged books.
-    const eligible = book.popularity !== null && book.popularity >= minimumPopularity;
+    const eligible = eligibleForRecommendation(book);
     const tagCountWeight = eligible ? Math.max(2 / 3, Math.sqrt(12 / (12 + extraFeatures))) : 0;
     for (const [featureKey, featureWeight] of features) {
       const entry = counts.get(featureKey) ?? { frequency: 0, candidates: [] };
