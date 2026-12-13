@@ -909,7 +909,7 @@ test('My Page keeps all five labels across viewport sizes visible and opens its 
     await expect(page).toHaveURL(/#mypage\/records$/);
     await expect(title).toHaveText('내 정보');
 
-    await expect(page.getByRole('region', { name: '이번 주 독서 시간' }).getByRole('listitem')).toHaveCount(7);
+    await expect(page.getByRole('region', { name: '일주일간 독서기록' }).getByRole('listitem')).toHaveCount(7);
     await page.getByRole('button', { name: '독서 캘린더', exact: true }).click();
     await expect(page).toHaveURL(/#mypage\/calendar$/);
     const recordTabs = page.getByRole('navigation', { name: '기록 메뉴', exact: true });
@@ -1017,7 +1017,7 @@ async function assertOtherDividerLists(page: Page, menu: Locator) {
   await expect(page.locator('[aria-label="독서 기록 목록"] li')).toHaveCount(3);
   await assertDivider(page.locator('[aria-label="독서 기록 목록"] li').first());
   await menu.getByRole('button', { name: '내 정보' }).click();
-  await expect(page.getByRole('region', { name: '이번 주 독서 시간' }).getByText('0.1h', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: '일주일간 독서기록' }).getByText('0.1h', { exact: true })).toBeVisible();
   const records = page.getByRole('navigation', { name: '기록 메뉴', exact: true });
   for (const [navigation, tab, selector] of [
     [page.getByRole('navigation', { name: '내 정보 메뉴' }), '독서 캘린더', '[aria-label="독서 기록 목록"] li'],
@@ -1233,7 +1233,7 @@ test('mobile shelf opens home, catalog keeps filters, and account actions stay a
   await tap('서재');
   await tap('내 정보');
   await expect(page).toHaveURL(/#mypage\/records$/);
-  await expect(page.getByRole('region', { name: '이번 주 독서 시간' })).toBeVisible();
+  await expect(page.getByRole('region', { name: '일주일간 독서기록' })).toBeVisible();
   await tap('독서 캘린더');
   await expect(page).toHaveURL(/#mypage\/calendar$/);
 });

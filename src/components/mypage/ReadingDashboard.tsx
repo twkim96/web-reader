@@ -40,16 +40,16 @@ function shortDuration(ms: number) {
 
 function WeeklyReading({ today, totals }: { today: number; totals?: ReadonlyMap<string, number> }) {
   const now = new Date(today);
-  const weekday = (now.getDay() + 6) % 7;
-  const values = ['월', '화', '수', '목', '금', '토', '일'].map((day, index) => {
-    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - weekday + index);
+  const weekdays = ['일', '월', '화', '수', '목', '금', '토'];
+  const values = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6 + index);
     const key = dateKey(date.getFullYear(), date.getMonth(), date.getDate());
-    return { day, duration: index <= weekday ? totals?.get(key) ?? 0 : 0 };
+    return { day: weekdays[date.getDay()], duration: totals?.get(key) ?? 0 };
   });
   const maximum = Math.max(1, ...values.map(item => item.duration));
   const total = values.reduce((sum, item) => sum + item.duration, 0);
-  return <section aria-label="이번 주 독서 시간" className="rounded-[22px] bg-gradient-to-br from-accent-500/15 to-current/5 p-5">
-    <h2 className="flex items-center justify-between text-sm font-bold">이번 주<ChartNoAxesColumn size={19} aria-hidden="true" /></h2>
+  return <section aria-label="일주일간 독서기록" className="rounded-[22px] bg-gradient-to-br from-accent-500/15 to-current/5 p-5">
+    <h2 className="flex items-center justify-between text-sm font-bold">일주일간 독서기록<ChartNoAxesColumn size={19} aria-hidden="true" /></h2>
     <p className="mt-3 text-3xl font-bold tracking-tight tabular-nums">{totals ? formatReadingDuration(total) : '—'}</p>
     <p className="mt-1 text-xs opacity-75">{totals && `7일 중 ${values.filter(item => item.duration > 0).length}일 읽었어요`}</p>
     <ol className="mt-4 grid grid-cols-7">
@@ -61,11 +61,11 @@ function WeeklyReading({ today, totals }: { today: number; totals?: ReadonlyMap<
                 {shortDuration(duration)}
               </span>
             )}
-            <div className={`w-full max-w-6 rounded-t-lg bg-accent-500 ${index === weekday ? '' : 'opacity-65'}`}
+            <div className={`w-full max-w-6 rounded-t-lg bg-accent-500 ${index === values.length - 1 ? '' : 'opacity-65'}`}
               style={{ height: duration ? `max(3px, ${duration / maximum * 5}rem)` : 0 }} />
           </div>
-          <span className={index === weekday ? 'font-bold' : 'opacity-70'}>{day}</span>
-          <span className="sr-only">{index > weekday ? '예정' : totals ? formatReadingDuration(duration) : '확인 중'}</span>
+          <span className={index === values.length - 1 ? 'font-bold' : 'opacity-70'}>{day}</span>
+          <span className="sr-only">{totals ? formatReadingDuration(duration) : '확인 중'}</span>
         </li>
       ))}
     </ol>

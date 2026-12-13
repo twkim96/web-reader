@@ -191,13 +191,19 @@ test('dashboard updates day and month totals at midnight and on resume without r
     await act(async () => root.render(React.createElement(ReadingDashboard, {
       ownerKey, records() {}, onOpenStatistics() {}, onOpenAnnotations() {},
     })));
-    const weekly = () => window.document.querySelector('[aria-label="이번 주 독서 시간"]');
+    const weekly = () => window.document.querySelector('[aria-label="일주일간 독서기록"]');
     assert.match(weekly().textContent, /2분.*7일 중 1일/);
     assert.equal(weekly().querySelectorAll('li').length, 7);
-    assert.match(weekly().querySelector('li').textContent, /월2분/);
+    const days = () => [...weekly().querySelectorAll('li')].map(item => item.textContent);
+    assert.deepEqual(days(), ['화0분', '수0분', '목0분', '금0분', '토0분', '일0분', '<0.1h월2분']);
     assert.deepEqual([...weekly().querySelectorAll('li [aria-hidden="true"] span')].map(label => label.textContent), ['<0.1h']);
     await act(async () => t.mock.timers.tick(1000));
     assert.match(weekly().textContent, /2분.*7일 중 1일/);
+    assert.match(days()[5], /월2분/);
+    assert.equal(days()[6], '화0분');
+    t.mock.timers.setTime(new Date(2026, 11, 6).getTime());
+    await act(async () => window.dispatchEvent(new window.Event('focus')));
+    assert.match(days()[0], /월2분/);
     t.mock.timers.setTime(new Date(2026, 11, 7).getTime());
     await act(async () => window.dispatchEvent(new window.Event('focus')));
     assert.match(weekly().textContent, /0분.*7일 중 0일/);
