@@ -1303,6 +1303,8 @@ try {
     };
     return {
       mobileControlCount: mobileControls?.querySelectorAll('button').length ?? 0,
+      visibleShortcutIcons: [...(mobileControls?.querySelectorAll('button > svg:first-child') ?? [])]
+        .filter(icon => icon.clientWidth > 0 && icon.clientHeight > 0).length,
       bottomUsesMuzioStyle: bottomDock?.classList.contains('shelf-muzio-dock') ?? false,
       bottomSurfaceColor: bottomDock ? getComputedStyle(bottomDock).backgroundColor : '',
       hasTopDock: Boolean(topDock),
@@ -1327,6 +1329,7 @@ try {
   })()`);
   assert.equal(mobileShelfControls.searchBeforeProfile, true, JSON.stringify(mobileShelfControls));
   assert.equal(mobileShelfControls.mobileControlCount, 3, JSON.stringify(mobileShelfControls));
+  assert.equal(mobileShelfControls.visibleShortcutIcons, 3, JSON.stringify(mobileShelfControls));
   assert.equal(mobileShelfControls.bottomUsesMuzioStyle, true, JSON.stringify(mobileShelfControls));
   assert.equal(mobileShelfControls.bottomSurfaceColor, 'rgba(39, 39, 40, 0.88)', JSON.stringify(mobileShelfControls));
   assert.equal(mobileShelfControls.hasTopDock, true, JSON.stringify(mobileShelfControls));

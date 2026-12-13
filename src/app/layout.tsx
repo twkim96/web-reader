@@ -6,6 +6,7 @@ import {
   BUILT_IN_THEME_COLORS,
 } from "../lib/constants";
 import "./globals.css";
+import "./library-header.css";
 
 const themeBootstrapScript = `
 (() => {
