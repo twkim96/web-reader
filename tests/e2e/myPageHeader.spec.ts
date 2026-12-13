@@ -890,6 +890,8 @@ test('My Page keeps all five labels across viewport sizes visible and opens its 
     await expect(firstWishlistRow).toHaveAccessibleName('관심 도서 0');
     await wishlistSort.selectOption('saved');
     await expect(title).toBeInViewport();
+    const up = page.locator('footer').getByRole('button', { name: '위로', exact: true });
+    await expect(up).toBeHidden();
     await saved.focus();
     await page.evaluate(() => window.scrollTo(0, 400));
     await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
@@ -899,6 +901,10 @@ test('My Page keeps all five labels across viewport sizes visible and opens its 
     await page.evaluate(() => window.scrollBy(0, -80));
     await expect(collectionTabs).toHaveCSS('opacity', '1');
     await expect.poll(async () => (await collectionTabs.boundingBox())!.y).toBeCloseTo((await header.boundingBox())!.height, 0);
+    await expect(up).toBeInViewport();
+    await up.click();
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+    await expect(up).toBeHidden();
     await page.goBack();
     await expect(page).toHaveURL(/#mypage\/records$/);
     await expect(title).toHaveText('내 정보');
@@ -1011,6 +1017,7 @@ async function assertOtherDividerLists(page: Page, menu: Locator) {
   await expect(page.locator('[aria-label="독서 기록 목록"] li')).toHaveCount(3);
   await assertDivider(page.locator('[aria-label="독서 기록 목록"] li').first());
   await menu.getByRole('button', { name: '내 정보' }).click();
+  await expect(page.getByRole('region', { name: '이번 주 독서 시간' }).getByText('0.1h', { exact: true })).toBeVisible();
   const records = page.getByRole('navigation', { name: '기록 메뉴', exact: true });
   for (const [navigation, tab, selector] of [
     [page.getByRole('navigation', { name: '내 정보 메뉴' }), '독서 캘린더', '[aria-label="독서 기록 목록"] li'],
@@ -1103,7 +1110,12 @@ test('recommendation redraw samples the existing pool, excludes saved books and 
   await full.getByRole('button', { name: /위시리스트 추가$/ }).first().click();
   // Inline saves freeze this draw until the user explicitly asks for a new one.
   expect(await ids(full)).toEqual(old);
-  await full.getByRole('button', { name: '추천 도서 다시 뽑기' }).click();
+  await page.evaluate(() => window.scrollTo(0, 1200));
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(900);
+  const redraw = page.locator('footer').getByRole('button', { name: '추천 도서 다시 뽑기' });
+  await expect(redraw).toBeInViewport();
+  await redraw.click();
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
   await expect.poll(() => ids(full)).not.toContain(old[0]);
   await expect(full.getByRole('link')).toHaveCount(50);
   const latest = await ids(full);
@@ -1124,7 +1136,7 @@ test('recommendation redraw handles one eligible book and an exhausted pool', as
   await page.goto('/#mypage/recommendations');
   const full = page.getByRole('region', { name: '추천 도서 목록' });
   await expect(full.getByRole('link')).toHaveCount(1);
-  const draw = full.getByRole('button', { name: '추천 도서 다시 뽑기' });
+  const draw = page.locator('footer').getByRole('button', { name: '추천 도서 다시 뽑기' });
   await expect(draw).toBeDisabled();
   await full.getByRole('button', { name: /위시리스트 추가$/ }).click();
   await expect(draw).toBeEnabled();

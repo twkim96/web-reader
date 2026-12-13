@@ -195,6 +195,7 @@ test('dashboard updates day and month totals at midnight and on resume without r
     assert.match(weekly().textContent, /2분.*7일 중 1일/);
     assert.equal(weekly().querySelectorAll('li').length, 7);
     assert.match(weekly().querySelector('li').textContent, /월2분/);
+    assert.deepEqual([...weekly().querySelectorAll('li [aria-hidden="true"] span')].map(label => label.textContent), ['<0.1h']);
     await act(async () => t.mock.timers.tick(1000));
     assert.match(weekly().textContent, /2분.*7일 중 1일/);
     t.mock.timers.setTime(new Date(2026, 11, 7).getTime());

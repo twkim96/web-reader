@@ -33,6 +33,11 @@ const dateKey = (year: number, month: number, day: number) => (
   `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
 );
 
+function shortDuration(ms: number) {
+  const tenths = Math.round(ms / 360_000);
+  return tenths ? `${(tenths / 10).toFixed(1)}h` : '<0.1h';
+}
+
 function WeeklyReading({ today, totals }: { today: number; totals?: ReadonlyMap<string, number> }) {
   const now = new Date(today);
   const weekday = (now.getDay() + 6) % 7;
@@ -47,12 +52,17 @@ function WeeklyReading({ today, totals }: { today: number; totals?: ReadonlyMap<
     <h2 className="flex items-center justify-between text-sm font-bold">이번 주<ChartNoAxesColumn size={19} aria-hidden="true" /></h2>
     <p className="mt-3 text-3xl font-bold tracking-tight tabular-nums">{totals ? formatReadingDuration(total) : '—'}</p>
     <p className="mt-1 text-xs opacity-75">{totals && `7일 중 ${values.filter(item => item.duration > 0).length}일 읽었어요`}</p>
-    <ol className="mt-5 flex justify-between gap-2">
+    <ol className="mt-4 grid grid-cols-7">
       {values.map(({ day, duration }, index) => (
-        <li key={day} className="flex flex-1 flex-col items-center gap-2 text-xs">
-          <div className="flex h-20 w-full max-w-6 items-end" aria-hidden="true">
-            <div className={`w-full rounded-t-lg bg-accent-500 ${index === weekday ? '' : 'opacity-65'}`}
-              style={{ height: duration ? `max(3px, ${duration / maximum * 100}%)` : 0 }} />
+        <li key={day} className="flex min-w-0 flex-col items-center gap-2 text-xs">
+          <div className="flex h-24 w-full flex-col items-center justify-end gap-1" aria-hidden="true">
+            {duration > 0 && (
+              <span className="whitespace-nowrap text-center text-[10px] font-semibold leading-3 tabular-nums opacity-85 sm:text-[11px]">
+                {shortDuration(duration)}
+              </span>
+            )}
+            <div className={`w-full max-w-6 rounded-t-lg bg-accent-500 ${index === weekday ? '' : 'opacity-65'}`}
+              style={{ height: duration ? `max(3px, ${duration / maximum * 5}rem)` : 0 }} />
           </div>
           <span className={index === weekday ? 'font-bold' : 'opacity-70'}>{day}</span>
           <span className="sr-only">{index > weekday ? '예정' : totals ? formatReadingDuration(duration) : '확인 중'}</span>

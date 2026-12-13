@@ -29,6 +29,8 @@ interface ShelfHeaderProps {
   onCancelSync: () => void;
 }
 
+export const scrollLibraryToTop = () => window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+
 export function LibraryHeader({ title, icon: Icon, leading, status, children, hidden }: {
   hidden?: boolean;
   title: string;
@@ -47,7 +49,7 @@ export function LibraryHeader({ title, icon: Icon, leading, status, children, hi
             {leading}
             <h1 aria-label={title} className="h-full min-w-0 font-semibold tracking-tight">
               <button type="button" aria-label="맨 위로 이동"
-                onClick={() => window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })}
+                onClick={scrollLibraryToTop}
                 className="flex h-full w-full items-center rounded-full">
                 {!leading && Icon && <Icon aria-hidden="true" size="var(--library-icon)" className="shrink-0 opacity-80" />}
                 <span className="truncate">{title}</span>
@@ -180,15 +182,22 @@ function ResumePlay({ url }: { url?: string }) {
   return <Play size={14} aria-hidden="true" style={{ color }} className="shrink-0 fill-current text-accent-500" />;
 }
 
-export function LibraryFilterButton({ dockStyle, active, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
-  dockStyle: ShelfDockStyle;
-  active: boolean;
-}) {
+type LibraryActionProps = React.ButtonHTMLAttributes<HTMLButtonElement> & { dockStyle: ShelfDockStyle };
+
+export function LibraryActionButton({ dockStyle, children, ...props }: LibraryActionProps) {
   return (
     <button type="button" {...props}
-      className={`library-filter-button app-radius-exempt app-reader-menu-surface relative pointer-events-auto flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-semibold shadow-lg ${dockStyle === 'glass' ? 'viewer-cime-glass' : ''}`}>
-      <SlidersHorizontal size={18} className={active ? 'text-accent-500' : ''} />필터
+      className={`library-filter-button app-radius-exempt app-reader-menu-surface relative pointer-events-auto flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-semibold shadow-lg disabled:opacity-40 ${dockStyle === 'glass' ? 'viewer-cime-glass' : ''}`}>
+      {children}
     </button>
+  );
+}
+
+export function LibraryFilterButton({ active, ...props }: LibraryActionProps & { active: boolean }) {
+  return (
+    <LibraryActionButton {...props}>
+      <SlidersHorizontal size={18} className={active ? 'text-accent-500' : ''} />필터
+    </LibraryActionButton>
   );
 }
 

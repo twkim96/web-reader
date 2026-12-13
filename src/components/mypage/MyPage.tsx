@@ -4,14 +4,14 @@ import { ExcludedTags } from '../BookTags';
 import type { SharedDriveConnection } from './SharedDriveImport';
 
 import { useCallback, useDeferredValue, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Archive, AtSign, BookCopy, BookOpen, ChartNoAxesColumn, Check, Compass, Hash, House, Library, UserRound, Plus, RefreshCw, Search, X } from 'lucide-react';
+import { ArrowLeft, ArrowUp, Archive, AtSign, BookCopy, BookOpen, ChartNoAxesColumn, Check, Compass, Hash, House, Library, UserRound, Plus, RefreshCw, Search, X } from 'lucide-react';
 import type { ShelfAction } from '../../hooks/useMyPageNavigation';
-import { DockSearch, FilterChipRow, LibraryDock, LibraryFilterButton, LibraryFooter, LibraryHeader, ResumeSummary, ShelfDock } from '../shelf/ShelfHeader';
+import { DockSearch, FilterChipRow, LibraryActionButton, LibraryDock, LibraryFilterButton, LibraryFooter, LibraryHeader, ResumeSummary, scrollLibraryToTop, ShelfDock } from '../shelf/ShelfHeader';
 import { LibraryActions, useResumeBook } from '../LibraryActions';
 import { useLibraryPanel } from '../../hooks/useLibraryPanel';
 import { ManageModal } from '../ManageModal';
 import { ThemeModal } from '../ThemeModal';
-import type { Book, ThemeClasses, UserProgress, ViewerSettings } from '../../types';
+import type { Book, ShelfDockStyle, ThemeClasses, UserProgress, ViewerSettings } from '../../types';
 import { isGuestOwner, type OwnerKey } from '../../lib/ownerIdentity';
 import { getDiscoveryAuthorBooks, getDiscoveryTagGraph, getDiscoveryTagSlots, getGroupedBookDiscovery, loadBookDiscovery, resolveReadBookDiscovery, searchDiscoveryAuthors, type DiscoveryBook } from '../../lib/bookDiscovery';
 import { EMPTY_TAG_GRAPH, tagKey, TAG_TIER_EXACT, TAG_TIER_NARROWER } from '../../lib/discoveryTagGraph';
@@ -200,6 +200,21 @@ function getDiscoveryList(rows: readonly DiscoveryBook[], sort: CatalogSort): Di
   finishDiscoveryTiming('sort', started);
   sorts.set(sort, list);
   return list;
+}
+
+function BackToTop({ dockStyle }: { dockStyle: ShelfDockStyle }) {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const update = () => setVisible(window.scrollY > 8);
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    return () => window.removeEventListener('scroll', update);
+  }, []);
+  return visible ? (
+    <LibraryActionButton dockStyle={dockStyle} onClick={scrollLibraryToTop}>
+      <ArrowUp size={18} aria-hidden="true" />위로
+    </LibraryActionButton>
+  ) : null;
 }
 
 function SectionNavigation({ label, personal, background, children }: {
@@ -804,9 +819,11 @@ export function MyPage(props: Props) {
     </article>;
   };
 
-  const redrawButton = (books: readonly DiscoveryBook[] | undefined) => (
+  const redrawDisabled = redrawing || !previousRecommendations?.length
+    || (previousRecommendations.length === 1 && !keepRecommendations);
+  const redrawButton = (
     <button type="button" aria-label="추천 도서 다시 뽑기" title="추천 도서 다시 뽑기"
-      disabled={redrawing || !books?.length || (books.length === 1 && !keepRecommendations)}
+      disabled={redrawDisabled}
       onClick={() => setDraw(value => value + 1)}
       className="inline-flex min-h-10 items-center gap-1 rounded-lg px-2 text-xs opacity-70 hover:text-accent-500 disabled:opacity-35">
       <RefreshCw size={15} aria-hidden="true" />다시 뽑기
@@ -820,7 +837,6 @@ export function MyPage(props: Props) {
     return <section aria-label="추천 도서 목록" className="space-y-3">
       <div className="flex items-center justify-between gap-3">
         <p className="text-xs opacity-55">{books.length.toLocaleString()}권</p>
-        <div className="ml-auto">{redrawButton(books)}</div>
         <ListSort label="추천 도서 정렬" value={recommendationSort} options={recommendationSorts} onChange={setRecommendationSort} />
       </div>
       <div className="mypage-divided-list">{sorted.map((book) => renderBookRow(book, true))}</div>
@@ -836,9 +852,19 @@ export function MyPage(props: Props) {
       {panel === 'settings' && <ThemeModal settings={props.settings} onUpdateSettings={props.onUpdateSettings} onClose={closePanel} theme={theme} />}
       {panel === 'offline' && <ManageModal onClose={closePanel} onUpdate={props.onOfflineRemoved} theme={theme} />}
       {!(discovering && !bookId && searchOpen) && <LibraryFooter>
-        {resume && !bookId && !personal && !discovering && (
-          <div className="library-filter-row app-radius-exempt mb-1.5 flex">
-            <ResumeSummary resume={resume} />
+        {!bookId && !discovering && (
+          <div className="library-filter-row app-radius-exempt mb-1.5 flex justify-end gap-2 empty:hidden">
+            {!personal && resume && <ResumeSummary resume={resume} />}
+            {showRecommendationList && props.showRecommendedBooks && !!matchingRecommendations?.books.length && (
+              <LibraryActionButton dockStyle={dockStyle} aria-label="추천 도서 다시 뽑기" disabled={redrawDisabled}
+                onClick={() => {
+                  window.scrollTo({ top: 0, behavior: 'instant' });
+                  setDraw(value => value + 1);
+                }}>
+                <RefreshCw size={18} aria-hidden="true" />뽑기
+              </LibraryActionButton>
+            )}
+            {!showRecommendationList && tab !== 'sharing' && <BackToTop dockStyle={dockStyle} />}
           </div>
         )}
         {personal && fromShelf
@@ -902,7 +928,7 @@ export function MyPage(props: Props) {
                 renderBeforePreview={(readBooks) => <>
                   {!bookId && props.showRecommendedBooks && recommendationRanker && <RecommendedBooks rank={recommendationRanker.rank} wishlist={dashboardWishlist} readBooks={readBooks}
                     previousBooks={matchingRecommendations?.books} keepPrevious={keepRecommendations}
-                    headerAction={redrawButton(previousRecommendations)} onRemember={rememberRecommendations} onOpenBook={openBook} onShowAll={() => openTab('recommendations')}
+                    headerAction={redrawButton} onRemember={rememberRecommendations} onOpenBook={openBook} onShowAll={() => openTab('recommendations')}
                     renderList={showRecommendationList ? renderRecommendationList : undefined} />}
                   {showOverview && <MyReviews key={ownerKey} owner={ownerKey} paused={Boolean(bookId)} onShowAll={() => openTab('reviews')} onOpenBook={openBookById} />}
                 </>} />
