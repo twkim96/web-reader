@@ -1359,7 +1359,7 @@ async function seedReadingPosition(page: Page) {
   return id;
 }
 
-bookTest('shelf dock contains resume and catalog has no floating resume card', async ({ page }) => {
+bookTest('compact resume follows exploration and yields to search and filter chips', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 700 });
   await seedReadingPosition(page);
   await page.addStyleTag({ content: 'nextjs-portal { display: none; }' });
@@ -1376,12 +1376,27 @@ bookTest('shelf dock contains resume and catalog has no floating resume card', a
     expect(box.y + box.height).toBeLessThan((await lower.boundingBox())!.y);
   };
   for (const shelf of [true, false]) {
-    if (!shelf) { await tap('탐색'); await tap('도서'); }
+    if (!shelf) {
+      await tap('탐색');
+      await expect(summary).toBeVisible();
+      await tap('피드');
+      await expect(summary).toBeVisible();
+      await tap('도서');
+      await expect(summary).toBeVisible();
+      await filter.click();
+      await expect(summary).toBeHidden();
+      await page.getByLabel('도서 플랫폼 필터').selectOption('series');
+      await filter.click();
+      await expect(summary).toBeHidden();
+      await tap('네이버 시리즈 제거');
+      await expect(summary).toBeVisible();
+    }
     await expect(resume).toHaveCount(shelf ? 1 : 0);
     if (shelf) await expect(dock.getByRole('button', { name: '이어 읽기' })).toBeEnabled();
     await above(filter, dock);
     await tap(shelf ? 'Search Books' : '검색');
     await expect(resume).toBeHidden();
+    await expect(summary).toBeHidden();
     await above(filter, page.getByRole('search'));
     if (shelf) {
       await filter.click();
@@ -1404,6 +1419,49 @@ bookTest('shelf dock contains resume and catalog has no floating resume card', a
       await expect(summary).toBeVisible();
     }
   }
+});
+
+bookTest('resume uses the average cached cover color and returns to the discovery list', async ({ page }) => {
+  const id = await seedReadingPosition(page);
+  const summary = page.getByRole('button', { name: /계속 읽기$/ });
+  await expect(summary).toBeVisible();
+  await page.evaluate(async bookId => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 2;
+    canvas.height = 1;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = 'red';
+    ctx.fillRect(0, 0, 1, 1);
+    ctx.fillStyle = 'blue';
+    ctx.fillRect(1, 0, 1, 1);
+    const image = await new Promise<Blob>(resolve => canvas.toBlob(blob => resolve(blob!)));
+    const db = await new Promise<IDBDatabase>(resolve => {
+      const request = indexedDB.open('web-reader-db');
+      request.onsuccess = () => resolve(request.result);
+    });
+    const tx = db.transaction('book-covers-v14', 'readwrite');
+    const store = tx.objectStore('book-covers-v14');
+    const request = store.get(['guest:device-library|library:local', bookId]);
+    request.onsuccess = () => store.put({ ...request.result, image });
+    await new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error);
+    });
+    db.close();
+    window.dispatchEvent(new CustomEvent('web-reader-book-cover-cache-change', { detail: { bookId } }));
+  }, id);
+  const cover = page.getByRole('button', { name: '이어 읽기' }).locator('img');
+  await expect(cover).toHaveJSProperty('naturalWidth', 2);
+  await expect(summary.locator('svg')).toHaveCSS('fill', 'rgb(128, 0, 128)');
+  await page.addStyleTag({ content: 'nextjs-portal { display: none; }' });
+  await page.getByRole('button', { name: '탐색', exact: true }).click();
+  await page.getByRole('button', { name: '도서', exact: true }).click();
+  await expect(summary.locator('svg')).toHaveCSS('fill', 'rgb(128, 0, 128)');
+  await summary.click();
+  await expect(page.locator('[data-reader-content]')).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: '도서', exact: true })).toBeVisible();
+  await expect(summary).toBeVisible();
 });
 
 bookTest('removing a local copy updates resume, guest reading list and shelf without reloading', async ({ page }) => {

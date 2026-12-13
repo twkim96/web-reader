@@ -6,7 +6,7 @@ import type { SharedDriveConnection } from './SharedDriveImport';
 import { useCallback, useDeferredValue, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Archive, AtSign, BookCopy, BookOpen, ChartNoAxesColumn, Check, Compass, Hash, House, Library, UserRound, Plus, RefreshCw, Search, X } from 'lucide-react';
 import type { ShelfAction } from '../../hooks/useMyPageNavigation';
-import { DockSearch, FilterChipRow, LibraryDock, LibraryFilterButton, LibraryFooter, LibraryHeader, ShelfDock } from '../shelf/ShelfHeader';
+import { DockSearch, FilterChipRow, LibraryDock, LibraryFilterButton, LibraryFooter, LibraryHeader, ResumeSummary, ShelfDock } from '../shelf/ShelfHeader';
 import { LibraryActions, useResumeBook } from '../LibraryActions';
 import { useLibraryPanel } from '../../hooks/useLibraryPanel';
 import { ManageModal } from '../ManageModal';
@@ -836,6 +836,11 @@ export function MyPage(props: Props) {
       {panel === 'settings' && <ThemeModal settings={props.settings} onUpdateSettings={props.onUpdateSettings} onClose={closePanel} theme={theme} />}
       {panel === 'offline' && <ManageModal onClose={closePanel} onUpdate={props.onOfflineRemoved} theme={theme} />}
       {!(discovering && !bookId && searchOpen) && <LibraryFooter>
+        {resume && !bookId && !personal && !discovering && (
+          <div className="library-filter-row app-radius-exempt mb-1.5 flex">
+            <ResumeSummary resume={resume} />
+          </div>
+        )}
         {personal && fromShelf
           ? <ShelfDock dockStyle={dockStyle} resume={resume} personal
               onExplore={() => navigate('overview')}
@@ -986,6 +991,7 @@ export function MyPage(props: Props) {
                   }} />}
               </div>
               <div className="flex min-w-0 items-center justify-end gap-2">
+                {resume && !searchOpen && !filtersOpen && !query && !chips.length && <ResumeSummary resume={resume} />}
                 {(chips.length > 0 || (!searchOpen && query)) && <FilterChipRow>
                   {!searchOpen && query && (
                     <button type="button" aria-label="검색어 지우기" className={chipClass}

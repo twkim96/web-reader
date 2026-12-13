@@ -1,7 +1,6 @@
 import React from 'react';
 import Image from 'next/image';
 import { useMouseDragScroll } from '../../hooks/useMouseDragScroll';
-import { useShelfBookCover } from './useShelfBookCovers';
 import { ShelfMenuEdgeShade } from './ShelfMenuEdgeShade';
 import { LibraryActions, type useResumeBook } from '../LibraryActions';
 import { Library, Search, Compass, UserRound, BookOpen, Play, SlidersHorizontal, FilePlus, CloudLightning, X } from 'lucide-react';
@@ -138,18 +137,47 @@ export function ResumeSummary({ resume }: { resume: ResumeBook }) {
     <button type="button" onClick={resume.open} title={resume.title}
       aria-label={`${resume.title} ${resume.percent}% 계속 읽기`}
       className="app-reader-menu-surface pointer-events-auto relative mr-auto flex h-11 min-w-0 items-center gap-2 rounded-full border px-4 text-sm font-semibold shadow-lg hover:brightness-105">
-      <Play size={14} aria-hidden="true" className="shrink-0 fill-current text-accent-500" />
+      <ResumePlay key={resume.coverUrl} url={resume.coverUrl} />
       <span className="truncate">{resume.title}</span>
       <span className="shrink-0 text-xs tabular-nums opacity-80">{resume.percent}%</span>
     </button>
   );
 }
 
-function ResumeCover({ book }: Pick<ResumeBook, 'book'>) {
-  const url = useShelfBookCover(book);
-  return url
-    ? <Image src={url} alt="" unoptimized width={18} height={24} className="h-6 w-[18px] rounded-sm object-cover shadow-sm" />
-    : <BookOpen size={20} />;
+function ResumePlay({ url }: { url?: string }) {
+  const [color, setColor] = React.useState<string>();
+  React.useEffect(() => {
+    if (!url) return;
+    const image = new window.Image();
+    let cancelled = false;
+    image.src = url;
+    void image.decode().then(() => {
+      if (cancelled) return;
+      const canvas = document.createElement('canvas');
+      const context = canvas.getContext('2d');
+      if (!context || !image.naturalWidth || !image.naturalHeight) return;
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      context.drawImage(image, 0, 0);
+      const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+      let red = 0, green = 0, blue = 0, weight = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        const alpha = pixels[i + 3];
+        red += pixels[i] * alpha;
+        green += pixels[i + 1] * alpha;
+        blue += pixels[i + 2] * alpha;
+        weight += alpha;
+      }
+      if (weight) {
+        const rgb = [red, green, blue].map(value => Math.round(value / weight));
+        setColor(`rgb(${rgb.join(', ')})`);
+      }
+    }).catch(() => {
+      // A missing or undecodable cover keeps the theme accent.
+    });
+    return () => { cancelled = true; };
+  }, [url]);
+  return <Play size={14} aria-hidden="true" style={{ color }} className="shrink-0 fill-current text-accent-500" />;
 }
 
 export function LibraryFilterButton({ dockStyle, active, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -249,7 +277,8 @@ export function ShelfDock({ dockStyle, resume, onExplore, onSearch, onImport, on
   return <LibraryDock dockStyle={dockStyle} label="서재 하단 메뉴" items={[
     { label: '탐색', icon: Compass, onClick: onExplore },
     { label: '이어 읽기', icon: BookOpen, disabled: !resume, onClick: () => resume?.open(),
-      customIcon: resume && <ResumeCover key={resume.book.id} book={resume.book} />,
+      customIcon: resume?.coverUrl && <Image src={resume.coverUrl} alt="" unoptimized width={18} height={24}
+        className="h-6 w-[18px] rounded-sm object-cover shadow-sm" />,
       title: resume?.title ?? '이어서 읽을 책이 없습니다' },
     { label: '책 추가', icon: FilePlus, title: 'Add Local Book', accent: true, onClick: onImport },
     { label: '검색', icon: Search, title: 'Search Books', accessibleName: 'Search Books', accent: searching, onClick: onSearch },

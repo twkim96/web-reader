@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useShelfBookCovers } from './shelf/useShelfBookCovers';
 import { useLibraryPanel } from '../hooks/useLibraryPanel';
 import { Cloud, HardDrive, Settings, Smartphone, UserRound, ChartNoAxesColumn, LogIn, ChevronRight } from 'lucide-react';
 import { createPortal } from 'react-dom';
@@ -96,8 +97,10 @@ export function useResumeBook(books: Book[], progress: Record<string, UserProgre
     if (!position?.lastRead || (!position.cfi && !position.anchorCfi && !(position.progressPercent > 0))) return last;
     return !last || position.lastRead > progress[last.id].lastRead ? book : last;
   }, undefined), [books, progress]);
+  const coverBooks = useMemo(() => latest ? [latest] : [], [latest]);
+  const covers = useShelfBookCovers(coverBooks);
   return latest ? {
-    book: latest,
+    coverUrl: covers.get(latest.id),
     title: format(latest.name),
     percent: Math.round(Math.min(100, Math.max(0, progress[latest.id].progressPercent ?? 0))),
     open: () => onOpen(latest),
