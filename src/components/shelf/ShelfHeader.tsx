@@ -42,15 +42,15 @@ export function LibraryHeader({ title, icon: Icon, leading, status, children, hi
     {!hidden && <ShelfMenuEdgeShade />}
     <header data-shelf-top-dock="true" style={hidden ? { visibility: 'hidden' } : undefined}
       className="pointer-events-none sticky top-0 z-[80] pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2 transition-colors duration-300">
-      <div className="max-w-7xl mx-auto flex h-12 md:h-14 items-center justify-between gap-2 px-2 md:gap-0 md:px-6">
+      <div className="max-w-7xl mx-auto flex h-[var(--library-header-height)] items-center justify-between gap-2 px-2 md:gap-0 md:px-6">
         <div className="relative flex h-full min-w-0 flex-1 items-center gap-2">
           <div className={`shelf-mobile-header-pill pointer-events-auto flex h-full min-w-0 items-center ${leading ? 'pl-1' : ''}`}>
             {leading}
-            <h1 aria-label={title} className="h-full min-w-0 text-lg font-semibold tracking-tight">
+            <h1 aria-label={title} className="h-full min-w-0 font-semibold tracking-tight">
               <button type="button" aria-label="맨 위로 이동"
                 onClick={() => window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })}
-                className={`flex h-full w-full items-center gap-1 rounded-full pr-4 md:gap-2 md:pr-5 ${leading ? 'pl-1 md:pl-2' : 'pl-4 md:pl-5'}`}>
-                {!leading && Icon && <Icon aria-hidden="true" size={23} className="mr-0.5 shrink-0 opacity-80 md:size-[26px]" />}
+                className="flex h-full w-full items-center rounded-full">
+                {!leading && Icon && <Icon aria-hidden="true" size="var(--library-icon)" className="shrink-0 opacity-80" />}
                 <span className="truncate">{title}</span>
               </button>
             </h1>

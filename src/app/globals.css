@@ -758,6 +758,39 @@ body.reader-paged-navigation {
 }
 
 /* Shelf header uses the same material and rim as the bottom dock. */
+/* Scale both islands from the 23px icon / 48px desktop header. */
+:root {
+  --library-icon: 21px;
+  --library-unit: calc(var(--library-icon) / 23);
+  --library-header-height: calc(48 * var(--library-unit));
+}
+
+@media (min-width: 48rem) {
+  :root { --library-icon: 22px; }
+}
+
+@media (min-width: 48rem) and (pointer: fine) {
+  :root { --library-icon: 23px; }
+}
+
+.shelf-mobile-header-pill > button {
+  width: calc(40 * var(--library-unit));
+  height: 100%;
+}
+
+.shelf-mobile-header-pill h1 {
+  font-size: calc(18 * var(--library-unit));
+}
+
+.shelf-mobile-header-pill h1 button {
+  gap: calc(6 * var(--library-unit));
+  padding-inline: calc(16 * var(--library-unit));
+}
+
+.shelf-mobile-header-pill > button + h1 button {
+  padding-inline-start: calc(4 * var(--library-unit));
+}
+
 .shelf-mobile-header-pill {
   position: relative;
   color: var(--app-menu-ink, var(--viewer-theme-text));

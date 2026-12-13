@@ -228,7 +228,7 @@ function SectionNavigation({ label, personal, background, children }: {
 
   return (
     <nav ref={nav} aria-label={label} onFocus={() => setHidden(false)}
-      className={`sticky top-[calc(4rem+env(safe-area-inset-top))] z-[75] mb-6 flex flex-wrap gap-x-5 ${background} md:top-[calc(4.5rem+env(safe-area-inset-top))] sm:mb-8 sm:gap-x-7 motion-safe:transition-[translate,opacity] motion-safe:duration-150 ${hidden ? 'pointer-events-none -translate-y-full opacity-0' : ''}`}>
+      className={`sticky top-[calc(var(--library-header-height)+1rem+env(safe-area-inset-top))] z-[75] mb-6 flex flex-wrap gap-x-5 ${background} sm:mb-8 sm:gap-x-7 motion-safe:transition-[translate,opacity] motion-safe:duration-150 ${hidden ? 'pointer-events-none -translate-y-full opacity-0' : ''}`}>
       {children}
     </nav>
   );
@@ -715,7 +715,7 @@ export function MyPage(props: Props) {
       : [];
   const showSectionTabs = !bookId && tab !== 'records' && sectionTabs.length > 0;
   const loading = tab === 'discover' ? !catalog && !catalogError : wishlist.loading;
-  const headerButton = 'flex shrink-0 size-10 opacity-75 hover:opacity-100 sm:h-12 sm:w-11 sm:opacity-100 md:h-14 items-center justify-center rounded-full hover:bg-current/10';
+  const headerButton = 'flex shrink-0 opacity-75 hover:opacity-100 sm:opacity-100 items-center justify-center rounded-full hover:bg-current/10';
   const closeRecommendations = () => {
     if (window.history.state?.myPageRecommendationsFromHome) window.history.back();
     else openTab('overview');
@@ -729,7 +729,7 @@ export function MyPage(props: Props) {
   const backButton = (
     <button type="button" onClick={bookId ? closeBook : closeRecommendations}
       aria-label={bookId ? '도서 목록으로 돌아가기' : '홈으로 돌아가기'}
-      className={`${headerButton} transition-colors`}><ArrowLeft size={19} /></button>
+      className={`${headerButton} transition-colors`}><ArrowLeft size="var(--library-icon)" /></button>
   );
   const shortcuts = (
     <LibraryActions account={{ isGuest: !signedIn, isOfflineMode: !props.driveConnected, userEmail: props.userEmail,
@@ -740,7 +740,7 @@ export function MyPage(props: Props) {
     : personal ? (activeGroup?.label === '보관' ? '보관' : '독서 기록')
     : showOverview ? '홈' : discovering ? '도서' : detailLabel;
   const leading = personalSection
-    ? <button type="button" aria-label="내 정보로 돌아가기" onClick={backToRecords} className={headerButton}><ArrowLeft size={19} /></button>
+    ? <button type="button" aria-label="내 정보로 돌아가기" onClick={backToRecords} className={headerButton}><ArrowLeft size="var(--library-icon)" /></button>
     : (bookId || showRecommendationList) && backButton;
   const showCatalog = () => navigate('discover', '', currentDiscoverySearch);
   const dockStyle = props.settings?.shelfDockStyle ?? 'glass';

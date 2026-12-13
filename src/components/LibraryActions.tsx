@@ -40,14 +40,14 @@ export function LibraryActions({ account, onManage, onSettings, onProfile, onSta
   );
   return <>
     <div role="group" aria-label="서재 바로가기" data-shelf-mobile-layout-controls="true"
-      className="shelf-mobile-header-pill pointer-events-auto flex h-12 shrink-0 items-center gap-0.5 px-1 md:h-14 md:gap-1 md:px-2 md:[&>button]:size-11 md:[&>button>svg:first-child]:size-[26px] [&>button]:relative [&>button]:grid [&>button]:size-10 [&>button]:place-items-center [&>button]:rounded-full [&>button]:opacity-75 [&>button:hover]:bg-current/10 [&>button:hover]:opacity-100 [&>button:focus-visible]:opacity-100">
+      className="shelf-mobile-header-pill pointer-events-auto flex h-full shrink-0 items-center gap-[calc(2*var(--library-unit))] px-[calc(4*var(--library-unit))] [&>button]:relative [&>button]:grid [&>button]:place-items-center [&>button]:rounded-full [&>button]:opacity-75 [&>button:hover]:bg-current/10 [&>button:hover]:opacity-100 [&>button:focus-visible]:opacity-100">
       <button type="button" data-shelf-auth-control="true" aria-label="계정 정보" title={status}
         aria-haspopup="dialog" onClick={() => open('account')}>
-        <UserRound size={23} className={isGuest ? '' : 'text-accent-500'} />
-        {!isGuest && <Badge size={14} className="absolute right-0.5 bottom-1 rounded bg-[var(--viewer-theme-bg)] text-accent-500" />}
+        <UserRound size="var(--library-icon)" className={isGuest ? '' : 'text-accent-500'} />
+        {!isGuest && <Badge size="calc(14 * var(--library-unit))" className="absolute right-0.5 bottom-1 rounded bg-[var(--viewer-theme-bg)] text-accent-500" />}
       </button>
-      <button type="button" aria-label="오프라인 도서" title="Manage Offline Books" onClick={onManage}><HardDrive size={23} /></button>
-      <button type="button" aria-label="사이트 설정" title="Change Theme" onClick={onSettings}><Settings size={23} /></button>
+      <button type="button" aria-label="오프라인 도서" title="Manage Offline Books" onClick={onManage}><HardDrive size="var(--library-icon)" /></button>
+      <button type="button" aria-label="사이트 설정" title="Change Theme" onClick={onSettings}><Settings size="var(--library-icon)" /></button>
     </div>
     {panel && createPortal(
       <ReaderModalFrame menuSheet theme={theme} onClose={close} ariaLabel="계정 정보"
