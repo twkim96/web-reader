@@ -37,6 +37,18 @@ test('summary display reuses readable cover titles, supports opt-out and never b
   assert.equal(original, '외신은 온기가 필요해요. 1-631 완.epub');
 });
 
+test('summaries clean filename separators while keeping grades, operators and the original title', () => {
+  const name = '임기+첫날에+게이트가+열렸다+1-300화+완결.txt';
+  assert.equal(getBookDisplayTitle(name), '임기 첫날에 게이트가 열렸다');
+  assert.equal(getBookDisplayTitle(name, false), '임기+첫날에+게이트가+열렸다+1-300화+완결');
+  assert.equal(getBookDisplayTitle('나혼자+레벨업.epub'), '나혼자 레벨업');
+  assert.equal(getBookDisplayTitle('나혼자__레벨업_1-300화.txt'), '나혼자 레벨업');
+  assert.equal(getBookDisplayTitle('S+급+헌터.txt'), 'S+급 헌터');
+  assert.equal(getBookDisplayTitle('C++_프로그래밍.pdf'), 'C++ 프로그래밍');
+  assert.equal(getBookDisplayTitle('1+1+이벤트.txt'), '1+1 이벤트');
+  assert.equal(getBookDisplayTitle('너 + 나.txt'), '너 + 나');
+});
+
 test('shelf finds original filenames and displayed summaries without merging editions or changing sort titles', () => {
   const books = [book('a', '예시 [작가] 소설 001-215화.txt'), book('b', '예시 [작가] 소설 001-330화.txt')];
   const before = structuredClone(books);

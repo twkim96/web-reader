@@ -19,8 +19,8 @@ test('summary titles toggle live, persist, and leave book details and stored nam
   const card = page.locator('[data-shelf-book-id]').first();
   await expect(card).toBeVisible({ timeout: 30000 });
   const id = (await card.getAttribute('data-shelf-book-id'))!;
-  const originalName = '예시 소설 001-215화 (완결).epub';
-  const originalTitle = '예시 소설 001-215화 (완결)';
+  const originalName = '예시+소설_001-215화 (완결).epub';
+  const originalTitle = '예시+소설_001-215화 (완결)';
   // Only the isolated test profile's fixture is renamed; its EPUB bytes stay valid.
   await page.evaluate(async ({ id, name }) => {
     const open = indexedDB.open('web-reader-db');
