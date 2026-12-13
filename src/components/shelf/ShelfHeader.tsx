@@ -1,7 +1,10 @@
 import React from 'react';
+import Image from 'next/image';
+import { useMouseDragScroll } from '../../hooks/useMouseDragScroll';
+import { useShelfBookCover } from './useShelfBookCovers';
 import { ShelfMenuEdgeShade } from './ShelfMenuEdgeShade';
 import { LibraryActions, type useResumeBook } from '../LibraryActions';
-import { Library, Search, Compass, UserRound, BookOpen, SlidersHorizontal, FilePlus, CloudLightning, X } from 'lucide-react';
+import { Library, Search, Compass, UserRound, BookOpen, Play, SlidersHorizontal, FilePlus, CloudLightning, X } from 'lucide-react';
 import type { CloudSyncStatus } from './FileUploader';
 import type { ShelfDockStyle } from '../../types';
 
@@ -122,6 +125,33 @@ export const ShelfHeader: React.FC<ShelfHeaderProps> = ({
   );
 };
 
+export function FilterChipRow(props: React.HTMLAttributes<HTMLDivElement>) {
+  const drag = useMouseDragScroll();
+  return <div role="group" aria-label="선택한 필터" {...props} {...drag}
+    className="pointer-events-auto flex min-w-0 flex-1 select-none items-center gap-1.5 overflow-x-auto overscroll-x-contain py-1 [scrollbar-width:none] data-[mouse-dragging]:cursor-grabbing data-[mouse-dragging]:[&_*]:cursor-grabbing" />;
+}
+
+type ResumeBook = NonNullable<ReturnType<typeof useResumeBook>>;
+
+export function ResumeSummary({ resume }: { resume: ResumeBook }) {
+  return (
+    <button type="button" onClick={resume.open} title={resume.title}
+      aria-label={`${resume.title} ${resume.percent}% 계속 읽기`}
+      className="app-reader-menu-surface pointer-events-auto relative mr-auto flex h-11 min-w-0 items-center gap-2 rounded-full border px-4 text-sm font-semibold shadow-lg hover:brightness-105">
+      <Play size={14} aria-hidden="true" className="shrink-0 fill-current text-accent-500" />
+      <span className="truncate">{resume.title}</span>
+      <span className="shrink-0 text-xs tabular-nums opacity-80">{resume.percent}%</span>
+    </button>
+  );
+}
+
+function ResumeCover({ book }: Pick<ResumeBook, 'book'>) {
+  const url = useShelfBookCover(book);
+  return url
+    ? <Image src={url} alt="" unoptimized width={18} height={24} className="h-6 w-[18px] rounded-sm object-cover shadow-sm" />
+    : <BookOpen size={20} />;
+}
+
 export function LibraryFilterButton({ dockStyle, active, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
   dockStyle: ShelfDockStyle;
   active: boolean;
@@ -137,6 +167,7 @@ export function LibraryFilterButton({ dockStyle, active, ...props }: React.Butto
 export type DockItem = {
   label: string;
   icon: typeof Library;
+  customIcon?: React.ReactNode;
   onClick: () => void;
   selected?: boolean;
   accent?: boolean;
@@ -194,11 +225,11 @@ export function LibraryDock({ dockStyle, items, label }: {
   const accentBottomDockButtonClass = `${bottomDockButtonBaseClass} text-accent-500`;
   return (
     <nav aria-label={label} data-shelf-bottom-dock="true" data-shelf-dock-style={dockStyle} className={`${dockClass(dockStyle)} pointer-events-auto`}>
-      {items.map(({ icon: Icon, label, onClick, title, accessibleName, selected, accent, disabled }) => (
+      {items.map(({ icon: Icon, customIcon, label, onClick, title, accessibleName, selected, accent, disabled }) => (
         <button key={label} type="button" onClick={onClick} title={title} aria-label={accessibleName}
           aria-current={selected ? 'page' : undefined} disabled={disabled}
           className={selected || accent ? accentBottomDockButtonClass : bottomDockButtonClass}>
-          <Icon size={20} />{label}
+          {customIcon ?? <Icon size={20} />}{label}
         </button>
       ))}
     </nav>
@@ -218,6 +249,7 @@ export function ShelfDock({ dockStyle, resume, onExplore, onSearch, onImport, on
   return <LibraryDock dockStyle={dockStyle} label="서재 하단 메뉴" items={[
     { label: '탐색', icon: Compass, onClick: onExplore },
     { label: '이어 읽기', icon: BookOpen, disabled: !resume, onClick: () => resume?.open(),
+      customIcon: resume && <ResumeCover key={resume.book.id} book={resume.book} />,
       title: resume?.title ?? '이어서 읽을 책이 없습니다' },
     { label: '책 추가', icon: FilePlus, title: 'Add Local Book', accent: true, onClick: onImport },
     { label: '검색', icon: Search, title: 'Search Books', accessibleName: 'Search Books', accent: searching, onClick: onSearch },

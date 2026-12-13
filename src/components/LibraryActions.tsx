@@ -96,5 +96,10 @@ export function useResumeBook(books: Book[], progress: Record<string, UserProgre
     if (!position?.lastRead || (!position.cfi && !position.anchorCfi && !(position.progressPercent > 0))) return last;
     return !last || position.lastRead > progress[last.id].lastRead ? book : last;
   }, undefined), [books, progress]);
-  return latest ? { title: format(latest.name), open: () => onOpen(latest) } : undefined;
+  return latest ? {
+    book: latest,
+    title: format(latest.name),
+    percent: Math.round(Math.min(100, Math.max(0, progress[latest.id].progressPercent ?? 0))),
+    open: () => onOpen(latest),
+  } : undefined;
 }

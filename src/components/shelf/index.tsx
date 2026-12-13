@@ -11,7 +11,7 @@ import { getThemeClasses, getThemeColors } from '../../lib/themeUtils';
 
 import { queryTagSlotMatches } from '../../lib/discoveryTagSlots';
 import { EMPTY_TAG_GRAPH } from '../../lib/discoveryTagGraph';
-import { LibraryFilterButton, ShelfHeader } from './ShelfHeader';
+import { FilterChipRow, LibraryFilterButton, ResumeSummary, ShelfHeader } from './ShelfHeader';
 import { BookCard } from './BookCard';
 import { EmptyState } from './EmptyState';
 import { CloudSyncStatus, FileUploader, FileUploaderHandle } from './FileUploader';
@@ -449,9 +449,9 @@ export const Shelf: React.FC<ShelfProps> = ({
   const filterTitle = `책장 정렬·필터: ${sortOptions.find(option => option.id === sortMode)?.label}${activeFilterCount ? ', 필터 ' + activeFilterCount + '개' : ''}`;
   const filterRow = (
     <div className="library-filter-row app-radius-exempt flex shrink-0 items-center justify-end gap-2">
+      {!showSearch && !hasActiveShelfQuery && resumeBook && <ResumeSummary resume={resumeBook} />}
       {hasActiveShelfQuery && (
-        <div data-shelf-results-summary="true" data-shelf-active-filter-count={activeFilterCount}
-          className="pointer-events-auto flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto overscroll-x-contain py-1 [scrollbar-width:none]">
+        <FilterChipRow data-shelf-results-summary="true" data-shelf-active-filter-count={activeFilterCount}>
           {chips.map(({ label, remove }, index) => (
             <button type="button" key={index + label} aria-label={label + ' 제거'} onClick={remove}
               className="app-reader-menu-surface relative flex h-9 max-w-full shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold shadow-lg">
@@ -462,7 +462,7 @@ export const Shelf: React.FC<ShelfProps> = ({
             onClick={clearShelfQuery} className="app-reader-menu-surface relative flex h-9 shrink-0 items-center gap-1 rounded-full border px-3 text-xs font-semibold">
             {filteredBooks.length}권 · 초기화
           </button>}
-        </div>
+        </FilterChipRow>
       )}
       <LibraryFilterButton dockStyle={settings.shelfDockStyle} active={sortMode !== 'recent' || activeFilterCount > 0}
         data-shelf-filter-control="true" title={filterTitle} aria-label={filterTitle}

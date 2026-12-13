@@ -6,7 +6,7 @@ import type { SharedDriveConnection } from './SharedDriveImport';
 import { useCallback, useDeferredValue, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Archive, AtSign, BookCopy, BookOpen, ChartNoAxesColumn, Check, Compass, Hash, House, Library, UserRound, Plus, RefreshCw, Search, X } from 'lucide-react';
 import type { ShelfAction } from '../../hooks/useMyPageNavigation';
-import { DockSearch, LibraryDock, LibraryFilterButton, LibraryFooter, LibraryHeader, ShelfDock } from '../shelf/ShelfHeader';
+import { DockSearch, FilterChipRow, LibraryDock, LibraryFilterButton, LibraryFooter, LibraryHeader, ShelfDock } from '../shelf/ShelfHeader';
 import { LibraryActions, useResumeBook } from '../LibraryActions';
 import { useLibraryPanel } from '../../hooks/useLibraryPanel';
 import { ManageModal } from '../ManageModal';
@@ -986,8 +986,7 @@ export function MyPage(props: Props) {
                   }} />}
               </div>
               <div className="flex min-w-0 items-center justify-end gap-2">
-                {(chips.length > 0 || (!searchOpen && query)) && <div role="group" aria-label="선택한 필터"
-                  className="pointer-events-auto flex min-w-0 flex-1 gap-1.5 overflow-x-auto overscroll-x-contain py-1 [scrollbar-width:none]">
+                {(chips.length > 0 || (!searchOpen && query)) && <FilterChipRow>
                   {!searchOpen && query && (
                     <button type="button" aria-label="검색어 지우기" className={chipClass}
                       onClick={() => { setQuery(''); setExactAuthor(false); setVisibleCount(60); }}>
@@ -1002,7 +1001,7 @@ export function MyPage(props: Props) {
                       <span className="truncate">{chip.label}</span><X size={14} aria-hidden="true" className="shrink-0" />
                     </button>
                   ))}
-                </div>}
+                </FilterChipRow>}
                 <LibraryFilterButton dockStyle={dockStyle} active={filtersOpen} aria-expanded={filtersOpen}
                   onClick={() => setFiltersOpen(!filtersOpen)} />
               </div>

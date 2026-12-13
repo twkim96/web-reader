@@ -1133,6 +1133,23 @@ test('recommendation redraw handles one eligible book and an exhausted pool', as
   await expect(page.getByRole('button', { name: '추천 도서 다시 뽑기' })).toHaveCount(0);
 });
 
+async function dragSelectedFilters(page: Page) {
+  const row = page.getByRole('group', { name: '선택한 필터' });
+  const buttons = row.getByRole('button');
+  const before = await buttons.allTextContents();
+  const { x, y, width, height } = (await row.boundingBox())!;
+  for (const left of [true, false]) {
+    await page.mouse.move(x + (left ? width - 20 : 20), y + height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x + (left ? 20 : width - 20), y + height / 2, { steps: 8 });
+    await page.mouse.up();
+    const offset = await row.evaluate(el => el.scrollLeft);
+    if (left) expect(offset).toBeGreaterThan(0);
+    else expect(offset).toBeLessThan(1);
+    await expect(buttons).toHaveText(before);
+  }
+}
+
 test('mobile shelf opens home, catalog keeps filters, and account actions stay available over HTTP', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => {
@@ -1178,6 +1195,9 @@ test('mobile shelf opens home, catalog keeps filters, and account actions stay a
   await tap('검색 닫기');
   await expect(dock).toBeVisible();
   await expect(page.getByRole('button', { name: '검색어 지우기' })).toContainText('테스트 도서 12');
+  await page.setViewportSize({ width: 320, height: 844 });
+  await dragSelectedFilters(page);
+  await page.setViewportSize({ width: 390, height: 844 });
   await tap('홈');
   await tap('도서');
   await tap('검색');
@@ -1345,7 +1365,11 @@ bookTest('shelf dock contains resume and catalog has no floating resume card', a
   await page.addStyleTag({ content: 'nextjs-portal { display: none; }' });
   const tap = (name: string) => page.getByRole('button', { name, exact: true }).click();
   const resume = page.getByRole('button', { name: /이어 읽기/ });
+  const summary = page.getByRole('button', { name: /30% 계속 읽기/ });
+  await expect(resume).toBeEnabled();
+  await expect(summary).toContainText((await resume.getAttribute('title'))!);
   const filter = page.locator('.library-filter-button');
+  expect((await summary.boundingBox())!.y).toBeCloseTo((await filter.boundingBox())!.y, 0);
   const dock = page.locator('[data-shelf-bottom-dock]');
   const above = async (upper: Locator, lower: Locator) => {
     const box = (await upper.boundingBox())!;
@@ -1361,7 +1385,9 @@ bookTest('shelf dock contains resume and catalog has no floating resume card', a
     await above(filter, page.getByRole('search'));
     if (shelf) {
       await filter.click();
-      await page.locator('[data-shelf-filter-format="epub"]').click();
+      for (const format of ['epub', 'pdf', 'txt']) {
+        await page.locator(`[data-shelf-filter-format="${format}"]`).click();
+      }
       await page.locator('[data-shelf-filter-apply]').click();
       await expect(page.getByRole('search')).toBeVisible();
     }
@@ -1370,8 +1396,12 @@ bookTest('shelf dock contains resume and catalog has no floating resume card', a
     if (shelf) {
       const chip = page.getByRole('button', { name: 'EPUB 제거' });
       await above(chip, resume);
+      await expect(summary).toBeHidden();
+      await dragSelectedFilters(page);
       await chip.click();
       await expect(chip).toHaveCount(0);
+      await page.locator('[data-shelf-clear-filter]').click();
+      await expect(summary).toBeVisible();
     }
   }
 });
