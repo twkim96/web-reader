@@ -489,17 +489,25 @@ test('edition candidates use parsed titles and isolate decisions by owner, direc
   const progress = Object.fromEntries(library.map(({ id }) => [id, { lastRead: 1, cfi: 'old-position' }]));
   const sources = (target = later, manual = false, owner = 'local') => editionSources(owner, target, library, progress, manual);
   assert.deepEqual(sources().map(item => item.book.id), ['a', 'c']);
-  const { key } = sources()[0];
+  progress.c.lastRead = 2;
+  assert.deepEqual(sources().map(item => item.book.id), ['c', 'a']);
+  const recent = sources()[0];
+  rememberTransfer(recent, 'unmatched');
+  assert.deepEqual(sources().map(item => item.book.id), ['a']);
+  assert.deepEqual(sources(later, true).map(item => item.book.id), ['a']);
   for (const decision of ['declined', 'imported']) {
-    rememberTransfer(key, decision);
-    assert.equal(sources().some(item => item.key === key), false);
-    assert.equal(sources(later, true)[0].key, key);
+    storage.clear();
+    storage.set(recent.key, decision); // legacy per-pair choice
+    assert.deepEqual(sources(), []);
+    storage.clear();
+    rememberTransfer(recent, decision);
+    assert.deepEqual(sources(), []);
+    assert.deepEqual(sources(later, true).map(item => item.book.id), ['c', 'a']);
+    assert.equal(sources({ ...later, md5Checksum: 'second' }).length, 2);
+    assert.equal(sources(later, false, 'other').length, 2);
+    assert.ok(sources(original).some(item => item.book.id === 'b'));
+    assert.deepEqual(editionSources('local', later, [original], progress, false), []);
   }
-  rememberTransfer(key, 'unmatched');
-  assert.equal(sources(later, true).some(item => item.key === key), false);
-  assert.equal(sources({ ...later, md5Checksum: 'second' })[0].book.id, 'a');
-  assert.equal(sources(later, false, 'other')[0].book.id, 'a');
-  assert.equal(sources(original)[0].book.id, 'b');
 });
 
 test('edition matching aligns a sentence inside edited text and detects repeated passages', async () => {

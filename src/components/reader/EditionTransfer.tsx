@@ -41,7 +41,7 @@ export function EditionSearch({ target, owner, books, progress, request, viewRef
           return;
         }
         if (result === null) {
-          rememberTransfer(source.key, 'unmatched');
+          rememberTransfer(source, 'unmatched');
           if (request) notify('일치하는 위치를 하나로 확인할 수 없습니다.');
           continue;
         }
@@ -75,7 +75,7 @@ export function EditionDialog({ match, theme, onClose, onJump, onWarning }: {
   const [error, setError] = useState(false);
   const { source, excerpt } = match;
   const finish = (decision: 'imported' | 'declined') => {
-    if (!rememberTransfer(source.key, decision)) onWarning('이 기기에 선택을 저장하지 못했습니다.');
+    if (!rememberTransfer(source, decision)) onWarning('이 기기에 선택을 저장하지 못했습니다.');
     onClose();
   };
   const accept = async () => {

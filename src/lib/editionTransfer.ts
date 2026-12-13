@@ -7,6 +7,7 @@ export type EditionSource = {
   book: Book;
   position: UserProgress;
   key: string;
+  targetKey: string;
   exact: boolean;
 };
 
@@ -28,7 +29,12 @@ function nearTitle(a: string, b: string) {
 const identity = (book: Book) => [book.id, getBookFingerprint(book) ?? [book.size, book.modifiedTime]];
 export type TransferDecision = 'imported' | 'declined' | 'unmatched';
 
-export function rememberTransfer(key: string, decision: TransferDecision) {
+function readDecision(key: string) {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+
+export function rememberTransfer(source: EditionSource, decision: TransferDecision) {
+  const key = decision === 'unmatched' ? source.key : source.targetKey;
   try {
     localStorage.setItem(key, decision);
     return true;
@@ -38,6 +44,9 @@ export function rememberTransfer(key: string, decision: TransferDecision) {
 export function editionSources(owner: string, target: Book, books: readonly Book[],
   progress: Record<string, UserProgress>, manual: boolean) {
   if (!textBook(target)) return [];
+  const targetId = identity(target);
+  const targetKey = 'reader_edition_v1:' + JSON.stringify([owner, targetId]);
+  if (!manual && readDecision(targetKey)) return [];
   const title = extractCoreTitle(target.name);
   if (!title) return [];
   const results: EditionSource[] = [];
@@ -46,13 +55,14 @@ export function editionSources(owner: string, target: Book, books: readonly Book
     if (book.id === target.id || !position?.lastRead || !(position.anchorCfi || position.cfi) || !textBook(book)) continue;
     const other = extractCoreTitle(book.name);
     if (other !== title && !nearTitle(title, other)) continue;
-    const key = 'reader_edition_v1:' + JSON.stringify([owner, identity(book), identity(target)]);
-    let decision: string | null = null;
-    try { decision = localStorage.getItem(key); } catch { /* storage unavailable */ }
-    if (decision === 'unmatched' || (!manual && decision)) continue;
-    results.push({ book, position, key, exact: other === title });
+    const key = 'reader_edition_v1:' + JSON.stringify([owner, identity(book), targetId]);
+    const decision = readDecision(key);
+    if (decision === 'unmatched') continue;
+    // Earlier releases stored consent per pair. Honor it for the entire target.
+    if (!manual && (decision === 'imported' || decision === 'declined')) return [];
+    results.push({ book, position, key, targetKey, exact: other === title });
   }
-  return results.sort((a, b) => Number(b.exact) - Number(a.exact) || b.position.lastRead - a.position.lastRead);
+  return results.sort((a, b) => b.position.lastRead - a.position.lastRead || Number(b.exact) - Number(a.exact));
 }
 
 export const compactText = (value: string) => value.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');

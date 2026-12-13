@@ -25,6 +25,7 @@ test('a later edition imports a matched passage only on consent and supports man
     const ownerKey = 'guest:device-library|library:local';
     const old = '첫 번째 책의 시작 부분입니다.\n'.repeat(12) + passage + '\n오래된 뒷이야기입니다.\n'.repeat(30);
     for (const [id, title, body] of [['old', '외신이 필요해요 1-478', old], ['new', '외신이 필요해요 1-499 외전 완', ''],
+      ['recent', '외신은 필요해요 완', old],
       ['other', '외신이 필요해요 500-520', '다른 구간만 수록된 파일입니다.\n'.repeat(80)]]) {
       const blob = id === 'new' ? new Blob([new Uint8Array(bytes)], { type: 'application/epub+zip' })
         : new Blob([body], { type: 'text/plain' });
@@ -60,7 +61,9 @@ test('a later edition imports a matched passage only on consent and supports man
     const open = indexedDB.open('web-reader-db');
     const db = await new Promise<IDBDatabase>(resolve => { open.onsuccess = () => resolve(open.result); });
     const tx = db.transaction('progress-v5', 'readwrite');
-    tx.objectStore('progress-v5').put({ ownerKey: 'guest:edition|library:local', bookId: 'old', lastRead: 12345, progressPercent: 15, cfi });
+    const position = { ownerKey: 'guest:edition|library:local', cfi };
+    tx.objectStore('progress-v5').put({ ...position, bookId: 'old', lastRead: 12345, progressPercent: 95 });
+    tx.objectStore('progress-v5').put({ ...position, bookId: 'recent', lastRead: 23456, progressPercent: 15 });
     await new Promise<void>((resolve, reject) => { tx.oncomplete = () => resolve(); tx.onabort = () => reject(tx.error); });
     db.close();
   }, sourceCfi);
@@ -68,24 +71,29 @@ test('a later edition imports a matched passage only on consent and supports man
   const decisions = () => page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith('reader_edition_v1:')).map(([, v]) => v).sort());
   const dialog = page.getByRole('dialog', { name: '읽기 위치 가져오기' });
   await card('other').click();
-  await expect.poll(decisions, { timeout: 12000 }).toEqual(['unmatched']);
+  await expect.poll(decisions, { timeout: 12000 }).toEqual(['unmatched', 'unmatched']);
   await page.goBack();
   await card('other').locator('button[title="도서 정보"]').click();
   await expect(page.locator('[data-book-info-modal]')).toBeVisible();
   await expect(page.locator('[data-edition-actions]')).toHaveCount(0);
   await page.getByRole('button', { name: '도서 정보 닫기' }).click();
   await card('new').click();
+  await expect(dialog).toContainText('외신은 필요해요 완');
   await expect(dialog).toContainText('은빛');
   await dialog.getByText('나중에').click();
   await page.goBack();
   await card('new').click();
   await dialog.getByText('다시 보지 않음').click();
-  await expect.poll(decisions).toEqual(['declined', 'unmatched']);
+  await expect.poll(decisions).toEqual(['declined', 'unmatched', 'unmatched']);
   await page.goBack();
   await card('new').locator('button[title="도서 정보"]').click();
-  await page.locator('[data-edition-actions] button').click();
+  const choices = page.locator('[data-edition-actions] button');
+  await expect(choices).toHaveCount(2);
+  await expect(choices.first()).toContainText('외신은 필요해요 완');
+  await choices.last().click();
+  await expect(dialog).toContainText('1-478');
   await dialog.getByText('이어 읽기').click();
-  await expect.poll(decisions).toEqual(['imported', 'unmatched']);
+  await expect.poll(decisions).toEqual(['imported', 'unmatched', 'unmatched']);
   await expect(dialog).toHaveCount(0);
   const saved = await page.evaluate(async () => {
     const open = indexedDB.open('web-reader-db');
