@@ -1,3 +1,4 @@
+import { generalBookCover } from './generalBookCover';
 import type { PublicBookPlatformId } from './publicBookMetadataSchema';
 import { groupPublicBookWorks, platformWorkKey } from './readBooks';
 import { finishDiscoveryTiming, startDiscoveryTiming } from './myPagePerformance';
@@ -182,7 +183,8 @@ export function parseDiscoveryIndex(value: unknown): DiscoveryBook[] {
     });
     const workAiSlots = parsedAiSlots?.[index];
     return {
-      id, title, coverUrl, platforms,
+      id, title, platforms,
+      coverUrl: platforms.every(p => p.id === 'general') ? generalBookCover(id) ?? coverUrl : coverUrl,
       ...(!platforms.length && { aiOnly: true }),
       genre: genre === null ? null : genres[genre],
       tags: rawTags.map((index) => isIndex(index, tags.length) ? tags[index] : invalidIndex()),

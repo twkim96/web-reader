@@ -603,3 +603,19 @@ test('review evidence uses the highest synced progress even below the detail dis
   assert.equal(direct.progressPercent, 0);
   assert.deepEqual(buildLocalReviewReading(sessions, ownerKey, direct.reviewFileIds), { totalMs: 60_000, progressPercent: 80 });
 });
+
+test('general covers follow public work IDs and yield to a serialized platform', async () => {
+  const { getPublicBookCoverCandidates } = await import('../src/lib/publicBookMetadataSchema.ts');
+  const { isGeneralBookCover } = await import('../src/lib/generalBookCover.ts');
+  const original = 'https://image.aladin.co.kr/a.jpg';
+  const row = platform => ['방주', '방주', original, [[platform, 'https://example.org/book']], null, [], null, null];
+  const [book] = parseDiscoveryIndex({ ...index, books: [row('general')] });
+  assert.ok(isGeneralBookCover(book.coverUrl));
+  assert.equal(isGeneralBookCover(book.coverUrl + '?tr=w-300'), false);
+  const metadata = {titleKey: book.id, platforms: [{platform: 'general', coverUrl: original}]};
+  assert.deepEqual(getPublicBookCoverCandidates(metadata).map(c => c.coverUrl), [book.coverUrl, original]);
+  assert.equal(getPublicBookCoverCandidates({...metadata, platforms: []})[0].coverUrl, book.coverUrl);
+  assert.equal(parseDiscoveryIndex({...index, books: [row('series')]})[0].coverUrl, original);
+  metadata.platforms[0].platform = 'series';
+  assert.deepEqual(getPublicBookCoverCandidates(metadata), metadata.platforms);
+});

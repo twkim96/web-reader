@@ -96,7 +96,8 @@ const wishlistSorts = [['saved', '최근 담은 순'], ...catalogSorts] as const
 const recommendationSorts = [['recommended', '추천순'], ...catalogSorts] as const;
 type CatalogSort = typeof catalogSorts[number][0];
 const compareKoreanText = new Intl.Collator('ko').compare;
-const metadataFirst = (a: DiscoveryBook, b: DiscoveryBook) => Number(!!a.aiOnly) - Number(!!b.aiOnly);
+const metadataRank = (book: DiscoveryBook) => book.aiOnly ? (book.coverUrl ? 1 : 2) : 0;
+const metadataFirst = (a: DiscoveryBook, b: DiscoveryBook) => metadataRank(a) - metadataRank(b);
 const bookOrder: Record<CatalogSort, (a: DiscoveryBook, b: DiscoveryBook) => number> = {
   title: (a, b) => metadataFirst(a, b) || compareKoreanText(a.title, b.title),
   popular: (a, b) => metadataFirst(a, b) || (b.popularity ?? -1) - (a.popularity ?? -1) || compareKoreanText(a.title, b.title),

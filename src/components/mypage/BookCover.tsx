@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { BookOpen } from 'lucide-react';
+import { isGeneralBookCover } from '../../lib/generalBookCover';
 import { fetchCoverSource } from '../../lib/bookCoverSource';
 import { GeneratedBookCover } from '../shelf/GeneratedBookCover';
 
@@ -37,9 +38,10 @@ function BookCoverImage({ url, identity, title, large = false, coverLoading }: P
   const [directFailed, setDirectFailed] = useState(false);
   const [proxiedUrl, setProxiedUrl] = useState<string | null>();
   const container = useRef<HTMLDivElement>(null);
-  const tryDirect = coverLoading === 'direct'
+  const managed = isGeneralBookCover(url);
+  const tryDirect = managed || coverLoading === 'direct'
     || (coverLoading === 'direct-with-proxy-fallback' && canLoadCoverDirectly(url));
-  const loadThroughProxy = coverLoading !== 'direct' && nearViewport && (!tryDirect || directFailed);
+  const loadThroughProxy = !managed && coverLoading !== 'direct' && nearViewport && (!tryDirect || directFailed);
 
   useEffect(() => {
     if (coverLoading === 'direct' || !url || !container.current) return;
@@ -75,7 +77,7 @@ function BookCoverImage({ url, identity, title, large = false, coverLoading }: P
 
   const showingDirect = nearViewport && tryDirect && !directFailed;
   const imageUrl = showingDirect ? url : proxiedUrl;
-  const fallback = !url || (coverLoading === 'direct' && directFailed) || proxiedUrl === null;
+  const fallback = !url || ((managed || coverLoading === 'direct') && directFailed) || proxiedUrl === null;
   return (
     <div ref={container} className={`flex shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[color-mix(in_srgb,currentColor_6%,transparent)] ${large ? 'aspect-[2/3] w-full' : 'h-[72px] w-12'}`}>
       {imageUrl

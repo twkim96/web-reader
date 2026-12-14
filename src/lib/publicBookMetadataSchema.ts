@@ -1,3 +1,4 @@
+import { generalBookCover } from './generalBookCover.ts';
 import {
   extractCoreTitle,
   NORMALIZER_VERSION as FILE_CHECK_TITLE_NORMALIZER_VERSION,
@@ -106,12 +107,17 @@ export const getPublicBookCoverCandidates = (metadata: PublicBookMetadata | null
   if (!metadata) return [];
   const byPlatform = new Map(metadata.platforms.map((platform) => [platform.platform, platform]));
   const seen = new Set<string>();
-  return coverPlatformPriority.flatMap((platformId) => {
+  const managed = metadata.platforms.every(p => p.platform === 'general')
+    ? generalBookCover(metadata.titleKey) : null;
+  if (managed) seen.add(managed);
+  const sources = coverPlatformPriority.flatMap((platformId) => {
     const coverUrl = byPlatform.get(platformId)?.coverUrl;
     if (!coverUrl || seen.has(coverUrl)) return [];
     seen.add(coverUrl);
     return [{ platform: platformId, coverUrl }];
   });
+  if (managed) sources.unshift({ platform: 'general', coverUrl: managed });
+  return sources;
 };
 
 export const parsePublicBookMetadata = (value: unknown): PublicBookMetadata | null => {
