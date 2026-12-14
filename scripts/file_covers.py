@@ -7,6 +7,7 @@ from hashlib import sha256
 from io import BytesIO
 import json
 from pathlib import Path
+import re
 import sqlite3
 import sys
 import tempfile
@@ -24,9 +25,24 @@ def digest(data):
     return sha256(data).hexdigest()
 
 
-def candidates(conn, gm, books, covered):
+def reviewed_pin(approvals, identity, title, source, reference_title, product, image):
+    # External review can waive title equality only for this precise edition.
+    record = approvals.get(identity)
+    if not record:
+        return None
+    pin = record.get("sha256", "")
+    expected = dict(title=title, source=source, referenceTitle=reference_title,
+                    product=product, image=image, sha256=pin)
+    return pin if record == expected and re.fullmatch("[a-f0-9]{64}", pin) else None
+
+
+def candidates(conn, gm, books, covered, approvals=None):
+    approvals = approvals or {}
     public = {row[0]: row for row in books}
-    owners = {url: row[0] for row in books for _, url in row[3]}
+    owners = defaultdict(set)
+    for row in books:
+        for _, url in row[3]:
+            owners[url].add(row[0])
     groups = defaultdict(list)
     stats = Counter()
     for row in conn.execute("""SELECT g.*, a.core_title FROM general_book_metadata g
@@ -37,14 +53,16 @@ def candidates(conn, gm, books, covered):
         review = meta.get("ai_review") or {}
         url = meta.get("cover_url")
         key = row["core_title"]
-        if not key or not url or review.get("version") != "general-book-ai-v1":
+        ai_reviewed = review.get("version") == "general-book-ai-v1"
+        if not key or not url or not (ai_reviewed or approvals):
             continue
         book = public.get(key) or public.get("ai-" + digest(key.encode()))
         if not book:
-            stats["unmatchedFiles"] += 1
+            if ai_reviewed:
+                stats["unmatchedFiles"] += 1
             continue
         identity, title, existing, links = book[:4]
-        if existing or identity in covered:
+        if existing or identity in covered or (not ai_reviewed and identity not in approvals):
             continue
         file = gm._file(conn, row["file_id"])
         scoped = review.get("scope") == "local_file_cover"
@@ -52,22 +70,34 @@ def candidates(conn, gm, books, covered):
             stats["staleOrIneligible"] += 1
             continue
         hint = pin = None
-        if review.get("cover") == "representative":
+        if not ai_reviewed:
+            if review or not url.startswith("/api/general-books/"):
+                continue
+            pin = reviewed_pin(approvals, identity, title, "epub", meta.get("title"), None, None)
+            if not pin:
+                continue
+        elif review.get("cover") == "representative":
             ref = review.get("cover_reference") or review.get("reference") or {}
             source = ref.get("source")
             parsed = urlsplit(url)
             pin = ref.get("cover_sha256")
+            approved = reviewed_pin(approvals, identity, title, source, ref.get("title"), ref.get("url"), url)
             if (parsed.scheme != "https" or parsed.netloc not in HOSTS.get(source, ())
                     or ref.get("cover_url") != url or not ref.get("url")
-                    or owners.get(ref["url"], identity) != identity
-                    or not gm.titles_match(title, ref.get("title", "")) or (scoped and not pin)):
+                    or owners[ref["url"]] - {identity}
+                    or (identity in approvals and not approved)
+                    or (approved and pin and pin != approved)
+                    or (not approved and not gm.titles_match(title, ref.get("title", "")))
+                    or (scoped and not pin)):
                 stats["reviewNeeded"] += 1
                 continue
-            if scoped and not links and source in ("kakao", "series", "novelpia"):
+            pin = pin or approved
+            if (scoped or approved) and not links and source in ("kakao", "series", "novelpia"):
                 hint = source
         elif review.get("cover") != "internal" or not url.startswith("/api/general-books/"):
             continue
-        groups[identity].append((file["part_num"] or 0, row["file_id"], url, pin, hint))
+        order = (file["part_num"] or 0, file["volume_num"] or 0)
+        groups[identity].append((order, row["file_id"], url, pin, hint))
     return groups, stats
 
 
@@ -137,14 +167,14 @@ def prepare(groups, local, directory, stats, choices):
     return plan
 
 
-def inventory(conn, gm, books):
+def inventory(conn, gm, books, approvals=None):
     existing = json.loads(INDEX.read_bytes())
     covered = set(existing) | set(json.loads((ROOT / "src/lib/generalBookCovers.json").read_bytes()))
-    groups, stats = candidates(conn, gm, books, covered)
+    groups, stats = candidates(conn, gm, books, covered, approvals)
     return groups, stats, existing
 
 
-def snapshot(folderling):
+def snapshot(folderling, approvals=None):
     sys.dont_write_bytecode = True
     sys.path.insert(0, str(folderling.resolve() / "backend"))
     import general_book_metadata as gm
@@ -154,7 +184,7 @@ def snapshot(folderling):
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA query_only=ON")
         conn.execute("BEGIN")
-        groups, stats, existing = inventory(conn, gm, books)
+        groups, stats, existing = inventory(conn, gm, books, approvals)
     return groups, stats, lambda fid: gm.cover(STATE_DB, HOUSE_DIR, fid)[0], existing
 
 
@@ -197,12 +227,14 @@ def main():
     parser.add_argument("batch", nargs="?", default="pending")
     parser.add_argument("--folderling", type=Path, default=ROOT.parent / "GitHub/python/test/file_check")
     parser.add_argument("--choices", type=Path)
+    parser.add_argument("--reviewed", type=Path, help="Local, individually approved cover evidence JSON")
     args = parser.parse_args()
     choices = json.loads(args.choices.read_bytes()) if args.choices else {}
     if not args.batch.replace("-", "").isalnum():
         parser.error("invalid batch name")
     directory = ROOT / ".superloopy/file-covers" / args.batch
-    groups, stats, local, existing = snapshot(args.folderling)
+    approvals = json.loads(args.reviewed.read_bytes()) if args.reviewed else {}
+    groups, stats, local, existing = snapshot(args.folderling, approvals)
     print("pending works", len(groups), "files", sum(map(len, groups.values())), dict(stats), flush=True)
     if args.action == "check":
         return

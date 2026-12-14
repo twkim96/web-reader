@@ -87,10 +87,57 @@ class FileCoverTests(unittest.TestCase):
                 db.execute("INSERT INTO files VALUES (?, ?)", (key, key != "inactive"))
                 if key != "private":
                     books.append([key, key, "https://example.org/a" if key == "linked" else None, []])
-            gm = SimpleNamespace(NORMALIZER_VERSION=1, _file=lambda db, key: {"part_num": 0},
+            gm = SimpleNamespace(NORMALIZER_VERSION=1, _file=lambda db, key: {"part_num": 0, "volume_num": None},
                                  _current_attempt=lambda file, row: row["file_id"] != "stale")
             groups, _ = candidates(db, gm, books, {"managed"})
             self.assertEqual(list(groups), ["public"])
+
+    def test_review_is_bound_to_title_product_source_and_image_bytes(self):
+        import file_covers as fc
+        url = "https://image.novelpia.com/cover.png"
+        product = "https://novelpia.com/novel/100"
+        ref = dict(title="작품(完)", source="novelpia", url=product, cover_url=url)
+        review = dict(version="general-book-ai-v1", cover="representative", cover_reference=ref)
+        row = dict(core_title="work", file_id="local", metadata_json=json.dumps(dict(ai_review=review, cover_url=url)))
+        db = SimpleNamespace(execute=lambda *args: [row])
+        gm = SimpleNamespace(NORMALIZER_VERSION=1, _file=lambda *_: dict(part_num=None, volume_num=None),
+                             _current_attempt=lambda *_: True, _eligible=lambda _: True, titles_match=lambda *_: False)
+        books = [["work", "작품", None, []]]
+        evidence = dict(title="작품", referenceTitle=ref["title"], source="novelpia",
+                        product=product, image=url, sha256=fc.digest(b"verified"))
+        def select(**changes):
+            return fc.candidates(db, gm, books, set(), {"work": {**evidence, **changes}})[0]
+        self.assertFalse(fc.candidates(db, gm, books, set())[0])
+        self.assertFalse(select(referenceTitle="작품"))
+        self.assertFalse(select(product=product + "1"))
+        self.assertFalse(select(image=url + "?changed"))
+        groups = select()
+        self.assertEqual(groups["work"][0][-1], "novelpia")
+        with patch.object(fc, "fetch", return_value=b"changed"), tempfile.TemporaryDirectory() as temp:
+            stats = fc.Counter()
+            self.assertEqual(fc.prepare(groups, None, Path(temp), stats, {}), {})
+            self.assertEqual(stats["ValueError"], 1)
+        books.append(["other", "동명 작품", None, [["novelpia", product]]])
+        self.assertFalse(select())
+
+    def test_volume_order_and_explicit_legacy_epub_review(self):
+        import file_covers as fc
+        rows = [dict(core_title="book", file_id=i, metadata_json=json.dumps(
+            dict(title="작품", cover_url=f"/api/general-books/{i}/cover"))) for i in (2, 1)]
+        db = SimpleNamespace(execute=lambda *_: rows)
+        gm = SimpleNamespace(NORMALIZER_VERSION=1, _file=lambda _, i: dict(part_num=None, volume_num=i),
+                             _current_attempt=lambda *_: True, _eligible=lambda _: True)
+        books = [["book", "작품", None, []]]
+        self.assertFalse(fc.candidates(db, gm, books, set())[0])
+        approvals = {"book": dict(title="작품", referenceTitle="작품", source="epub",
+                                  product=None, image=None, sha256=fc.digest(b"one"))}
+        groups, _ = fc.candidates(db, gm, books, set(), approvals)
+        with tempfile.TemporaryDirectory() as temp, patch.object(fc, "convert", side_effect=lambda b: b):
+            root = Path(temp)
+            for folder in ("upload", "original"):
+                (root / folder).mkdir()
+            result = fc.prepare(groups, {1: b"one", 2: b"two"}.__getitem__, root, fc.Counter(), {})
+            self.assertEqual(result, {"book": [fc.digest(b"one"), None]})
 
     def test_rejected_cdn_image_leaves_manifest_untouched(self):
         import file_covers
