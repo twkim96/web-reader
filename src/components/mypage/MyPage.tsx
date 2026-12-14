@@ -17,7 +17,7 @@ import { ManageModal } from '../ManageModal';
 import { ThemeModal } from '../ThemeModal';
 import type { Book, ShelfDockStyle, ThemeClasses, UserProgress, ViewerSettings } from '../../types';
 import { isGuestOwner, type OwnerKey } from '../../lib/ownerIdentity';
-import { getDiscoveryAuthorBooks, getDiscoveryTagGraph, getDiscoveryTagSlots, getGroupedBookDiscovery, loadBookDiscovery, resolveReadBookDiscovery, searchDiscoveryAuthors, type DiscoveryBook } from '../../lib/bookDiscovery';
+import { platformLabels, getDiscoveryAuthorBooks, getDiscoveryTagGraph, getDiscoveryTagSlots, getGroupedBookDiscovery, loadBookDiscovery, resolveReadBookDiscovery, searchDiscoveryAuthors, type DiscoveryBook } from '../../lib/bookDiscovery';
 import { EMPTY_TAG_GRAPH, tagKey, TAG_TIER_EXACT, TAG_TIER_NARROWER } from '../../lib/discoveryTagGraph';
 import {
   buildDiscoveryCatalogTags,
@@ -632,7 +632,7 @@ export function MyPage(props: Props) {
     const demoted: DiscoveryBook[] = [];
     for (const book of books) {
       if (excluded.size && book.aiSlots?.some(id => excluded.has(id))) continue;
-      if (!matchesQuery(book) || (source && !(book.aiOnly ? source === 'general' : book.platforms.some((platform) => platform.id === source)))
+      if (!matchesQuery(book) || (source && !(book.aiOnly ? source === (book.coverPlatform ?? 'general') : book.platforms.some((platform) => platform.id === source)))
         || (genre && book.genre !== genre)) continue;
       if (!slotSearch) {
         filtered.push(book);
@@ -824,7 +824,7 @@ export function MyPage(props: Props) {
         <BookCover url={book.coverUrl} identity={book.id} title={book.title} coverLoading={deferCover ? 'direct-with-proxy-fallback' : undefined} />
         <div className="min-w-0 flex-1">
           <h3 className="line-clamp-2 text-sm font-semibold leading-6 group-hover:text-accent-500">{book.title}</h3>
-          <div className="mt-1 flex flex-wrap gap-x-2 text-[11px] leading-5 opacity-50">{book.author && <span>{book.author}</span>}{book.genre && <span>{book.genre}</span>}{book.aiOnly && <span>일반도서</span>}{[...new Set(book.platforms.map(({ label }) => label))].map((label) => <span key={label}>{label}</span>)}{book.sourceCount !== null && <span>{sourceCountFormat.format(book.sourceCount)} 조회·다운로드</span>}</div>
+          <div className="mt-1 flex flex-wrap gap-x-2 text-[11px] leading-5 opacity-50">{book.author && <span>{book.author}</span>}{book.genre && <span>{book.genre}</span>}{book.aiOnly && <span>{platformLabels[book.coverPlatform ?? 'general']}</span>}{[...new Set(book.platforms.map(({ label }) => label))].map((label) => <span key={label}>{label}</span>)}{book.sourceCount !== null && <span>{sourceCountFormat.format(book.sourceCount)} 조회·다운로드</span>}</div>
           {previewTags.length > 0 && (
             <div className="mt-1 flex items-center gap-1 text-[11px]">
             <p className="truncate">

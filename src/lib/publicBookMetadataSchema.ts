@@ -1,4 +1,4 @@
-import { generalBookCover } from './generalBookCover.ts';
+import { fileBookCover, generalBookCover } from './generalBookCover.ts';
 import {
   extractCoreTitle,
   NORMALIZER_VERSION as FILE_CHECK_TITLE_NORMALIZER_VERSION,
@@ -117,6 +117,13 @@ export const getPublicBookCoverCandidates = (metadata: PublicBookMetadata | null
     return [{ platform: platformId, coverUrl }];
   });
   if (managed) sources.unshift({ platform: 'general', coverUrl: managed });
+  if (!sources.length) {
+    const fallback = fileBookCover(metadata.titleKey);
+    if (fallback) sources.push({
+      platform: metadata.platforms[0]?.platform ?? fallback.platform ?? 'general',
+      coverUrl: fallback.url,
+    });
+  }
   return sources;
 };
 

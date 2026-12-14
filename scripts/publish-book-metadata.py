@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any, Iterable
 from urllib.parse import quote
 
+from file_covers import inventory
 from general_books import PRODUCTS, current_editions, refresh_products, select_products
 from public_book_catalog import (
     build_catalog_documents,
@@ -732,6 +733,11 @@ def main() -> int:
                         for entry in exported_ai_slots
                     ] if exported_ai_slots is not None else None,
                 )
+                cover_summary = None
+                if connection.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='general_book_metadata'").fetchone():
+                    from general_books import folderling_metadata
+                    pending, counts, _ = inventory(connection, folderling_metadata(args.database), discovery["books"])
+                    cover_summary = {"pendingWorks": len(pending), **counts}
                 synopsis_files = build_discovery_details(connection, discovery, products)
     if args.limit:
         documents = documents[: args.limit]
@@ -784,6 +790,7 @@ def main() -> int:
                     path.unlink()
         summary["discoveryOutput"] = {
             "path": str(args.discovery_output), "generation": discovery["generation"],
+            "fileCovers": cover_summary,
             "books": len(discovery["books"]), "genres": len(discovery["genres"]),
             "tags": len(discovery["tags"]), "bytes": len(data),
             "tagGraphVersion": discovery.get("tagGraph", {}).get("version"),

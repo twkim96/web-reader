@@ -1,4 +1,4 @@
-import { generalBookCover } from './generalBookCover';
+import { fileBookCover, generalBookCover } from './generalBookCover';
 import { normalizePublicBookMetadataAlias, type PublicBookPlatformId } from './publicBookMetadataSchema';
 import { groupPublicBookWorks, platformWorkKey } from './readBooks';
 import { finishDiscoveryTiming, startDiscoveryTiming } from './myPagePerformance';
@@ -23,6 +23,7 @@ export type DiscoveryBook = {
   coverUrl: string | null;
   platforms: Array<{ id: PublicBookPlatformId; label: string; url: string }>;
   aiOnly?: boolean;
+  coverPlatform?: Exclude<PublicBookPlatformId, 'general'>;
   genre: string | null;
   tags: string[];
   /** Search and filters always see the union, primary first. */
@@ -36,7 +37,7 @@ export type DiscoveryBook = {
 
 export const DISCOVERY_INDEX_PATH = '/catalog/discovery.v1.json';
 
-const platformLabels: Record<PublicBookPlatformId, string> = {
+export const platformLabels: Record<PublicBookPlatformId, string> = {
   series: '네이버 시리즈',
   kakao: '카카오페이지',
   novelpia: '노벨피아',
@@ -181,10 +182,13 @@ export function parseDiscoveryIndex(value: unknown): DiscoveryBook[] {
       platformIds.add(id);
       return { id, label: platformLabels[id], url };
     });
+    const managed = platforms.every(p => p.id === 'general') ? generalBookCover(id) : null;
+    const fallback = !managed && !coverUrl ? fileBookCover(id) : null;
     const workAiSlots = parsedAiSlots?.[index];
     return {
       id, title, platforms,
-      coverUrl: platforms.every(p => p.id === 'general') ? generalBookCover(id) ?? coverUrl : coverUrl,
+      coverUrl: managed ?? coverUrl ?? fallback?.url ?? null,
+      ...(!platforms.length && fallback?.platform && { coverPlatform: fallback.platform }),
       ...(!platforms.length && { aiOnly: true }),
       genre: genre === null ? null : genres[genre],
       tags: rawTags.map((index) => isIndex(index, tags.length) ? tags[index] : invalidIndex()),

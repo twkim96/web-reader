@@ -1,0 +1,221 @@
+"""Publish only reviewed covers for existing public discovery IDs."""
+import argparse
+from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
+from hashlib import sha256
+from io import BytesIO
+import json
+from pathlib import Path
+import sqlite3
+import sys
+import tempfile
+from urllib.parse import urlsplit
+
+ROOT = Path(__file__).resolve().parents[1]
+INDEX = ROOT / "src/lib/fileBookCovers.json"
+CDN = "https://ik.imagekit.io/ssxejok8r/web-reader-general/"
+HOSTS = {"kakao": {"dn-img-page.kakao.com"}, "series": {"comicthumb-phinf.pstatic.net"},
+         "novelpia": {"image.novelpia.com", "images.novelpia.com"}, "ridi": {"img.ridicdn.net"}}
+LIMIT = 12 * 1024 * 1024
+
+
+def digest(data):
+    return sha256(data).hexdigest()
+
+
+def candidates(conn, gm, books, covered):
+    public = {row[0]: row for row in books}
+    owners = {url: row[0] for row in books for _, url in row[3]}
+    groups = defaultdict(list)
+    stats = Counter()
+    for row in conn.execute("""SELECT g.*, a.core_title FROM general_book_metadata g
+            JOIN file_analysis a USING(file_id) JOIN files f USING(file_id)
+            WHERE g.status='complete' AND f.active=1 AND a.normalizer_version=?""",
+            (gm.NORMALIZER_VERSION,)):
+        meta = json.loads(row["metadata_json"])
+        review = meta.get("ai_review") or {}
+        url = meta.get("cover_url")
+        key = row["core_title"]
+        if not key or not url or review.get("version") != "general-book-ai-v1":
+            continue
+        book = public.get(key) or public.get("ai-" + digest(key.encode()))
+        if not book:
+            stats["unmatchedFiles"] += 1
+            continue
+        identity, title, existing, links = book[:4]
+        if existing or identity in covered:
+            continue
+        file = gm._file(conn, row["file_id"])
+        scoped = review.get("scope") == "local_file_cover"
+        if not file or not gm._current_attempt(file, row) or not (scoped or gm._eligible(file)):
+            stats["staleOrIneligible"] += 1
+            continue
+        hint = pin = None
+        if review.get("cover") == "representative":
+            ref = review.get("cover_reference") or review.get("reference") or {}
+            source = ref.get("source")
+            parsed = urlsplit(url)
+            pin = ref.get("cover_sha256")
+            if (parsed.scheme != "https" or parsed.netloc not in HOSTS.get(source, ())
+                    or ref.get("cover_url") != url or not ref.get("url")
+                    or owners.get(ref["url"], identity) != identity
+                    or not gm.titles_match(title, ref.get("title", "")) or (scoped and not pin)):
+                stats["reviewNeeded"] += 1
+                continue
+            if scoped and not links and source in ("kakao", "series", "novelpia"):
+                hint = source
+        elif review.get("cover") != "internal" or not url.startswith("/api/general-books/"):
+            continue
+        groups[identity].append((file["part_num"] or 0, row["file_id"], url, pin, hint))
+    return groups, stats
+
+
+def fetch(url):
+    import requests
+    with requests.get(url, stream=True, timeout=20, allow_redirects=False) as response:
+        if response.status_code != 200:
+            raise ValueError(response.status_code)
+        data = response.raw.read(LIMIT + 1, decode_content=True)
+        if len(data) > LIMIT:
+            raise ValueError("oversized cover")
+        return data
+
+
+def convert(data):
+    from PIL import Image, ImageOps
+    with Image.open(BytesIO(data)) as source:
+        if source.width * source.height > 30000000 or min(source.size) < 60:
+            raise ValueError("invalid dimensions")
+        image = ImageOps.exif_transpose(source).convert("RGB")
+        image.thumbnail((480, 800), Image.Resampling.LANCZOS)
+        image.info.clear()
+        buf = BytesIO()
+        image.save(buf, "WEBP", quality=81)
+        return buf.getvalue()
+
+
+def prepare(groups, local, directory, stats, choices):
+    def render(entry):
+        part, file_id, url, pin, hint = entry
+        raw = local(file_id) if url.startswith("/") else fetch(url)
+        if pin and digest(raw) != pin:
+            raise ValueError("changed reference")
+        encoded = convert(raw)
+        return digest(encoded), hint, encoded, raw
+
+    def choose(item):
+        identity, entries = item
+        first = min(row[0] for row in entries)
+        selected = [row for row in entries if row[0] == first]
+        pinned = [row for row in selected if row[3]]
+        try:
+            options = [render(row) for row in (pinned or selected)]
+        except Exception as error:
+            return identity, type(error).__name__, []
+        preferred = choices.get(identity)
+        if preferred:
+            options = [r for r in options if r[0] == preferred]
+            if not options:
+                return identity, "invalidChoice", []
+        return identity, "conflict" if len({r[:2] for r in options}) > 1 else "", options
+
+    plan = {}
+    with ThreadPoolExecutor(6) as pool:
+        for identity, error, options in pool.map(choose, groups.items()):
+            if error:
+                stats[error] += 1
+            for name, hint, encoded, raw in options:
+                (directory / "original" / digest(raw)).write_bytes(raw)
+                if error:
+                    target = directory / "conflicts" / digest(identity.encode())
+                    target.mkdir(parents=True, exist_ok=True)
+                else:
+                    target = directory / "upload"
+                    plan[identity] = [name, hint]
+                (target / (name + ".webp")).write_bytes(encoded)
+    return plan
+
+
+def inventory(conn, gm, books):
+    existing = json.loads(INDEX.read_bytes())
+    covered = set(existing) | set(json.loads((ROOT / "src/lib/generalBookCovers.json").read_bytes()))
+    groups, stats = candidates(conn, gm, books, covered)
+    return groups, stats, existing
+
+
+def snapshot(folderling):
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, str(folderling.resolve() / "backend"))
+    import general_book_metadata as gm
+    from project_paths import HOUSE_DIR, STATE_DB
+    books = json.loads((ROOT / "public/catalog/discovery.v1.json").read_bytes())["books"]
+    with closing(sqlite3.connect(STATE_DB.as_uri() + "?mode=ro", uri=True)) as conn:
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA query_only=ON")
+        conn.execute("BEGIN")
+        groups, stats, existing = inventory(conn, gm, books)
+    return groups, stats, lambda fid: gm.cover(STATE_DB, HOUSE_DIR, fid)[0], existing
+
+
+def verify(name, path):
+    from PIL import Image, ImageChops, ImageStat
+    data = path.read_bytes()
+    if digest(data) != name:
+        raise ValueError("local hash mismatch")
+    remote = fetch(CDN + name + ".webp")
+    with Image.open(BytesIO(data)) as a, Image.open(BytesIO(remote)) as b:
+        if a.size != b.size or max(ImageStat.Stat(
+                ImageChops.difference(a.convert("RGB"), b.convert("RGB"))).mean) > 10:
+            raise ValueError("CDN content mismatch")
+
+
+def publish(directory, groups, local, existing, choices):
+    plan = json.loads((directory / "plan.json").read_bytes())
+    if not plan or not plan.keys() <= groups.keys():
+        raise ValueError("empty or stale batch")
+    with tempfile.TemporaryDirectory(dir=directory) as temp:
+        root = Path(temp)
+        for name in ("original", "upload"):
+            (root / name).mkdir()
+        if prepare({k: groups[k] for k in plan}, local, root, Counter(), choices) != plan:
+            raise ValueError("review or source changed, regenerate batch")
+    names = {entry[0] for entry in plan.values()}
+    with ThreadPoolExecutor(8) as pool:
+        list(pool.map(lambda name: verify(name, directory / "upload" / (name + ".webp")), names))
+    if json.loads(INDEX.read_bytes()) != existing:
+        raise ValueError("concurrent manifest update")
+    staging = INDEX.with_suffix(".tmp")
+    staging.write_text(json.dumps({**existing, **plan}, sort_keys=True, ensure_ascii=False, indent=2) + "\n")
+    staging.replace(INDEX)
+    print("verified images", len(names), "added works", len(plan))
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("action", choices=["check", "prepare", "publish"])
+    parser.add_argument("batch", nargs="?", default="pending")
+    parser.add_argument("--folderling", type=Path, default=ROOT.parent / "GitHub/python/test/file_check")
+    parser.add_argument("--choices", type=Path)
+    args = parser.parse_args()
+    choices = json.loads(args.choices.read_bytes()) if args.choices else {}
+    if not args.batch.replace("-", "").isalnum():
+        parser.error("invalid batch name")
+    directory = ROOT / ".superloopy/file-covers" / args.batch
+    groups, stats, local, existing = snapshot(args.folderling)
+    print("pending works", len(groups), "files", sum(map(len, groups.values())), dict(stats), flush=True)
+    if args.action == "check":
+        return
+    if args.action == "prepare":
+        directory.mkdir(parents=True)
+        for name in ("original", "upload"):
+            (directory / name).mkdir()
+        plan = prepare(groups, local, directory, stats, choices)
+        (directory / "plan.json").write_text(json.dumps(plan, ensure_ascii=False, indent=2))
+        print("ready", len(plan), "images", len(set(v[0] for v in plan.values())), dict(stats))
+        return
+    publish(directory, groups, local, existing, choices)
+
+
+if __name__ == "__main__":
+    main()

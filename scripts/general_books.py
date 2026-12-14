@@ -13,14 +13,19 @@ PRODUCT_URL = re.compile(r"https://www\.(?:aladin\.co\.kr/shop/wproduct\.aspx\?I
 COVER_URL = re.compile(r"https://image\.(?:aladin\.co\.kr|yes24\.com)/[^\s?#]+")
 
 
-def current_editions(conn: sqlite3.Connection, database: Path, version: str):
-    if not conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='general_book_metadata'").fetchone():
-        return
+def folderling_metadata(database: Path):
     sys.path.insert(0, str(database.resolve().parent.parent / "backend"))
     try:
         import general_book_metadata as general
     finally:
         sys.path.pop(0)
+    return general
+
+
+def current_editions(conn: sqlite3.Connection, database: Path, version: str):
+    if not conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='general_book_metadata'").fetchone():
+        return
+    general = folderling_metadata(database)
     if general.NORMALIZER_VERSION != version:
         raise ValueError("general book normalizer version mismatch")
     for row in conn.execute("""

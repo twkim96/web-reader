@@ -451,6 +451,31 @@ test('AI-only books are discoverable and recommendable without a synthetic provi
   assert.deepEqual(recommendDiscoveryBooks(books, [books[0]], [], 1, [books[2]]).map(book => book.id), ['개미']);
 });
 
+test('reviewed serial cover enables serial recommendations without inventing a product link', async () => {
+  const { getPublicBookCoverCandidates } = await import('../src/lib/publicBookMetadataSchema.ts');
+  const id = '괴담학교에서살아남기';
+  const payload = {
+    ...sharedDiscoveryPayload,
+    books: [['seed', '시작', null, [['series', 'https://books.example/1']], null, [], 9000, 10],
+      [id, '괴담학교에서 살아남기', null, [], null, [], null, null]],
+    aiSlots: [[4], [4]], aiSecondary: [null, null],
+  };
+  const books = parseDiscoveryIndex(payload);
+  const book = books[1];
+  assert.deepEqual(book.platforms, []);
+  assert.equal(book.coverPlatform, 'kakao');
+  assert.match(book.coverUrl, /web-reader-general\/[a-f0-9]{64}\.webp$/);
+  assert.deepEqual(recommendDiscoveryBooks(books, [books[0]], []).map(b => b.id), [id]);
+  const metadata = { titleKey: id, platforms: [{ platform: 'novelpia', coverUrl: null }] };
+  assert.equal(getPublicBookCoverCandidates(metadata)[0].coverUrl, book.coverUrl);
+  payload.books[1][2] = metadata.platforms[0].coverUrl = 'https://example.org/new.jpg';
+  payload.books[1][3] = [['novelpia', 'https://example.org/product']];
+  const updated = parseDiscoveryIndex(payload)[1];
+  assert.equal(updated.coverUrl, 'https://example.org/new.jpg');
+  assert.equal(updated.coverPlatform, undefined);
+  assert.deepEqual(getPublicBookCoverCandidates(metadata), metadata.platforms);
+});
+
 test('guest overview loads discovery index for legacy tagless wishlist books and recommends by AI slots', async () => {
   const { window } = parseHTML('<html><body><div id="root"></div></body></html>');
   const values = new Map();

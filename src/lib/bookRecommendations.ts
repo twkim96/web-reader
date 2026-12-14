@@ -149,7 +149,7 @@ function getSeedInterests(seeds: ReadonlySet<DiscoveryBook>, source: Recommendat
   return interests;
 }
 
-const general = (book: DiscoveryBook) => !!book.aiOnly || book.platforms.some(p => p.id === 'general');
+const general = (book: DiscoveryBook) => (!!book.aiOnly && !book.coverPlatform) || book.platforms.some(p => p.id === 'general');
 const pools = new WeakMap<readonly DiscoveryBook[], { general: DiscoveryBook[]; serial: DiscoveryBook[] }>();
 
 export function resolveShelfWorks(catalog: readonly DiscoveryBook[], files: readonly { name: string }[]) {

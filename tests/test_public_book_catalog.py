@@ -68,6 +68,45 @@ TAG_SLOTS_PAYLOAD = {
 }
 
 
+class FileCoverTests(unittest.TestCase):
+    def test_only_current_reviewed_public_gaps_are_selected(self):
+        from file_covers import candidates
+        with sqlite3.connect(":memory:") as db:
+            db.row_factory = sqlite3.Row
+            db.executescript("""
+                CREATE TABLE general_book_metadata(file_id, status, metadata_json);
+                CREATE TABLE file_analysis(file_id, core_title, normalizer_version);
+                CREATE TABLE files(file_id, active);
+            """)
+            books = []
+            for key in ("public", "private", "stale", "managed", "linked", "unreviewed", "inactive"):
+                review = {"version": "general-book-ai-v1", "scope": "local_file_cover", "cover": "internal"}
+                meta = {"ai_review": review if key != "unreviewed" else {}, "cover_url": "/api/general-books/x/cover"}
+                db.execute("INSERT INTO general_book_metadata VALUES (?, 'complete', ?)", (key, json.dumps(meta)))
+                db.execute("INSERT INTO file_analysis VALUES (?, ?, 1)", (key, key))
+                db.execute("INSERT INTO files VALUES (?, ?)", (key, key != "inactive"))
+                if key != "private":
+                    books.append([key, key, "https://example.org/a" if key == "linked" else None, []])
+            gm = SimpleNamespace(NORMALIZER_VERSION=1, _file=lambda db, key: {"part_num": 0},
+                                 _current_attempt=lambda file, row: row["file_id"] != "stale")
+            groups, _ = candidates(db, gm, books, {"managed"})
+            self.assertEqual(list(groups), ["public"])
+
+    def test_rejected_cdn_image_leaves_manifest_untouched(self):
+        import file_covers
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            index = root / "index.json"
+            index.write_text("{}")
+            plan = {"work": ["a" * 64, None]}
+            (root / "plan.json").write_text(json.dumps(plan))
+            with patch.object(file_covers, "INDEX", index), patch.object(file_covers, "prepare", return_value=plan), \
+                    patch.object(file_covers, "verify", side_effect=ValueError("mismatch")):
+                with self.assertRaisesRegex(ValueError, "mismatch"):
+                    file_covers.publish(root, {"work": []}, None, {}, {})
+            self.assertEqual(index.read_text(), "{}")
+
+
 class DiscoveryPreviewPublishTests(unittest.TestCase):
     def test_retries_the_published_index_after_push_rejection(self):
         with tempfile.TemporaryDirectory() as directory:

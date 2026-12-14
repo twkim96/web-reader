@@ -22,6 +22,28 @@
 
 탐색과 정보창은 [전용 경로](../../src/lib/generalBookCover.ts)를 직접 읽으며 실패하면 생성 표지를 사용합니다. 서재는 기존 캐시와 내장 표지를 우선하고, 외부 표지가 필요할 때 ImageKit 다음으로 기존 서점 주소를 시도합니다. 목록에서 해당 항목을 빼고 재배포하면 이전 조회 방식으로 복귀합니다.
 
+## 파일별 검수 표지 게시
+
+파일체크는 원본과 검수 근거를 관리합니다. 웹리더 [게시 도구](../../scripts/file_covers.py)는 신뢰하는 파일체크의 backend 모듈을 실행하고 SQLite를 읽기 전용으로 엽니다. 탐색 인덱스를 만드는 게시 결과의 `discoveryOutput.fileCovers.pendingWorks`가 0보다 크면 해당 인덱스를 체크아웃한 상태로 아래 절차를 실행합니다. 파일체크만 변경된 경우에도 `check`로 점검할 수 있습니다. `unmatchedFiles`는 공개 ID가 없는 파일 수이고 `reviewNeeded`는 출처·제목·기존 상품 연결을 재검토할 파일 수입니다. 두 수치 모두 전체 검수분 기준입니다.
+
+1. 저장소 루트에서 Python 환경에 Pillow와 requests를 설치합니다. 기존 환경이 있으면 재사용합니다. 파일체크 위치가 다르면 각 명령에 `--folderling <저장소>`를 붙입니다.
+2. 새 작업 이름으로 후보를 준비합니다. 현재 원본과 일치하는 검수 완료 파일 중 공개 ID가 정확히 일치하고 기존 표지가 없는 작품만 포함합니다. 가장 앞 권을 우선하고 같은 순서에서는 해시를 확인한 공식 표지를 우선합니다. 동순위 충돌은 `conflicts/<공개 ID의 SHA-256>/`에 분리합니다. 검수 후 공개 ID를 WebP 해시에 매핑한 로컬 JSON을 `--choices <경로>`로 지정해 새 작업 이름으로 다시 준비하고 게시할 때도 같은 옵션을 사용합니다.
+3. `.superloopy/file-covers/<작업 이름>/upload/`의 WebP만 ImageKit 미디어 라이브러리의 `web-reader-general`에 올립니다. 중복은 건너뜁니다. 원본과 검수 자료는 로컬에 유지합니다.
+4. `publish`는 검수와 원본을 다시 대조하고 공개 주소 전체의 이미지 크기와 픽셀을 확인한 후 [웹리더 표지 목록](../../src/lib/fileBookCovers.json)만 갱신합니다. 실패하면 목록은 유지됩니다. 다시 `check`로 잔여 후보를 점검하고 변경분을 검토한 뒤 웹리더를 배포합니다. Firestore 쓰기는 필요 없습니다.
+
+```bash
+python3 -m venv .superloopy/covers/env
+.superloopy/covers/env/bin/python -m pip install Pillow requests
+py=.superloopy/covers/env/bin/python
+"$py" scripts/file_covers.py check
+"$py" scripts/file_covers.py prepare batch-001
+# ImageKit에 upload 폴더의 WebP만 올린 뒤 실행
+"$py" scripts/file_covers.py publish batch-001
+"$py" scripts/file_covers.py check
+```
+
+공개 목록에는 작품 ID, 이미지 SHA-256, 검수에서 확인된 연재 플랫폼 코드만 둡니다. 이후 정식 표지가 들어오면 정식 표지를 우선합니다. 잘못 연결된 항목은 목록에서 제거하고 다시 배포합니다. 파일체크의 검수 취소나 표지 변경이 이미 게시한 항목을 자동으로 지우거나 교체하지 않습니다.
+
 ## 연재작 표지와 중복 항목
 
 기존 플랫폼 표지 주소를 카탈로그에 그대로 둡니다. [연재작 표지 조회](../../src/lib/serialBookCover.ts)는 원본 주소 전체를 UTF-8로 인코딩한 SHA-256을 파일명으로 사용합니다. WebP를 ImageKit의 `web-reader-serial` 폴더에 올리고 공개 주소의 크기와 이미지를 대조합니다. 검증한 해시 앞 12자를 중복 없이 정렬해 [조회 목록](../../src/lib/serialCoverKeys.json)에 반영합니다. 실제 요청 주소는 전체 해시를 사용합니다. 새 주소와 미등록 주소는 기존 경로로 읽으며, 미러를 읽지 못해도 기존 플랫폼의 표지 조회를 다시 시도합니다. 주소가 그대로인 이미지의 교체는 원본 비교와 별도 갱신이 필요합니다.

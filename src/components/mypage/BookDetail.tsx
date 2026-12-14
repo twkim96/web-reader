@@ -5,7 +5,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, Bookmark as BookmarkIcon, Check, ChevronDown, Heart, Star } from 'lucide-react';
 import type { Book, UserProgress } from '../../types';
 import { buildLocalReviewReading, buildPersonalBookReading, getWorkReadingTitles } from '../../lib/bookDetail';
-import { getDiscoveryAuthorBooks, getDiscoveryTagGraph, getDiscoveryTagSlots, getGroupedBookDiscovery, getMaterialDiscoveryBooks, getRelatedDiscoveryBooks, loadDiscoverySynopsis, type DiscoveryBook } from '../../lib/bookDiscovery';
+import { platformLabels, getDiscoveryAuthorBooks, getDiscoveryTagGraph, getDiscoveryTagSlots, getGroupedBookDiscovery, getMaterialDiscoveryBooks, getRelatedDiscoveryBooks, loadDiscoverySynopsis, type DiscoveryBook } from '../../lib/bookDiscovery';
 import { getUnifiedDisplayTags } from '../../lib/discoveryTagSlots';
 import { useLocalReadingReportSessions } from '../../hooks/useLocalReadingReportSessions';
 import { isGuestOwner, type OwnerKey } from '../../lib/ownerIdentity';
@@ -318,7 +318,7 @@ export function BookDetail({ hiddenWorks, bookId, discovery, readBook, ownerKey,
           <div className="w-20 shrink-0 sm:w-28"><BookCover url={cover} identity={lookupId} title={title} large coverLoading="direct-with-proxy-fallback" /></div>
           <div className="min-w-0 flex-1">
             <div className="mb-1 flex min-h-5 items-center justify-between gap-2">
-              <div className="min-w-0 break-words text-xs font-semibold text-accent-500">{discovery?.aiOnly ? '일반도서' : discovery?.genre}</div>
+              <div className="min-w-0 break-words text-xs font-semibold text-accent-500">{discovery?.aiOnly ? platformLabels[discovery.coverPlatform ?? 'general'] : discovery?.genre}</div>
               <div className="flex shrink-0 items-center gap-2.5">
                 {personal.hasRead && <span role="img" aria-label="읽은 기록 있음" title="읽은 기록 있음" className="text-accent-500"><Check size={18} aria-hidden="true" /></span>}
                 {driveImport.button}
