@@ -11,6 +11,7 @@ import { getBookFingerprint } from './bookFingerprint';
 import { loadPublicBookMetadata } from './publicBookMetadata';
 import { getPublicBookCoverCandidates } from './publicBookMetadataSchema';
 import type { OwnerKey } from './ownerIdentity';
+import { serialBookCover } from './serialBookCover';
 import { fetchCoverSource } from './bookCoverSource';
 
 type BookCoverOptions = {
@@ -52,12 +53,15 @@ const fillBookCover = async (
   signal?.throwIfAborted();
   let lastError: unknown;
   for (const { coverUrl } of getPublicBookCoverCandidates(metadata)) {
-    try {
-      const saved = await saveSource(await fetchCoverSource(coverUrl, signal));
-      if (saved !== undefined) return saved;
-    } catch (error) {
-      signal?.throwIfAborted();
-      lastError = error;
+    const mirror = serialBookCover(coverUrl);
+    for (const url of mirror ? [mirror, coverUrl] : [coverUrl]) {
+      try {
+        const saved = await saveSource(await fetchCoverSource(url, signal));
+        if (saved !== undefined) return saved;
+      } catch (error) {
+        signal?.throwIfAborted();
+        lastError = error;
+      }
     }
   }
   if (lastError) throw lastError;

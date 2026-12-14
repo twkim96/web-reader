@@ -213,7 +213,7 @@ test('guest read list opens device books directly from their saved progress', as
     await click(window, preview.querySelector('button'));
     assert.deepEqual(opened, [latest]);
     await click(window, window.document.querySelector('[aria-label="이 기기에서 읽은 책 전체 보기"]'));
-    const items = [...window.document.querySelectorAll('main [aria-label="이 기기에서 읽은 책"] li button')];
+    const items = [...window.document.querySelectorAll('main [aria-label="이 기기에서 읽은 책"] li button:first-child')];
     assert.equal(items.length, 2);
     assert.match(items[0].textContent, /13\.0%/);
     await click(window, items[1]);
@@ -221,6 +221,31 @@ test('guest read list opens device books directly from their saved progress', as
   } finally {
     await act(async () => root.unmount());
   }
+});
+
+test('hidden guest works stay hidden after reading, undo and restore preserve progress', async () => {
+  const { window, root } = setup('#mypage/read');
+  const file = { id: 'id', name: '기억의 바다.epub', mimeType: 'application/epub+zip', source: 'local' };
+  const render = percent => act(async () => root.render(React.createElement(MyPage, {
+    ...props, books: [file], bookmarkProgress: { id: { bookId: 'id', cfi: 'saved', lastRead: percent, progressPercent: percent } },
+  })));
+  const button = label => [...window.document.querySelectorAll('button')].find(el =>
+    el.textContent === label || el.getAttribute('aria-label')?.endsWith(' ' + label));
+  try {
+    await render(21);
+    await click(window, button('숨기기'));
+    assert.equal(button('숨기기'), undefined);
+    await click(window, button('실행 취소'));
+    assert.ok(button('숨기기'));
+    await click(window, button('숨기기'));
+    await render(32);
+    assert.equal(button('숨기기'), undefined);
+    await click(window, button('숨긴 도서'));
+    assert.match(window.document.querySelector('main').textContent, /32\.0%/);
+    await click(window, button('숨김 해제'));
+    await click(window, button('읽은 책'));
+    assert.match(window.document.querySelector('main').textContent, /32\.0%/);
+  } finally { await act(async () => root.unmount()); }
 });
 
 test('browse replaces user search with public book rows grouped by reader', async (t) => {

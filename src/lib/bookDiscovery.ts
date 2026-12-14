@@ -1,5 +1,5 @@
 import { generalBookCover } from './generalBookCover';
-import type { PublicBookPlatformId } from './publicBookMetadataSchema';
+import { normalizePublicBookMetadataAlias, type PublicBookPlatformId } from './publicBookMetadataSchema';
 import { groupPublicBookWorks, platformWorkKey } from './readBooks';
 import { finishDiscoveryTiming, startDiscoveryTiming } from './myPagePerformance';
 import { sampleDiscoveryBooks, weightDiscoveryPlatformMix } from './discoveryCandidateWeights';
@@ -247,12 +247,32 @@ export function groupDiscoveryBooks(rows: readonly DiscoveryBook[]) {
     equivalents.set(root, group.map((book) => book.id).sort());
     for (const book of group) byId.set(book.id, canonical);
   }
+  // Some unlinked titles include the author's name as a prefix. Require a unique
+  // author + full title and preserve the old key for saved links and reviews.
+  const authored = new Map<string, DiscoveryBook | null>();
+  for (const book of books) {
+    if (!book.author || !book.platforms.length) continue;
+    const author = normalizePublicBookMetadataAlias(book.author);
+    const title = normalizePublicBookMetadataAlias(book.title);
+    if (author.length < 2 || title.length < 4) continue;
+    const key = author + title;
+    authored.set(key, authored.has(key) ? null : book);
+  }
+  const distinct = books.filter(book => {
+    if (!book.aiOnly || book.author) return true;
+    const target = authored.get(normalizePublicBookMetadataAlias(book.title));
+    if (!target || book.id !== normalizePublicBookMetadataAlias(book.title)) return true;
+    byId.set(book.id, target);
+    equivalents.get(target.id)!.push(book.id);
+    equivalents.delete(book.id);
+    return false;
+  });
   // The grouped list carries the dictionary too, so any reader of `books` sees it.
   const tagGraph = getDiscoveryTagGraph(rows);
   const tagSlots = getDiscoveryTagSlots(rows);
-  attachTagGraph(books, tagGraph);
-  attachTagSlots(books, tagSlots);
-  return { books, byId, equivalents, platforms, tagGraph, tagSlots };
+  attachTagGraph(distinct, tagGraph);
+  attachTagSlots(distinct, tagSlots);
+  return { books: distinct, byId, equivalents, platforms, tagGraph, tagSlots };
 }
 
 const groupedDiscoveryCache = new WeakMap<readonly DiscoveryBook[], ReturnType<typeof groupDiscoveryBooks>>();

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createDiscoveryLoader, getGroupedBookDiscovery, getRelatedDiscoveryBooks, groupDiscoveryBooks, loadBookDiscovery, parseDiscoveryIndex } from '../src/lib/bookDiscovery.ts';
-import { recommendDiscoveryBooks } from '../src/lib/bookRecommendations.ts';
+import { recommendDiscoveryBooks, resolveShelfWorks } from '../src/lib/bookRecommendations.ts';
 import { parseDiscoveryTagGraph } from '../src/lib/discoveryTagGraph.ts';
 import { cacheReadBookMetadata, readCachedReadBookMetadata as readCachedMatches } from '../src/lib/readBookMetadataCache.ts';
 import { buildLocalReviewReading, buildPersonalBookReading, getWorkReadingTitles } from '../src/lib/bookDetail.ts';
@@ -178,7 +178,7 @@ test('general books participate in discovery and recommendations without fabrica
     ['방주', '방주', null, [['general', url]], null, [0], null, null],
   ] });
   assert.deepEqual(books[1].platforms, [{ id: 'general', label: '일반도서', url }]);
-  assert.deepEqual(recommendDiscoveryBooks(books, [books[0]], []).map(book => book.id), ['방주']);
+  assert.deepEqual(recommendDiscoveryBooks(books, [books[0]], []), []);
 });
 
 test('home recommendations combine both lists across tag spellings and apply the popularity cutoff', () => {
@@ -618,4 +618,48 @@ test('general covers follow public work IDs and yield to a serialized platform',
   assert.equal(parseDiscoveryIndex({...index, books: [row('series')]})[0].coverUrl, original);
   metadata.platforms[0].platform = 'series';
   assert.deepEqual(getPublicBookCoverCandidates(metadata), metadata.platforms);
+});
+
+test('home ranks kinds independently and mixes by distinct owned works across the preview and full list', () => {
+  const row = (id, general, tag) => [id, id, null, [[general ? 'general' : 'series', 'https://example.org/' + id]], null, [tag], general ? null : 5000, null];
+  const catalog = parseDiscoveryIndex({ ...index, books: [
+    ...Array.from({ length: 60 }, (_, i) => row('일반'+i, true, 0)),
+    ...Array.from({ length: 60 }, (_, i) => row('연재'+i, false, 1)),
+    row('다른일반', true, 1), row('다른연재', false, 0),
+  ] });
+  const shelf = resolveShelfWorks(catalog, ['일반0.txt', '일반0.epub', '연재0', '연재1', '연재2', '미등록'].map(name => ({ name })));
+  assert.equal(shelf.length, 4);
+  const draw = owned => recommendDiscoveryBooks(catalog, [], [], 123, owned);
+  const hidden = new Set([shelf[0].id, '연재3']);
+  const visible = recommendDiscoveryBooks(catalog, [shelf[0]], [], 123, shelf, hidden);
+  assert.equal(visible.length, 50);
+  assert.ok(visible.every(book => book.id.startsWith('연재') && !hidden.has(book.id)));
+  const mixed = draw(shelf);
+  assert.equal(new Set(mixed).size, 50);
+  assert.ok(mixed.every(book => !shelf.includes(book) && !book.id.startsWith('다른')));
+  assert.equal(mixed.slice(0, 12).filter(book => book.id.startsWith('일반')).length, 3);
+  assert.equal(mixed.filter(book => book.id.startsWith('일반')).length, 13);
+  assert.ok(draw(shelf.slice(1)).every(book => book.id.startsWith('연재')));
+  assert.ok(draw(shelf.slice(0, 1)).every(book => book.id.startsWith('일반')));
+});
+
+test('author-prefixed unlinked duplicates resolve to one platform work unless ambiguous', () => {
+  const linked = { id: '작품제목', title: '작품 제목', author: '글쓴이', platforms: [{ id: 'series', url: 'https://example.org/1' }], coverUrl: 'https://example.org/cover' };
+  const old = { id: '글쓴이작품제목', title: '글쓴이 -작품-제목', aiOnly: true, platforms: [] };
+  const grouped = groupDiscoveryBooks([old, linked]);
+  assert.equal(grouped.books.length, 1);
+  assert.equal(grouped.byId.get(old.id).coverUrl, linked.coverUrl);
+  assert.equal(groupDiscoveryBooks([old, linked, { ...linked, id: 'second', platforms: [{id: 'kakao', url: 'https://example.org/2'}] }]).books.length, 3);
+});
+
+test('a verified platform cover is fetched directly and a replaced source does not use its stale mirror', async t => {
+  const { serialBookCover } = await import('../src/lib/serialBookCover.ts');
+  const source = 'https://comicthumb-phinf.pstatic.net/20260701_279/pocket_1782895175449HIU2p_JPEG/481016_1.jpg?type=m600x314';
+  const mirror = serialBookCover(source);
+  assert.match(mirror, /^https:\/\/ik\.imagekit\.io\/[^/]+\/web-reader-serial\/[a-f0-9]{64}\.webp$/);
+  assert.equal(serialBookCover(source + '&new=1'), null);
+  const request = t.mock.method(globalThis, 'fetch', async () => new Response('image', { headers: { 'Content-Type': 'image/webp' } }));
+  await fetchCoverSource(mirror);
+  assert.equal(request.mock.calls[0].arguments[0], mirror);
+  assert.equal(request.mock.calls[0].arguments[1].credentials, 'omit');
 });

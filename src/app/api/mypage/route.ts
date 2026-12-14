@@ -1,3 +1,4 @@
+import { loadReadList, updateReadList } from '../../../server/mypage/readList';
 import { after } from 'next/server';
 import { Timestamp, type Firestore } from 'firebase-admin/firestore';
 import { getAdminAuth, getAdminFirestore } from '../../../server/firebaseAdmin';
@@ -299,6 +300,7 @@ export async function GET(request: Request) {
     if (!uid) return fail(401);
     timing?.('auth');
     const db = getAdminFirestore();
+    if (view === 'read-list') return json(await loadReadList(db, uid));
     if (view === 'rollup-bootstrap') {
       const firstDay = params.get('knownFirstDay');
       const lastDay = params.get('knownLastDay');
@@ -384,6 +386,10 @@ export async function POST(request: Request) {
   try {
     const db = getAdminFirestore();
     const { revision } = input;
+    if (action === 'read-list') {
+      const result = await updateReadList(db, uid, input);
+      return typeof result === 'number' ? fail(result) : json(result);
+    }
     if (action === 'account') {
       const nickname = parseMyPageNickname(input.nickname);
       const visibility = parseMyPageVisibility(input.visibility);

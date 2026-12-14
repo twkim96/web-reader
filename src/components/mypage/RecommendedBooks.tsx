@@ -3,11 +3,12 @@
 import { useDeferredValue, useEffect, useMemo } from 'react';
 import type { ReactNode } from 'react';
 import type { DiscoveryBook } from '../../lib/bookDiscovery';
-import { recommendDiscoveryBooks } from '../../lib/bookRecommendations';
+import { recommendDiscoveryBooks, resolveShelfWorks } from '../../lib/bookRecommendations';
 import type { ReadBook } from '../../lib/readBooks';
 import { DashboardBookRow } from './DashboardBookRow';
 
-export function createRecommendationRanker(catalog: readonly DiscoveryBook[], rotationSeed: number) {
+export function createRecommendationRanker(catalog: readonly DiscoveryBook[], rotationSeed: number, files: readonly { name: string }[] = [], hidden?: ReadonlySet<string>) {
+  let shelf: DiscoveryBook[] | undefined;
   let last: { key: string; books: readonly DiscoveryBook[] } | undefined;
   return (wishlist: readonly DiscoveryBook[], readBooks: readonly ReadBook[]) => {
     // The catalog supplies scoring fields. Ordered identities select the seeds,
@@ -16,7 +17,10 @@ export function createRecommendationRanker(catalog: readonly DiscoveryBook[], ro
       wishlist.map(({ id, platforms }) => [id, platforms.map(({ id, url }) => [id, url])]),
       readBooks.map(({ id, equivalentTitleKeys, platformWorkKeys }) => [id, equivalentTitleKeys ?? [], platformWorkKeys ?? []]),
     ]);
-    if (last?.key !== key) last = { key, books: recommendDiscoveryBooks(catalog, wishlist, readBooks, rotationSeed) };
+    if (last?.key !== key) {
+      shelf ??= resolveShelfWorks(catalog, files);
+      last = { key, books: recommendDiscoveryBooks(catalog, wishlist, readBooks, rotationSeed, shelf, hidden) };
+    }
     return last.books;
   };
 }

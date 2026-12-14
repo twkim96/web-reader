@@ -1,5 +1,9 @@
 'use client';
 
+import { useReadList } from '../../hooks/useReadList';
+import { getPublicBookMetadataAliasCandidates } from '../../lib/publicBookMetadataSchema';
+import { readKeys } from '../../lib/readList';
+import { ReadListAction } from './ReadListAction';
 import { ExcludedTags } from '../BookTags';
 import type { SharedDriveConnection } from './SharedDriveImport';
 
@@ -66,6 +70,7 @@ const tabLabels = {
   read: '읽은 책',
   wishlist: '위시리스트',
   reviews: '내 평가',
+  hidden: '숨긴 도서',
   records: '독서 기록',
   calendar: '캘린더',
   statistics: '통계',
@@ -78,7 +83,7 @@ const primaryMenu = [
   { label: '홈', icon: House, tabs: ['overview'] },
   { label: '피드', icon: Compass, tabs: ['browse'] },
   { label: '도서', icon: BookCopy, tabs: ['discover'] },
-  { label: '보관', icon: Archive, tabs: ['read', 'wishlist', 'reviews'] },
+  { label: '보관', icon: Archive, tabs: ['read', 'wishlist', 'reviews', 'hidden'] },
   { label: '기록', icon: ChartNoAxesColumn, tabs: ['calendar', 'statistics', 'annotations'] },
 ] satisfies readonly { label: string; icon: typeof House; tabs: readonly [Tab, ...Tab[]] }[];
 const isPersonal = (tab: Tab) => !['overview', 'recommendations', 'discover', 'browse'].includes(tab);
@@ -321,7 +326,7 @@ export function MyPage(props: Props) {
   const [catalog, setCatalog] = useState<DiscoveryBook[] | null>(null);
   const [recommendationSeed] = useState(() => Math.floor(Math.random() * 0x1_0000_0000));
   const [draw, setDraw] = useState(0);
-  const [recommended, setRecommended] = useState<{ ownerKey: OwnerKey; draw: number; catalog: readonly DiscoveryBook[]; books: readonly DiscoveryBook[] }>();
+  const [recommended, setRecommended] = useState<{ ownerKey: OwnerKey; draw: number; hiddenWorks: ReadonlySet<string>; catalog: readonly DiscoveryBook[]; books: readonly DiscoveryBook[] }>();
   const [catalogError, setCatalogError] = useState(false);
   const [retry, setRetry] = useState(0);
   const [initialSearch] = useState(() => readSavedDiscoverySearch(ownerKey) ?? emptyDiscoverySearch(readDiscoveryPreset()));
@@ -372,41 +377,56 @@ export function MyPage(props: Props) {
   const showRecommendationList = tab === 'recommendations';
   const needsWishlist = Boolean(bookId) || showOverview || discovering || tab === 'wishlist'
     || (showRecommendationList && props.showRecommendedBooks);
-  const showDeviceReadBooks = !signedIn && !bookId && (showOverview || tab === 'read');
+  const readTabActive = tab === 'read' || tab === 'hidden';
+  const readList = useReadList(ownerKey);
+  const controls = { hiddenTab: tab === 'hidden', pending: readList.pending, change: readList.change };
+  const groupedCatalog = catalog ? getGroupedBookDiscovery(catalog) : null;
+  const hiddenWorks = useMemo(() => {
+    const ids = new Set<string>();
+    for (const key of readList.hidden) {
+      if (!key.startsWith('work:')) continue;
+      const id = key.slice(5);
+      ids.add(groupedCatalog?.byId.get(id)?.id ?? id);
+    }
+    return ids;
+  }, [groupedCatalog, readList.hidden]);
+  const showDeviceReadBooks = !signedIn && !bookId && (showOverview || readTabActive);
   const formatBookTitle = useBookTitleDisplay();
   const deviceReadBooks = useMemo(() => {
     if (!showDeviceReadBooks) return [];
     return books.flatMap((book) => {
       const position = bookmarkProgress[book.id];
       if (!position?.lastRead || (!position.cfi && !position.anchorCfi && position.progressPercent <= 0)) return [];
-      return [{ id: book.id, book, title: formatBookTitle(book.name), coverUrl: null, position }];
+      const aliases = getPublicBookMetadataAliasCandidates(book.name);
+      const target = { id: aliases[0] ?? book.id, equivalentTitleKeys: aliases.slice(1), fileIds: [book.id] };
+      if (readKeys(target).some(key => readList.hidden.has(key)) !== (tab === 'hidden')) return [];
+      return [{ id: book.id, book, title: formatBookTitle(book.name), coverUrl: null, position, target }];
     }).sort((a, b) => b.position.lastRead - a.position.lastRead);
-  }, [books, bookmarkProgress, formatBookTitle, showDeviceReadBooks]);
+  }, [books, bookmarkProgress, formatBookTitle, showDeviceReadBooks, readList.hidden, tab]);
   const wishlist = useAccountWishlist(ownerKey, needsWishlist);
-  const groupedCatalog = catalog ? getGroupedBookDiscovery(catalog) : null;
   const wishlistLoading = wishlist.loading;
   const wishlistEntries = useMemo(() => wishlist.entries.map(entry => {
     const fresh = entry.book.aiOnly && groupedCatalog?.byId.get(entry.book.id);
-    return fresh && fresh.id === entry.book.id ? { ...entry, book: fresh } : entry;
+    return fresh ? { ...entry, book: { ...fresh, id: entry.book.id } } : entry;
   }), [groupedCatalog, wishlist.entries]);
   const dashboardWishlist = useMemo(() => wishlistLoading ? undefined : wishlistEntries.map(({ book }) => book), [wishlistEntries, wishlistLoading]);
-  const recommendationRanker = useMemo(() => catalog ? { ownerKey, rank: createRecommendationRanker(catalog, (recommendationSeed + Math.imul(draw, 0x9e3779b1)) >>> 0) } : null,
-    [catalog, ownerKey, recommendationSeed, draw]);
+  const recommendationRanker = useMemo(() => catalog ? { ownerKey, rank: createRecommendationRanker(catalog, (recommendationSeed + Math.imul(draw, 0x9e3779b1)) >>> 0, books, hiddenWorks) } : null,
+    [catalog, ownerKey, recommendationSeed, draw, books, hiddenWorks]);
   // A redraw is deferred on slower devices. Keep the last row visible until its
   // replacement is ready, but never let that old draw freeze the new ranker.
-  const matchingRecommendations = recommended?.ownerKey === ownerKey && recommended.catalog === catalog ? recommended : undefined;
+  const matchingRecommendations = recommended?.ownerKey === ownerKey && recommended.catalog === catalog && recommended.hiddenWorks === hiddenWorks ? recommended : undefined;
   const redrawing = Boolean(matchingRecommendations && matchingRecommendations.draw !== draw);
   const previousRecommendations = redrawing ? undefined : matchingRecommendations?.books;
   const keepRecommendations = !bookId && (previousRecommendations?.some(({ id }) => wishlist.savedIds.has(id)
     || groupedCatalog?.equivalents.get(id)?.some((alias) => wishlist.savedIds.has(alias))) ?? false);
   const rememberRecommendations = useCallback((books: readonly DiscoveryBook[]) => {
-    if (catalog) setRecommended({ ownerKey, draw, catalog, books });
-  }, [catalog, ownerKey, draw]);
+    if (catalog) setRecommended({ ownerKey, draw, catalog, books, hiddenWorks });
+  }, [catalog, ownerKey, draw, hiddenWorks]);
   const readBookDetailId = (book: ReadBook) => {
     const resolved = groupedCatalog && resolveReadBookDiscovery(groupedCatalog, book).book;
     return resolved && (resolved.aiOnly || book.platformWorkKeys?.length) ? resolved.id : null;
   };
-  const reviews = useMyPageReviews(ownerKey, signedIn && tab === 'read' && !bookId);
+  const reviews = useMyPageReviews(ownerKey, signedIn && readTabActive && !bookId);
   const applyDiscoverySearch = useCallback((search: DiscoverySearch) => {
     setQuery(search.query);
     setExactAuthor(search.exactAuthor);
@@ -513,10 +533,10 @@ export function MyPage(props: Props) {
   const detailSaved = bookId !== null && !readMatch?.blocked
     && (wishlist.savedIds.has(bookId) || (detailBook !== undefined && wishlist.savedIds.has(detailBook.id)));
   const catalogLoading = !catalog && !catalogError;
-  const hasWishlistForRecommendations = props.showRecommendedBooks && wishlistEntries.length > 0;
+  const hasRecommendationInputs = props.showRecommendedBooks && (wishlistEntries.length > 0 || books.length > 0);
   const needsCatalog = ((showOverview || tab === 'wishlist') && wishlist.entries.some(entry => entry.book.aiOnly))
-    || Boolean(bookId) || tab === 'discover' || (signedIn && tab === 'read')
-    || (showOverview && (signedIn || hasWishlistForRecommendations)) || (showRecommendationList && props.showRecommendedBooks);
+    || Boolean(bookId) || tab === 'discover' || (signedIn && readTabActive)
+    || (showOverview && (signedIn || hasRecommendationInputs)) || (showRecommendationList && props.showRecommendedBooks);
   useEffect(() => {
     if (!needsCatalog || catalog) return;
     let active = true;
@@ -890,6 +910,11 @@ export function MyPage(props: Props) {
               { label: '내 정보', icon: UserRound, onClick: personalSection ? backToRecords : () => navigate('records'), selected: personal },
             ]} />}
       </LibraryFooter>}
+      {readList.notice && <div role="status" className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] left-1/2 z-[110] flex w-max max-w-[92vw] -translate-x-1/2 items-center gap-4 rounded-2xl bg-neutral-900 px-5 py-3 text-sm text-white shadow-xl ring-1 ring-white/15">
+        {readList.notice.text}
+        {readList.notice.undo && <button className="min-h-8 shrink-0 font-bold underline underline-offset-4" disabled={readList.pending}
+          onClick={() => readList.notice?.undo && void readList.change(readList.notice.undo, false)}>실행 취소</button>}
+      </div>}
       <div className={`mx-auto max-w-5xl px-6 pt-3 ${discovering && !bookId ? 'pb-[calc(45dvh+5rem+env(safe-area-inset-bottom))]' : 'pb-[calc(10rem+env(safe-area-inset-bottom))]'} sm:px-8`}>
         {showSectionTabs && (
           <SectionNavigation key={tab} label={`${activeGroup?.label} 메뉴`} personal={personal} background={theme.bg}>
@@ -902,21 +927,22 @@ export function MyPage(props: Props) {
           </SectionNavigation>
         )}
         <main className="min-w-0 space-y-4 sm:space-y-6" aria-label={bookId ? '도서 상세정보' : detailLabel}>
-          {tab === 'read' && <div hidden={Boolean(bookId)}>
-            {signedIn ? <ReadBooks key={ownerKey} ownerKey={ownerKey} active={!bookId} onOpenBook={openBook} getDetailId={readBookDetailId} onRetryCatalog={catalogError ? retryCatalog : undefined} reviews={reviews.data?.reviews} reviewError={reviews.error} onRetryReviews={reviews.refresh} />
-              : <section aria-label="이 기기에서 읽은 책">
-                <h2 className="mb-3 text-lg font-semibold tracking-tight">이 기기에서 읽은 책</h2>
+          {readTabActive && <div hidden={Boolean(bookId)}>
+            {signedIn ? <ReadBooks hidden={readList.hidden} controls={controls} key={ownerKey} ownerKey={ownerKey} active={!bookId} onOpenBook={openBook} getDetailId={readBookDetailId} onRetryCatalog={catalogError ? retryCatalog : undefined} reviews={reviews.data?.reviews} reviewError={reviews.error} onRetryReviews={reviews.refresh} />
+              : <section aria-label={controls.hiddenTab ? '숨긴 도서' : '이 기기에서 읽은 책'}>
+                <h2 className="mb-3 text-lg font-semibold tracking-tight">{controls.hiddenTab ? '숨긴 도서' : '이 기기에서 읽은 책'}</h2>
                 {deviceReadBooks.length ? <ul className="mypage-divided-list">
-                  {deviceReadBooks.map(({ id, book, title, position }) => (
-                    <li key={id} className="mypage-book-list-item">
+                  {deviceReadBooks.map(({ id, book, title, position, target }) => (
+                    <li key={id} className="mypage-book-list-item flex items-center gap-2">
                       <button type="button" onClick={() => openDeviceBook(book)}
                         className="flex min-h-11 w-full items-center gap-3 px-1 text-left hover:text-accent-500">
                         <span className="min-w-0 grow break-words text-sm font-semibold">{title}</span>
                         <span className="shrink-0 text-xs opacity-65">{position.progressPercent.toFixed(1)}%</span>
                       </button>
+                      <ReadListAction book={{ ...target, title }} controls={controls} />
                     </li>
                   ))}
-                </ul> : <p className="text-sm opacity-60">이 기기에 저장된 읽기 위치가 없습니다.</p>}
+                </ul> : <p className="text-sm opacity-60">{controls.hiddenTab ? '숨긴 도서가 없습니다.' : '이 기기에 저장된 읽기 위치가 없습니다.'}</p>}
               </section>}
           </div>}
           {tab === 'browse' && <div hidden={Boolean(bookId)}><PublicBrowse key={`${ownerKey}:${feedSection}`} section={feedSection} owner={ownerKey} onOpenBook={openBookById} /></div>}
@@ -932,7 +958,7 @@ export function MyPage(props: Props) {
               </DashboardBookRow>
             )}
             {(showOverview || (showRecommendationList && props.showRecommendedBooks && catalog)) && (
-              <ReadBooks key={`read:${ownerKey}`} ownerKey={ownerKey} onShowAll={() => openTab('read')} onOpenBook={openBook} getDetailId={readBookDetailId} onRetryCatalog={catalogError ? retryCatalog : undefined}
+              <ReadBooks hidden={readList.hidden} key={`read:${ownerKey}`} ownerKey={ownerKey} onShowAll={() => openTab('read')} onOpenBook={openBook} getDetailId={readBookDetailId} onRetryCatalog={catalogError ? retryCatalog : undefined}
                 hidePreview={showRecommendationList || !signedIn} active={!bookId}
                 renderBeforePreview={(readBooks) => <>
                   {!bookId && props.showRecommendedBooks && recommendationRanker && <RecommendedBooks rank={recommendationRanker.rank} wishlist={dashboardWishlist} readBooks={readBooks}
@@ -961,7 +987,7 @@ export function MyPage(props: Props) {
             />}
           </div>}
           {bookId ? (
-            <BookDetail key={`${ownerKey}:${bookId}`} bookId={bookId} discovery={detailBook} readBook={readSource} ownerKey={ownerKey} sharedDrive={props.sharedDrive} onSharedDriveReconnect={props.onSharedDriveReconnect} books={books} progress={progress} bookmarkProgress={bookmarkProgress} catalogLoading={catalogLoading && !detailBook} identityBlocked={Boolean(readMatch?.blocked || (catalogError && readSource?.platformWorkKeys?.length))} saved={detailSaved} focusReview={focusReview} catalog={catalog} rotationSeed={recommendationSeed} onOpenRelatedBook={openBook} onSearchCatalog={openDiscoverySearch} />
+            <BookDetail hiddenWorks={hiddenWorks} key={`${ownerKey}:${bookId}`} bookId={bookId} discovery={detailBook} readBook={readSource} ownerKey={ownerKey} sharedDrive={props.sharedDrive} onSharedDriveReconnect={props.onSharedDriveReconnect} books={books} progress={progress} bookmarkProgress={bookmarkProgress} catalogLoading={catalogLoading && !detailBook} identityBlocked={Boolean(readMatch?.blocked || (catalogError && readSource?.platformWorkKeys?.length))} saved={detailSaved} focusReview={focusReview} catalog={catalog} rotationSeed={recommendationSeed} onOpenRelatedBook={openBook} onSearchCatalog={openDiscoverySearch} />
           ) : <>
           {wishlist.error && <p role="alert" className="text-sm text-accent-500">{wishlist.error} {signedIn && <button type="button" onClick={() => void wishlist.refresh()} className="underline">위시리스트 다시 불러오기</button>}</p>}
           {tab === 'reviews' && (signedIn ? <MyReviews key={ownerKey} owner={ownerKey} onOpenBook={openBookById} />

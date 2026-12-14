@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen } from 'lucide-react';
+import { serialBookCover } from '../../lib/serialBookCover';
 import { isGeneralBookCover } from '../../lib/generalBookCover';
 import { fetchCoverSource } from '../../lib/bookCoverSource';
 import { GeneratedBookCover } from '../shelf/GeneratedBookCover';
@@ -38,10 +39,13 @@ function BookCoverImage({ url, identity, title, large = false, coverLoading }: P
   const [directFailed, setDirectFailed] = useState(false);
   const [proxiedUrl, setProxiedUrl] = useState<string | null>();
   const container = useRef<HTMLDivElement>(null);
+  const mirror = useMemo(() => serialBookCover(url), [url]);
+  const [mirrorFailed, setMirrorFailed] = useState(false);
+  const useMirror = !!mirror && !mirrorFailed;
   const managed = isGeneralBookCover(url);
   const tryDirect = managed || coverLoading === 'direct'
     || (coverLoading === 'direct-with-proxy-fallback' && canLoadCoverDirectly(url));
-  const loadThroughProxy = !managed && coverLoading !== 'direct' && nearViewport && (!tryDirect || directFailed);
+  const loadThroughProxy = !useMirror && !managed && coverLoading !== 'direct' && nearViewport && (!tryDirect || directFailed);
 
   useEffect(() => {
     if (coverLoading === 'direct' || !url || !container.current) return;
@@ -76,7 +80,7 @@ function BookCoverImage({ url, identity, title, large = false, coverLoading }: P
   }, [loadThroughProxy, url]);
 
   const showingDirect = nearViewport && tryDirect && !directFailed;
-  const imageUrl = showingDirect ? url : proxiedUrl;
+  const imageUrl = nearViewport && useMirror ? mirror : showingDirect ? url : proxiedUrl;
   const fallback = !url || ((managed || coverLoading === 'direct') && directFailed) || proxiedUrl === null;
   return (
     <div ref={container} className={`flex shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[color-mix(in_srgb,currentColor_6%,transparent)] ${large ? 'aspect-[2/3] w-full' : 'h-[72px] w-12'}`}>
@@ -84,7 +88,8 @@ function BookCoverImage({ url, identity, title, large = false, coverLoading }: P
         // Metadata provides the remote cover URL and its aspect ratio is preserved.
         // eslint-disable-next-line @next/next/no-img-element
         ? <img src={imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => {
-          if (showingDirect) setDirectFailed(true);
+          if (useMirror) setMirrorFailed(true);
+          else if (showingDirect) setDirectFailed(true);
           else setProxiedUrl(null);
         }} className="h-full w-full object-cover" />
         : fallback && title

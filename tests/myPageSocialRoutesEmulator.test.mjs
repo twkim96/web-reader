@@ -1710,3 +1710,19 @@ test('wishlist writes compare exact historical revisions after confirming the pu
   assert.equal((await readWork()).item.saved, false);
   assert.deepEqual((await publicProfile()).wishlist.map(({ workId }) => workId), [other.id]);
 });
+
+test('hidden works stay private, reject stale changes and restore across editions', async () => {
+  const a = await emulatorLogin('hidden-owner');
+  const b = await emulatorLogin('hidden-other');
+  const params = { view: 'read-list' };
+  assert.equal((await get(params)).status, 401);
+  const keys = ['work:novel', 'file:volume-one'];
+  const hide = { hide: true, keys, revision: 0 };
+  assert.equal((await post('read-list', a.idToken, { ...hide, keys: ['unknown'] })).status, 400);
+  await ok(post('read-list', a.idToken, hide));
+  assert.deepEqual((await ok(get(params, a.idToken))).groups, [{ keys }]);
+  assert.deepEqual((await ok(get(params, b.idToken))).groups, []);
+  assert.equal((await post('read-list', a.idToken, hide)).status, 409);
+  const restored = await ok(post('read-list', a.idToken, { hide: false, keys: ['work:novel', 'file:volume-two'], revision: 1 }));
+  assert.deepEqual(restored.groups, []);
+});

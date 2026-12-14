@@ -1,7 +1,8 @@
+import { isSerialBookCover } from './serialBookCover.ts';
 import { isGeneralBookCover } from './generalBookCover.ts';
 
 async function requestCoverSource(coverUrl: string, signal: AbortSignal) {
-  const response = isGeneralBookCover(coverUrl)
+  const response = isGeneralBookCover(coverUrl) || isSerialBookCover(coverUrl)
     ? await fetch(coverUrl, { signal, credentials: 'omit', referrerPolicy: 'no-referrer' })
     : await fetch('/api/book-cover/source', {
       method: 'POST',

@@ -2,7 +2,7 @@
 
 import { measureMyPageWork } from '../../lib/myPagePerformance';
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowUpRight, ChevronLeft, ChevronRight, Bookmark, CalendarDays, ChartNoAxesColumn, BookOpen, Heart, Star, Settings } from 'lucide-react';
+import { ArrowUpRight, ChevronLeft, ChevronRight, Bookmark, CalendarDays, ChartNoAxesColumn, BookOpen, Heart, Star, EyeOff, Settings } from 'lucide-react';
 import { useBookTitleDisplay } from '../../contexts/BookTitleDisplayContext';
 import { useLocalReadingDate } from '../../hooks/useLocalReadingDate';
 import { useMyPageReadingCalendar, useMyPageReadingWeek } from '../../hooks/useMyPageList';
@@ -22,7 +22,7 @@ type Props = {
   ownerKey: OwnerKey;
   active?: boolean;
   onRefresh?: () => void;
-  records?: (tab: 'calendar' | 'read' | 'wishlist' | 'reviews' | 'sharing') => void;
+  records?: (tab: 'calendar' | 'read' | 'wishlist' | 'reviews' | 'hidden' | 'sharing') => void;
   onOpenStatistics: () => void;
   onOpenAnnotations: () => void;
 };
@@ -183,6 +183,7 @@ export function ReadingDashboard({ ownerKey, active = true, onRefresh, records, 
           { label: '읽은 책', icon: BookOpen, action: () => records('read') },
           { label: '위시리스트', icon: Heart, action: () => records('wishlist') },
           { label: '내 평가', icon: Star, action: () => records('reviews') },
+          { label: '숨긴 도서', icon: EyeOff, action: () => records('hidden') },
         ] },
         { title: '', rows: [{ label: '내 설정', icon: Settings, action: () => records('sharing') }] },
       ].map(({ title, rows }) => (

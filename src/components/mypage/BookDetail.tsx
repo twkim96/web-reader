@@ -126,7 +126,8 @@ function CommunityReviews({ workId }: { workId: string }) {
   );
 }
 
-export function BookDetail({ bookId, discovery, readBook, ownerKey, sharedDrive, onSharedDriveReconnect, books, progress, bookmarkProgress, catalogLoading, identityBlocked, saved, focusReview, catalog, rotationSeed, onOpenRelatedBook, onSearchCatalog }: {
+export function BookDetail({ hiddenWorks, bookId, discovery, readBook, ownerKey, sharedDrive, onSharedDriveReconnect, books, progress, bookmarkProgress, catalogLoading, identityBlocked, saved, focusReview, catalog, rotationSeed, onOpenRelatedBook, onSearchCatalog }: {
+  hiddenWorks?: ReadonlySet<string>;
   bookId: string;
   discovery?: DiscoveryBook;
   readBook?: ReadBook;
@@ -159,8 +160,9 @@ export function BookDetail({ bookId, discovery, readBook, ownerKey, sharedDrive,
     if (!current) return null;
     const related = getRelatedDiscoveryBooks(groupedBooks, current, rotationSeed);
     const material = getMaterialDiscoveryBooks(groupedBooks, current, related, rotationSeed);
-    return { related, material };
-  }, [groupedRelated, relatedBookId, rotationSeed]);
+    const visible = (book: DiscoveryBook) => !hiddenWorks?.has(book.id);
+    return { related: related.filter(visible), material: { ...material, books: material.books.filter(visible) } };
+  }, [groupedRelated, relatedBookId, rotationSeed, hiddenWorks]);
   const authorBooks = useMemo(() => {
     if (!relatedCatalog || !author) return [];
     return [...(getDiscoveryAuthorBooks(relatedCatalog, author) ?? [])].filter((book) => book.id !== relatedBookId)

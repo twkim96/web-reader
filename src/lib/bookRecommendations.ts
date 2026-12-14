@@ -2,7 +2,8 @@ import { getGroupedBookDiscovery, resolveReadBookDiscovery, type DiscoveryBook }
 import { sampleDiscoveryBooks, weightDiscoveryPlatformMix } from './discoveryCandidateWeights';
 import { MY_PAGE_DASHBOARD_BOOK_LIMIT } from './myPageSocial';
 import { platformWorkKey, type ReadBook } from './readBooks';
-import { EMPTY_TAG_GRAPH, parseDiscoveryTagGraph } from './discoveryTagGraph';
+import { getPublicBookMetadataAliasCandidates } from './publicBookMetadataSchema';
+import { EMPTY_TAG_GRAPH, parseDiscoveryTagGraph, type DiscoveryTagGraph } from './discoveryTagGraph';
 import {
   getRecommendationBonusFeatures,
   getRecommendationFeatures,
@@ -148,10 +149,24 @@ function getSeedInterests(seeds: ReadonlySet<DiscoveryBook>, source: Recommendat
   return interests;
 }
 
+const general = (book: DiscoveryBook) => !!book.aiOnly || book.platforms.some(p => p.id === 'general');
+const pools = new WeakMap<readonly DiscoveryBook[], { general: DiscoveryBook[]; serial: DiscoveryBook[] }>();
+
+export function resolveShelfWorks(catalog: readonly DiscoveryBook[], files: readonly { name: string }[]) {
+  const { byId } = getGroupedBookDiscovery(catalog);
+  const shelf = new Set<DiscoveryBook>();
+  for (const file of files) {
+    const matches = new Set(getPublicBookMetadataAliasCandidates(file.name).flatMap(key => byId.get(key) ?? []));
+    if (matches.size === 1) shelf.add([...matches][0]);
+  }
+  return [...shelf];
+}
+
 export function recommendDiscoveryBooks(
   catalog: readonly DiscoveryBook[], wishlist: readonly DiscoveryBook[], readBooks: readonly ReadBook[], rotationSeed?: number,
+  shelf: readonly DiscoveryBook[] = [], hidden?: ReadonlySet<string>,
 ) {
-  if (!wishlist.length && !readBooks.length) return [];
+  if (!wishlist.length && !readBooks.length && !shelf.length) return [];
 
   const grouped = getGroupedBookDiscovery(catalog);
   const { tagSlots } = grouped;
@@ -166,11 +181,43 @@ export function recommendDiscoveryBooks(
     const canonical = resolveReadBookDiscovery(grouped, book).book;
     return canonical ? [canonical] : [];
   });
-  const excluded = new Set([...saved, ...read]);
-  const seeds = new Set([
-    ...[...new Set(saved)].slice(0, MY_PAGE_DASHBOARD_BOOK_LIMIT),
-    ...[...new Set(read)].slice(0, MY_PAGE_DASHBOARD_BOOK_LIMIT),
-  ]);
+  const blocked = new Set<DiscoveryBook>();
+  for (const id of hidden ?? []) {
+    const book = grouped.byId.get(id);
+    if (book) blocked.add(book);
+  }
+  const owned = [...new Set(shelf.flatMap(book => grouped.byId.get(book.id) ?? []))].filter(book => !blocked.has(book));
+  const excluded = new Set([...saved, ...read, ...owned, ...blocked]);
+  let pool = pools.get(grouped.books);
+  if (!pool) {
+    pool = { general: grouped.books.filter(general), serial: grouped.books.filter(book => !general(book)) };
+    pools.set(grouped.books, pool);
+  }
+  const generalCount = owned.filter(general).length;
+  const rank = (isGeneral: boolean, candidates: DiscoveryBook[]) => {
+    const matches = (book: DiscoveryBook) => !blocked.has(book) && general(book) === isGeneral;
+    const recent = (list: DiscoveryBook[]) => [...new Set(list.filter(matches))].slice(0, MY_PAGE_DASHBOARD_BOOK_LIMIT);
+    const seeds = new Set([...recent(saved), ...recent(read), ...owned.filter(matches)]);
+    return rankPool(candidates, seeds, excluded, tagSlots, tagGraph, rotationSeed);
+  };
+  if (!generalCount) return rank(false, pool.serial);
+  if (generalCount === owned.length) return rank(true, pool.general);
+  const regular = rank(true, pool.general);
+  const serial = rank(false, pool.serial);
+  const mixed: DiscoveryBook[] = [];
+  let i = 0, j = 0;
+  // Round the desired count for every prefix so the preview and full list agree.
+  while (mixed.length < maximumRecommendationCandidates && (i < regular.length || j < serial.length)) {
+    const target = Math.round((mixed.length + 1) * generalCount / owned.length);
+    mixed.push(j >= serial.length || (i < regular.length && i < target) ? regular[i++] : serial[j++]);
+  }
+  return mixed;
+}
+
+function rankPool(
+  books: readonly DiscoveryBook[], seeds: Set<DiscoveryBook>, excluded: Set<DiscoveryBook>,
+  tagSlots: DiscoveryTagSlots, tagGraph: DiscoveryTagGraph, rotationSeed?: number,
+) {
   const primary = new Set<RecommendationFeatureKey>();
   const eligibleMatches = new Set<DiscoveryBook>();
   const aiInterests = getSeedInterests(seeds, tagSlots, primary);
@@ -178,7 +225,7 @@ export function recommendDiscoveryBooks(
   const interests = aiInterests.size ? aiInterests : getSeedInterests(seeds, source);
   if (!interests.size) return [];
 
-  const tags = getTagIndex(grouped.books, source);
+  const tags = getTagIndex(books, source);
   const scores = new Map<DiscoveryBook, number>();
   for (const [featureKey, count] of interests) {
     const entry = tags.get(featureKey);
@@ -197,7 +244,7 @@ export function recommendDiscoveryBooks(
     for (const book of scores.keys()) if (!eligibleMatches.has(book)) scores.delete(book);
     const bonusInterests = getSeedBonusInterests(seeds, tagSlots);
     if (bonusInterests.size > 0) {
-      const bonusIndex = getBonusTagIndex(grouped.books, tagSlots);
+      const bonusIndex = getBonusTagIndex(books, tagSlots);
       for (const [featureKey, count] of bonusInterests) {
         const entry = bonusIndex.get(featureKey);
         if (!entry) continue;

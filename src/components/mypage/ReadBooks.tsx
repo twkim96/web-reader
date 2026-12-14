@@ -15,6 +15,8 @@ import { ListSort } from './ListSort';
 import { ReviewStar } from './ReviewStar';
 import type { PublicBookMetadata } from '../../lib/publicBookMetadata';
 import { readCachedReadBookMetadata, type ReadBookMetadataMatch } from '../../lib/readBookMetadataCache';
+import { readKeys } from '../../lib/readList';
+import { ReadListAction, type ReadListControls } from './ReadListAction';
 import { useMyPageSort } from '../../hooks/useMyPageSort';
 
 const readSorts = [
@@ -37,7 +39,8 @@ const formatMetrics = ({ totalMs, progressPercent }: Metrics) => (
 
 const secondaryAction = 'min-h-10 shrink-0 rounded-full px-3 text-xs font-medium hover:bg-[color-mix(in_srgb,currentColor_5%,transparent)] hover:text-accent-500';
 
-function ReadBookRow({ book, detailId, onOpenBook, rating }: {
+function ReadBookRow({ book, detailId, onOpenBook, rating, controls }: {
+  controls?: ReadListControls;
   book: ReadBook;
   detailId: string | null;
   onOpenBook: (book: ReadBook, focusReview?: boolean) => void;
@@ -61,16 +64,20 @@ function ReadBookRow({ book, detailId, onOpenBook, rating }: {
             ))}
           </BookDetailLink>
         </div>
+        {controls && <ReadListAction book={book} controls={controls} />}
       </div>
     </article>
   );
 }
 
+const noHidden = new Set<string>();
 const emptyBooks: readonly ReadBook[] = [];
 
-export function ReadBooks({ ownerKey, onShowAll, onOpenBook, getDetailId, onRetryCatalog, reviews, reviewError, onRetryReviews, renderBeforePreview, hidePreview = false, active = true }: {
+export function ReadBooks({ hidden = noHidden, controls, ownerKey, onShowAll, onOpenBook, getDetailId, onRetryCatalog, reviews, reviewError, onRetryReviews, renderBeforePreview, hidePreview = false, active = true }: {
   ownerKey: OwnerKey;
   onShowAll?: () => void;
+  hidden?: ReadonlySet<string>;
+  controls?: ReadListControls;
   getDetailId: (book: ReadBook) => string | null;
   onRetryCatalog?: () => void;
   onOpenBook: (book: ReadBook, focusReview?: boolean) => void;
@@ -84,6 +91,8 @@ export function ReadBooks({ ownerKey, onShowAll, onOpenBook, getDetailId, onRetr
   const guest = isGuestOwner(ownerKey);
   const { data: published } = useMyPageReadingFiles(ownerKey, active && !guest);
   const archived = published?.history;
+  const hiddenTab = !!controls?.hiddenTab;
+
   const preview = Boolean(onShowAll);
   const [books, setBooks] = useState<ReadBook[] | null>(null);
   const [error, setError] = useState(false);
@@ -145,10 +154,11 @@ export function ReadBooks({ ownerKey, onShowAll, onOpenBook, getDetailId, onRetr
         setBooks(known);
         setError(false);
         setFailedCount(0);
-        const hasPreview = (works: ReadBook[], nextTitle: string) => (
-          works.length >= MY_PAGE_DASHBOARD_BOOK_LIMIT
-          && works[MY_PAGE_DASHBOARD_BOOK_LIMIT - 1].lastReadAt > latestByName.get(nextTitle)!
-        );
+        const hasPreview = (works: ReadBook[], nextTitle: string) => {
+          const visible = works.filter(book => !readKeys(book).some(key => hidden.has(key)));
+          return visible.length >= MY_PAGE_DASHBOARD_BOOK_LIMIT
+            && visible[MY_PAGE_DASHBOARD_BOOK_LIMIT - 1].lastReadAt > latestByName.get(nextTitle)!;
+        };
         const needsMetadata = missing.length > 0 && (!preview || !hasPreview(known, missing[0]));
         setLoadingMetadata(needsMetadata);
         if (needsMetadata) {
@@ -228,9 +238,11 @@ export function ReadBooks({ ownerKey, onShowAll, onOpenBook, getDetailId, onRetr
       window.clearTimeout(renderTimer);
       unsubscribe();
     };
-  }, [active, archived, guest, ownerKey, preview, retry]);
+  }, [active, archived, guest, ownerKey, preview, retry, hidden]);
 
-  const visibleBooks = !guest && retained.current.owner === ownerKey ? books : null;
+  const current = !guest && retained.current.owner === ownerKey ? books : null;
+  const visibleBooks = useMemo(() => current?.filter(book =>
+    readKeys(book).some(key => hidden.has(key)) === hiddenTab) ?? null, [current, hidden, hiddenTab]);
   const orderedBooks = useMemo(() => !active || preview || !visibleBooks || sort === 'recent'
     ? visibleBooks : [...visibleBooks].sort(readOrder[sort]), [active, preview, sort, visibleBooks]);
   const status = <>
@@ -240,7 +252,7 @@ export function ReadBooks({ ownerKey, onShowAll, onOpenBook, getDetailId, onRetr
     {failedCount > 0 && <p role="alert" className="mb-3 text-sm">일부 도서 정보를 불러오지 못했습니다. <button type="button" className="text-accent-500" onClick={() => setRetry((value) => value + 1)}>다시 시도</button></p>}
     {onRetryCatalog && <p role="status" className="mb-3 text-sm">상세 링크를 확인하지 못했습니다. <button type="button" className="text-accent-500" onClick={onRetryCatalog}>다시 시도</button></p>}
     {reviewError && <p role="alert" className="mb-3 text-sm">{reviewError} <button type="button" className="text-accent-500" onClick={onRetryReviews}>평가 다시 불러오기</button></p>}
-    {!error && !loadingMetadata && failedCount === 0 && visibleBooks?.length === 0 && <p className="text-sm opacity-60">도서 정보가 연결된 독서 기록이 없습니다.</p>}
+    {!error && !loadingMetadata && failedCount === 0 && visibleBooks?.length === 0 && <p className="text-sm opacity-60">{hiddenTab ? '숨긴 도서가 없습니다.' : '도서 정보가 연결된 독서 기록이 없습니다.'}</p>}
   </>;
   if (onShowAll) {
     const previewBooks = visibleBooks ?? emptyBooks;
@@ -253,17 +265,17 @@ export function ReadBooks({ ownerKey, onShowAll, onOpenBook, getDetailId, onRetr
   }
 
   return (
-    <section aria-label="읽은 책">
+    <section aria-label={hiddenTab ? '숨긴 도서' : '읽은 책'}>
       <div className="mb-4 flex items-center justify-between gap-3">
         <h2 className="text-lg font-semibold tracking-tight sm:text-xl">
-          읽은 책{visibleBooks && visibleBooks.length > 0 && <span className="ml-2 text-xs font-normal opacity-55">{visibleBooks.length.toLocaleString()}권</span>}
+          {hiddenTab ? '숨긴 도서' : '읽은 책'}{visibleBooks && visibleBooks.length > 0 && <span className="ml-2 text-xs font-normal opacity-55">{visibleBooks.length.toLocaleString()}권</span>}
         </h2>
         <ListSort label="읽은 책 정렬" value={sort} options={readSorts} onChange={setSort} />
       </div>
       {status}
       <div className="mypage-divided-list">
         {orderedBooks?.slice(0, visibleCount).map((book) => (
-          <ReadBookRow key={book.rowKey ?? book.id} book={book} detailId={getDetailId(book)} onOpenBook={onOpenBook} rating={findReviewWork(accountIndex, book)?.rating ?? 0} />
+          <ReadBookRow controls={controls} key={book.rowKey ?? book.id} book={book} detailId={getDetailId(book)} onOpenBook={onOpenBook} rating={findReviewWork(accountIndex, book)?.rating ?? 0} />
         ))}
       </div>
       {Boolean(visibleBooks && visibleBooks.length > visibleCount) && <button type="button" onClick={() => setVisibleCount((count) => count + 20)} className={`mt-4 w-full ${secondaryAction}`}>더 보기</button>}
