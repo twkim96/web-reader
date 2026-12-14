@@ -415,7 +415,12 @@ function drawRelatedDiscoveryBooks(
   rotateWithoutPlatformBonus: boolean,
 ) {
   const sameGenre = (book: DiscoveryBook) => Number(current.genre !== null && book.genre === current.genre);
-  const ranked = [...scores].sort(([a, scoreA], [b, scoreB]) => (
+  // Some Kakao URLs have the filename parameter encoded into the asset key and return 404.
+  const missingCoverFactor = 0.8;
+  const ranked = Array.from(scores, ([book, score]): [DiscoveryBook, number] => {
+    const covered = book.coverUrl && !/^https:\/\/dn-img-page\.kakao\.com\/download\/resource\?kid=[^&]+%26filename%3D/i.test(book.coverUrl);
+    return [book, covered ? score : score * missingCoverFactor];
+  }).sort(([a, scoreA], [b, scoreB]) => (
     scoreB - scoreA || sameGenre(b) - sameGenre(a) || (b.popularity ?? -1) - (a.popularity ?? -1)
     || a.id.localeCompare(b.id)
   ));

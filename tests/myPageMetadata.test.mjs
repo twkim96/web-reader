@@ -291,6 +291,16 @@ test('the recommendation limit does not preselect minority platforms or exclude 
     && books.every((id) => /^(novelpia|series|kakao)-\d+$/.test(id))));
 });
 
+test('related books penalize missing covers but a stronger match can still lead', () => {
+  const row = (id, tags, cover = null) => [id, id, cover, [['series', 'https://books.example/' + id]], 0, tags, 5000, null];
+  const books = parseDiscoveryIndex({ ...index, tags: ['모험', '마법'], books: [
+    row('seed', [0, 1]), row('strong', [0, 1]), row('absent', [0]),
+    row('broken', [0], 'https://dn-img-page.kakao.com/download/resource?kid=abc%26filename%3Djpg&filename=o1'),
+    row('visible', [0], 'https://books.example/cover.jpg'),
+  ] });
+  assert.deepEqual(getRelatedDiscoveryBooks(books, books[0]).map(b => b.id), ['strong', 'visible', 'absent', 'broken']);
+});
+
 test('related books favor the strongest tag match while rotating other eligible works', () => {
   const row = (id, platforms, tags, popularity) => [
     id, id, null, platforms.map((platform) => [platform, `https://books.example/${platform}/${id}`]), 0, tags, popularity, null,

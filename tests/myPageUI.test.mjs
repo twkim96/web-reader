@@ -8,7 +8,7 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { parseHTML } from 'linkedom';
 import { useMyPageNavigation } from '../src/hooks/useMyPageNavigation.ts';
-import { setWishlistSaved } from '../src/lib/localWishlist.ts';
+import { readWishlist, setWishlistSaved } from '../src/lib/localWishlist.ts';
 import { closeLocalDB } from '../src/lib/localDB.ts';
 import { cacheReadBookMetadata } from '../src/lib/readBookMetadataCache.ts';
 import { notifyReadingStatisticsChange } from '../src/lib/readingStatisticsWake.ts';
@@ -1280,8 +1280,15 @@ test('a saved title opens a themed detail page with optional private records and
     assert.equal(sources.querySelector('a[href^="https://series.naver.com"]').textContent, platform.label);
     assert.equal(sources.querySelector('a[href^="https://page.kakao.com"]').textContent, '카카오페이지');
     assert.equal(sources.nextElementSibling?.getAttribute('aria-label'), '내 평가');
-    assert.deepEqual([...basic.querySelectorAll('[role="img"]')].map((icon) => icon.getAttribute('aria-label')),
-      ['읽은 기록 있음', '위시리스트에 담김']);
+    assert.ok(basic.querySelector('[role="img"][aria-label="읽은 기록 있음"]'));
+    const heart = () => basic.querySelector('button[aria-label*="위시리스트"]');
+    assert.equal(heart().getAttribute('aria-pressed'), 'true');
+    await click(window, heart());
+    assert.equal(heart().getAttribute('aria-pressed'), 'false');
+    assert.equal(readWishlist(owner, storage).length, 0);
+    await click(window, heart());
+    assert.equal(heart().getAttribute('aria-pressed'), 'true');
+    assert.deepEqual(readWishlist(owner, storage).map(entry => entry.book.id), [saved.id]);
     const personal = main().querySelector('[aria-label="내 독서 기록"]');
     assert.match(personal.textContent, /읽은 시간1분/);
     assert.match(personal.textContent, /진행도18%/);
@@ -1307,7 +1314,7 @@ test('a saved title opens a themed detail page with optional private records and
     await click(window, selected[0]);
     assert.equal(main().querySelector('[aria-label="내 독서 기록"]'), null);
     assert.equal(main().querySelector('[aria-label="읽은 기록 있음"]'), null);
-    assert.ok(main().querySelector('[aria-label="위시리스트에 담기지 않음"]'));
+    assert.ok(main().querySelector('button[aria-label$="위시리스트 추가"][aria-pressed="false"]'));
   } finally {
     await act(async () => root.unmount());
     globalThis.fetch = originalFetch;

@@ -126,7 +126,7 @@ function CommunityReviews({ workId }: { workId: string }) {
   );
 }
 
-export function BookDetail({ hiddenWorks, bookId, discovery, readBook, ownerKey, sharedDrive, onSharedDriveReconnect, books, progress, bookmarkProgress, catalogLoading, identityBlocked, saved, focusReview, catalog, rotationSeed, onOpenRelatedBook, onSearchCatalog }: {
+export function BookDetail({ hiddenWorks, bookId, discovery, readBook, ownerKey, sharedDrive, onSharedDriveReconnect, books, progress, bookmarkProgress, catalogLoading, identityBlocked, saved, onToggleSaved, focusReview, catalog, rotationSeed, onOpenRelatedBook, onSearchCatalog }: {
   hiddenWorks?: ReadonlySet<string>;
   bookId: string;
   discovery?: DiscoveryBook;
@@ -140,6 +140,7 @@ export function BookDetail({ hiddenWorks, bookId, discovery, readBook, ownerKey,
   catalogLoading: boolean;
   identityBlocked: boolean;
   saved: boolean;
+  onToggleSaved?: () => void;
   focusReview: boolean;
   catalog: readonly DiscoveryBook[] | null;
   rotationSeed: number;
@@ -322,9 +323,11 @@ export function BookDetail({ hiddenWorks, bookId, discovery, readBook, ownerKey,
               <div className="flex shrink-0 items-center gap-2.5">
                 {personal.hasRead && <span role="img" aria-label="읽은 기록 있음" title="읽은 기록 있음" className="text-accent-500"><Check size={18} aria-hidden="true" /></span>}
                 {driveImport.button}
-                <span role="img" aria-label={saved ? '위시리스트에 담김' : '위시리스트에 담기지 않음'} title={saved ? '위시리스트에 담김' : '위시리스트에 담기지 않음'} className={saved ? 'text-accent-500' : 'opacity-55'}>
+                <button type="button" aria-label={`${title} 위시리스트 ${saved ? '제거' : '추가'}`} aria-pressed={saved}
+                  disabled={!onToggleSaved || identityBlocked} onClick={onToggleSaved}
+                  className={`-my-2.5 -mr-2.5 flex size-10 items-center justify-center rounded-full transition-colors disabled:opacity-40 ${saved ? 'text-accent-500' : 'opacity-55 hover:opacity-100'}`}>
                   <Heart size={19} fill={saved ? 'currentColor' : 'none'} aria-hidden="true" />
-                </span>
+                </button>
               </div>
             </div>
             <h2 className="break-words text-xl font-semibold leading-snug tracking-tight sm:text-3xl">{title}</h2>

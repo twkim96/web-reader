@@ -532,6 +532,12 @@ export function MyPage(props: Props) {
     ?? discoverySource ?? wishlist.entries.find(({ book }) => book.id === bookId)?.book;
   const detailSaved = bookId !== null && !readMatch?.blocked
     && (wishlist.savedIds.has(bookId) || (detailBook !== undefined && wishlist.savedIds.has(detailBook.id)));
+  // A saved alias may predate the current catalog's canonical work ID.
+  const wishlistTarget = bookId && wishlist.savedIds.has(bookId) && bookId !== detailBook?.id
+    ? wishlist.entries.find(entry => entry.book.id === bookId)?.book ?? detailBook
+    : detailBook;
+  const toggleDetailSaved = wishlistTarget && !wishlist.loading && !wishlist.saving
+    ? () => void wishlist.setSaved(wishlistTarget, !detailSaved) : undefined;
   const catalogLoading = !catalog && !catalogError;
   const hasRecommendationInputs = props.showRecommendedBooks && (wishlistEntries.length > 0 || books.length > 0);
   const needsCatalog = ((showOverview || tab === 'wishlist') && wishlist.entries.some(entry => entry.book.aiOnly))
@@ -987,7 +993,7 @@ export function MyPage(props: Props) {
             />}
           </div>}
           {bookId ? (
-            <BookDetail hiddenWorks={hiddenWorks} key={`${ownerKey}:${bookId}`} bookId={bookId} discovery={detailBook} readBook={readSource} ownerKey={ownerKey} sharedDrive={props.sharedDrive} onSharedDriveReconnect={props.onSharedDriveReconnect} books={books} progress={progress} bookmarkProgress={bookmarkProgress} catalogLoading={catalogLoading && !detailBook} identityBlocked={Boolean(readMatch?.blocked || (catalogError && readSource?.platformWorkKeys?.length))} saved={detailSaved} focusReview={focusReview} catalog={catalog} rotationSeed={recommendationSeed} onOpenRelatedBook={openBook} onSearchCatalog={openDiscoverySearch} />
+            <BookDetail hiddenWorks={hiddenWorks} key={`${ownerKey}:${bookId}`} bookId={bookId} discovery={detailBook} readBook={readSource} ownerKey={ownerKey} sharedDrive={props.sharedDrive} onSharedDriveReconnect={props.onSharedDriveReconnect} books={books} progress={progress} bookmarkProgress={bookmarkProgress} catalogLoading={catalogLoading && !detailBook} identityBlocked={Boolean(readMatch?.blocked || (catalogError && readSource?.platformWorkKeys?.length))} saved={detailSaved} onToggleSaved={toggleDetailSaved} focusReview={focusReview} catalog={catalog} rotationSeed={recommendationSeed} onOpenRelatedBook={openBook} onSearchCatalog={openDiscoverySearch} />
           ) : <>
           {wishlist.error && <p role="alert" className="text-sm text-accent-500">{wishlist.error} {signedIn && <button type="button" onClick={() => void wishlist.refresh()} className="underline">위시리스트 다시 불러오기</button>}</p>}
           {tab === 'reviews' && (signedIn ? <MyReviews key={ownerKey} owner={ownerKey} onOpenBook={openBookById} />
