@@ -94,3 +94,57 @@ for (const offline of [false, true]) {
     await expect(modal.locator('[data-book-info-capture-status]')).toHaveText('독서 인증 이미지를 다운로드했습니다.');
   });
 }
+
+test('a disconnected Drive copy can be removed without resetting reading data', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('isGuest', 'true');
+    localStorage.setItem('web_reader_guest_install_id', 'offline-copy');
+    localStorage.setItem('neverShowInstallPrompt', 'true');
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: '샘플 도서를 추가', exact: true }).click();
+  const card = page.locator('[data-shelf-book-id]').first();
+  await expect(card).toBeVisible();
+  const id = await card.getAttribute('data-shelf-book-id');
+  await card.locator('button[title="도서 정보"]').click();
+  await page.locator('[data-book-info-request-delete]').click();
+  const dialog = page.locator('[data-book-info-delete-confirmation]');
+  await expect(dialog.getByRole('button', { name: '영구 삭제' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: '로컬 삭제' })).toBeVisible();
+  await page.evaluate(async id => {
+    const db = await new Promise<IDBDatabase>(resolve => {
+      const open = indexedDB.open('web-reader-db');
+      open.onsuccess = () => resolve(open.result);
+    });
+    const tx = db.transaction(['metadata-v5', 'progress-v5'], 'readwrite');
+    const store = tx.objectStore('metadata-v5');
+    const request = store.get(['guest:device-library|library:local', id!]);
+    request.onsuccess = () => store.put({ ...request.result, source: 'cloud' });
+    tx.objectStore('progress-v5').put({
+      bookId: id, ownerKey: 'guest:offline-copy|library:local', cfi: 'kept', progressPercent: 39.8, lastRead: Date.now(),
+    });
+    await new Promise<void>((resolve, reject) => { tx.oncomplete = () => resolve(); tx.onabort = () => reject(tx.error); });
+    db.close();
+  }, id);
+  await page.reload();
+  await card.locator('button[title="도서 정보"]').click();
+  await page.locator('[data-book-info-request-delete]').click();
+  await expect(dialog).toContainText('Drive 원본');
+  await expect(dialog.locator('[data-book-info-confirm-delete]')).toHaveCount(0);
+  await dialog.getByRole('button', { name: '로컬 삭제' }).click();
+  const removed = page.locator(`[data-shelf-book-id="${id}"]`);
+  await expect(removed).toHaveCount(0);
+  await page.reload();
+  await expect(card).toBeVisible();
+  await expect(removed).toHaveCount(0);
+  const position = await page.evaluate(async id => {
+    const db = await new Promise<IDBDatabase>(resolve => {
+      const open = indexedDB.open('web-reader-db');
+      open.onsuccess = () => resolve(open.result);
+    });
+    const request = db.transaction('progress-v5').objectStore('progress-v5').get(['guest:offline-copy|library:local', id!]);
+    db.close();
+    return new Promise(resolve => { request.onsuccess = () => resolve(request.result); });
+  }, id);
+  expect(position).toMatchObject({ cfi: 'kept', progressPercent: 39.8 });
+});

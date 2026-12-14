@@ -1247,7 +1247,7 @@ try {
   assert.deepEqual(
     await evaluate(`[...document.querySelectorAll('[data-book-info-delete-confirmation="true"] button')]
       .map((button) => button.textContent?.trim())`),
-    ['영구 삭제', '취소'],
+    ['로컬 삭제', '취소'],
   );
   const bookDeleteMaterial = await evaluate(`(() => {
     const confirmation = document.querySelector('[data-book-info-delete-confirmation="true"]');
@@ -1258,8 +1258,8 @@ try {
       section: confirmation?.querySelector('.app-menu-sheet-section') !== null,
       actions: [...(confirmation?.querySelectorAll('button') ?? [])]
         .every((button) => button.classList.contains('app-menu-sheet-action')),
-      danger: confirmation?.querySelector('[data-book-info-confirm-delete="true"]')
-        ?.classList.contains('app-menu-dialog-danger') ?? false,
+      localOnly: confirmation?.querySelector('[data-book-info-delete-local="true"]') != null
+        && !confirmation.querySelector('[data-book-info-confirm-delete="true"]'),
     };
   })()`);
   assert.deepEqual(bookDeleteMaterial, {
@@ -1267,7 +1267,7 @@ try {
     backdrop: true,
     section: true,
     actions: true,
-    danger: true,
+    localOnly: true,
   });
   await evaluate(`(() => {
     const confirmation = document.querySelector('[data-book-info-delete-confirmation="true"]');

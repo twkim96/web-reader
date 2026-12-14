@@ -124,7 +124,8 @@ export const Shelf: React.FC<ShelfProps> = ({
     aiSlotIds: [...(EMPTY_SHELF_FILTERS.aiSlotIds ?? [])],
   }));
   const [pendingDeleteProgressId, setPendingDeleteProgressId] = useState<string | null>(null);
-  const [selectedBookInfo, setSelectedBookInfo] = useState<Book | null>(null);
+  const [selectedBook, setSelectedBookInfo] = useState<Book | null>(null);
+  const selectedBookInfo = selectedBook && (books.find(book => book.id === selectedBook.id) ?? null);
   const [showImportConfirm, setShowImportConfirm] = useState(false);
   const [syncStatus, setSyncStatus] = useState<CloudSyncStatus>(null);
   const [isDeletingBook, setIsDeletingBook] = useState(false);
@@ -388,6 +389,7 @@ export const Shelf: React.FC<ShelfProps> = ({
     setIsDeletingBook(true);
     try {
       await onDeleteLocalBookCopy(selectedBookInfo);
+      setSelectedBookInfo(null);
       await refreshOfflineBookIds();
     } finally {
       setIsDeletingBook(false);
@@ -663,7 +665,7 @@ export const Shelf: React.FC<ShelfProps> = ({
 
       {selectedBookInfo && onDeleteBook && (
         <BookInfoModal
-          key={selectedBookInfo.id}
+          key={`${selectedBookInfo.id}:${selectedBookInfo.source}:${isOfflineMode}`}
           book={selectedBookInfo}
           ownerKey={ownerKey}
           progress={progress[selectedBookInfo.id]}
@@ -672,13 +674,8 @@ export const Shelf: React.FC<ShelfProps> = ({
             setSelectedBookInfo(null);
             onOpen(selectedBookInfo, undefined, source);
           }}
-          isDownloaded={isOfflineMode || offlineIds.has(selectedBookInfo.id)}
+          isDownloaded={isOfflineMode || selectedBookInfo.source === 'local' || offlineIds.has(selectedBookInfo.id)}
           isOfflineMode={isOfflineMode}
-          canDeleteLocalCopy={
-            !isOfflineMode
-            && selectedBookInfo.source !== 'local'
-            && offlineIds.has(selectedBookInfo.id)
-          }
           theme={theme}
           themeBackgroundColor={themeBackgroundColor}
           catalog={catalog.booksById.get(selectedBookInfo.id)}
@@ -691,7 +688,7 @@ export const Shelf: React.FC<ShelfProps> = ({
             onOpen(book);
           }}
           onDelete={handleConfirmDeleteBook}
-          onDeleteLocalCopy={handleDeleteLocalBookCopy}
+          onDeleteLocalCopy={onDeleteLocalBookCopy ? handleDeleteLocalBookCopy : undefined}
           onClose={() => { if (!isDeletingBook) setSelectedBookInfo(null); }}
         />
       )}

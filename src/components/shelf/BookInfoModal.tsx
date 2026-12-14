@@ -49,7 +49,6 @@ type Props = {
   catalogState?: PublicBookCatalogLoadState;
   isDeleting?: boolean;
   showManagementActions?: boolean;
-  canDeleteLocalCopy?: boolean;
   onOpen?: (book: Book) => void;
   onDelete?: () => Promise<void>;
   onDeleteLocalCopy?: () => Promise<void>;
@@ -104,7 +103,6 @@ export const BookInfoModal: React.FC<Props> = ({
   catalogState = 'ready',
   isDeleting = false,
   showManagementActions = true,
-  canDeleteLocalCopy = false,
   onOpen,
   editions,
   onEdition,
@@ -184,9 +182,16 @@ export const BookInfoModal: React.FC<Props> = ({
     };
   }, [confirmingDelete, isDeleting, onClose]);
 
-  const sourceLabel = isOfflineMode || book.source === 'local'
-    ? '기기 로컬'
-    : 'Google Drive';
+  const localOnly = book.source === 'local' && !book.detachedDriveCopy;
+  const canDeleteLocalCopy = isDownloaded && !!onDeleteLocalCopy;
+  const canDeleteAll = localOnly || (!isOfflineMode && !book.detachedDriveCopy);
+  const deleteDescription = localOnly
+    ? '다시 읽으려면 원본 파일이 필요합니다. 로컬 삭제는 진행률·책갈피·주석을 남기고, 영구 삭제는 이 기록도 지웁니다.'
+    : !canDeleteAll
+      ? '이 기기에 저장된 파일만 삭제합니다. Drive 원본과 진행률·책갈피·주석은 지우지 않습니다. 다시 읽으려면 원본이 필요합니다.'
+      : canDeleteLocalCopy
+        ? '로컬 삭제는 기기 파일만 지웁니다. 전체 삭제는 Google Drive 원본과 기기 파일, 진행률·책갈피·주석을 함께 지웁니다.'
+        : 'Google Drive 원본과 진행률·책갈피·주석을 삭제합니다.';
   const progressPercent = Math.min(100, Math.max(0, progress?.progressPercent ?? 0));
   const readingTime = formatBookReadingTime(readingTimeMs);
   const displayTags = getShelfDisplayTags(catalog);
@@ -669,18 +674,14 @@ export const BookInfoModal: React.FC<Props> = ({
             <div className={`app-menu-sheet-section rounded-2xl border ${theme.border} p-4`}>
               <h3 id="book-info-delete-title" className="text-base font-black">이 도서를 삭제하시겠습니까?</h3>
               <p className="mt-2 text-xs leading-5 opacity-65">
-                {canDeleteLocalCopy
-                  ? '기기에 저장된 사본만 삭제하거나 Google Drive 원본까지 전체 삭제할 수 있습니다.'
-                  : sourceLabel === '기기 로컬'
-                    ? '로컬 저장소에서 영구 삭제됩니다.'
-                    : 'Google Drive 원본과 기기에 저장된 사본이 모두 삭제됩니다.'}
+                {deleteDescription}
               </p>
               {deleteFeedback && (
                 <p role="status" className="mt-2 text-xs font-bold text-red-400">{deleteFeedback}</p>
               )}
             </div>
             <div className="mt-4 grid gap-1.5">
-              {canDeleteLocalCopy && onDeleteLocalCopy && (
+              {canDeleteLocalCopy && (
                 <button
                   type="button"
                   data-book-info-delete-local="true"
@@ -691,15 +692,15 @@ export const BookInfoModal: React.FC<Props> = ({
                   {isDeleting ? '삭제 중…' : '로컬 삭제'}
                 </button>
               )}
-              <button
+              {canDeleteAll && <button
                 type="button"
                 data-book-info-confirm-delete="true"
                 onClick={() => void onDelete?.()}
                 disabled={isDeleting}
                 className="app-menu-sheet-action app-menu-dialog-danger min-h-11 rounded-xl border px-4 text-xs font-bold disabled:opacity-50"
               >
-                {isDeleting ? '삭제 중…' : canDeleteLocalCopy ? '전체 삭제' : '영구 삭제'}
-              </button>
+                {isDeleting ? '삭제 중…' : localOnly ? '영구 삭제' : '전체 삭제'}
+              </button>}
               <button
                 type="button"
                 onClick={() => setConfirmingDelete(false)}

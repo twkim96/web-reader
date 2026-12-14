@@ -8,6 +8,7 @@ export interface Book {
   mimeType: string;
   size?: string | number;
   source?: 'cloud' | 'local';
+  detachedDriveCopy?: boolean;
   sourceFormat?: SourceBookFormat;
   readerFormat?: ReaderFormat;
   archiveFormat?: ArchiveFormat;

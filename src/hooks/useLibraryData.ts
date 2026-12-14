@@ -214,7 +214,10 @@ export const useLibraryData = ({
         if (!isCurrent()) return false;
         const localOnly = localBooks
           .filter((book) => !cloudIds.has(book.id))
-          .map((book) => ({ ...book, source: 'local' as const }));
+          .map((book) => ({
+            ...book, source: 'local' as const,
+            detachedDriveCopy: book.source !== 'local' || book.detachedDriveCopy,
+          }));
         setDriveCacheKey((current) => isCurrent() ? cacheKey : current);
         setBooks((current) => isCurrent() ? [...cloudBooks, ...localOnly] : current);
 

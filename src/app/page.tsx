@@ -742,7 +742,10 @@ export default function Page() {
   }, [activeBook, handleSaveProgress, settings.autoOpenLastBook]);
 
   const handleDeleteBook = useCallback(async (book: Book) => {
-    const shouldDeleteCloud = !isOfflineMode && Boolean(googleToken) && book.source !== 'local';
+    if (book.detachedDriveCopy) return;
+    const shouldDeleteCloud = book.source !== 'local';
+    if (shouldDeleteCloud && (isOfflineMode || !googleToken || !driveSessionId
+      || getCurrentDriveSessionId() !== driveSessionId)) return;
     const annotationOwner = ownerRuntime.capture();
 
     try {
@@ -797,7 +800,7 @@ export default function Page() {
       console.error('[DeleteBook] failed:', error);
       alert(`도서 삭제 실패: ${message}`);
     }
-  }, [deviceId, googleToken, handleCloudAuthExpired, handleDeleteBookProgress, hasValidToken, isOfflineMode, setBooks, user]);
+  }, [deviceId, driveSessionId, getCurrentDriveSessionId, googleToken, handleCloudAuthExpired, handleDeleteBookProgress, hasValidToken, isOfflineMode, setBooks, user]);
 
   const handleOfflineRemoved = useCallback((id: string) => {
     const driveAvailable = !isOfflineMode && Boolean(googleToken && driveSessionId);
@@ -809,7 +812,9 @@ export default function Page() {
     if (!owner) return;
     await removeBookFromLocalV5(DEVICE_CONTENT_OWNER_KEY, book.id);
     if (!ownerRuntime.isCurrent(owner)) return;
-  }, []);
+    clearLastReaderSession(undefined, book.id);
+    handleOfflineRemoved(book.id);
+  }, [handleOfflineRemoved]);
 
   const handleOpenBook = useCallback((book: Book, request?: EditionSource) => {
     const limitError = getBookOpenLimitError(book.name, book.mimeType, book.size);
