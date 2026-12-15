@@ -7,6 +7,7 @@ import {
 } from "../lib/constants";
 import "./globals.css";
 import "./library-header.css";
+import "./discovery.css";
 
 const themeBootstrapScript = `
 (() => {
