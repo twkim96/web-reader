@@ -12,7 +12,7 @@ export function BookTags({ tags, onSearch }: {
   const primary = tags.filter(tag => tag.isAi && !tag.secondary);
   const preview = previewTagsForBook(tags);
   const hidden = tags.length - preview.length;
-  const groups: [string, readonly UnifiedDisplayTag[]][] = open ? [
+  const groups: [string, readonly UnifiedDisplayTag[]][] = onSearch ? [['', open ? tags : preview]] : open ? [
     ['핵심 태그', primary],
     ['추가 요소', tags.filter(tag => tag.secondary)],
     ['플랫폼 태그', tags.filter(tag => !tag.isAi)],
@@ -25,8 +25,8 @@ export function BookTags({ tags, onSearch }: {
           const props = {
             'data-book-catalog-tag': 'true',
             'data-ai-tag': tag.isAi ? 'true' : undefined,
-            title: tag.isAi ? (tag.secondary ? 'AI 추가 요소' : 'AI 핵심 태그') : undefined,
-            className: 'break-all hover:underline ' + (tag.isAi
+            title: !onSearch && tag.isAi ? (tag.secondary ? 'AI 추가 요소' : 'AI 핵심 태그') : undefined,
+            className: 'break-all hover:underline ' + (onSearch ? 'font-medium text-accent-500' : tag.isAi
               ? 'font-medium text-accent-500' + (tag.secondary ? ' opacity-80' : '')
               : 'opacity-65 hover:opacity-100'),
           };

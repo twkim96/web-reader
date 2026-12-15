@@ -512,13 +512,13 @@ export const Shelf: React.FC<ShelfProps> = ({
         onCloudAuthExpired={handleCloudAuthExpired}
       />
 
-      <main data-shelf-content="true" className="max-w-7xl mx-auto px-6 pt-3 pb-8">
+      <main data-shelf-content="true" className={`max-w-7xl mx-auto pt-3 pb-8 ${viewMode === 'list' ? 'px-6' : 'px-4 sm:px-6'}`}>
         {filteredBooks.length > 0 ? (
           <div className={`grid ${
             viewMode === 'simple'
-              ? 'grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 sm:gap-x-4 md:grid-cols-4 lg:grid-cols-5'
+              ? 'grid-cols-3 gap-x-1.5 gap-y-5 sm:gap-x-4 sm:gap-y-6 md:grid-cols-4 lg:grid-cols-5'
               : viewMode === 'grid'
-                ? 'grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5'
+                ? 'grid-cols-3 gap-x-1.5 gap-y-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5'
                 : 'grid-cols-1 gap-0'
           }`}>
             {visibleBooks.map((book) => (

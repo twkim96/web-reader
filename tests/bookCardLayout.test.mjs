@@ -241,7 +241,7 @@ test('keeps account controls in the header and filters above the shelf dock', as
   assert.match(shelfHeaderSource, /\bpb-2\b/);
   assert.match(shelfContent, /\bpt-3\b/);
   assert.doesNotMatch(shelfContent, /\bmd:pt-/);
-  assert.match(shelfSource, /grid-cols-2 gap-3 sm:grid-cols-3/);
+  assert.match(shelfSource, /grid-cols-3 gap-x-1\.5 gap-y-3 sm:gap-4/);
 });
 
 test('maps non-reader controls to an optical radius scale and keeps exclusions explicit', async () => {
@@ -603,7 +603,7 @@ test('uses book-cover columns for compact cover view', async () => {
     new URL('../src/components/shelf/index.tsx', import.meta.url),
     'utf8',
   );
-  assert.match(shelfSource, /viewMode === 'grid'[\s\S]*?\? 'grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5'/);
+  assert.match(shelfSource, /viewMode === 'grid'[\s\S]*?\? 'grid-cols-3 gap-x-1\.5 gap-y-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5'/);
 });
 
 test('uses a cover-led responsive column layout for simple view', async () => {
@@ -612,7 +612,7 @@ test('uses a cover-led responsive column layout for simple view', async () => {
     'utf8',
   );
 
-  assert.match(shelfSource, /viewMode === 'simple'[\s\S]*?grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 sm:gap-x-4 md:grid-cols-4 lg:grid-cols-5/);
+  assert.match(shelfSource, /viewMode === 'simple'[\s\S]*?grid-cols-3 gap-x-1\.5 gap-y-5 sm:gap-x-4 sm:gap-y-6 md:grid-cols-4 lg:grid-cols-5/);
 });
 
 test('keeps list format and view count together with one information button to the right of the progress', () => {

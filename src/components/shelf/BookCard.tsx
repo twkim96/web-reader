@@ -296,7 +296,7 @@ export const BookCard = React.memo(function BookCard({
       <span
         className={placement === 'list-progress'
           ? 'max-w-full shrink-0 truncate whitespace-nowrap'
-          : 'shrink-0 whitespace-nowrap'}
+          : 'max-w-full truncate whitespace-nowrap'}
       >
         {formatPublicBookCatalogMetric(combinedSourceCount)} 조회
       </span>
@@ -357,7 +357,7 @@ export const BookCard = React.memo(function BookCard({
     onRequestBookInfo(book);
   }, [book, onRequestBookInfo]);
 
-  const renderMoreButton = (onCover = false, compact = false) => onRequestBookInfo && (
+  const renderMoreButton = (onCover: boolean) => onRequestBookInfo && (
     <button
       type="button"
       data-shelf-book-more="true"
@@ -371,11 +371,11 @@ export const BookCard = React.memo(function BookCard({
         longPressTriggeredRef.current = false;
         onRequestBookInfo(book);
       }}
-      className={`flex ${compact ? 'size-8' : 'size-9'} shrink-0 items-center justify-center rounded-full ${onCover
-        ? 'app-menu-dock absolute right-2 top-2 z-20 text-[color:var(--app-menu-ink,var(--viewer-theme-text))]'
-        : 'hover:bg-current/10'}`}
+      className={`flex shrink-0 items-center justify-center rounded-full transition-colors ${onCover
+        ? 'cover-glass-action z-20 size-10'
+        : 'size-8 hover:bg-current/10'}`}
     >
-      <MoreVertical size={compact ? 18 : 20} />
+      <MoreVertical size={onCover ? 15 : 18} strokeWidth={onCover ? 1.65 : 2} />
     </button>
   );
 
@@ -409,7 +409,7 @@ export const BookCard = React.memo(function BookCard({
               src={coverUrl}
               alt=""
               fill
-              sizes="(min-width: 1024px) 224px, (min-width: 768px) 25vw, (min-width: 640px) 33vw, 50vw"
+              sizes="(min-width: 1024px) 224px, (min-width: 768px) 25vw, 33vw"
               unoptimized
               className="object-cover"
             />
@@ -424,7 +424,7 @@ export const BookCard = React.memo(function BookCard({
           {renderMoreButton(true)}
         </div>
 
-        <div data-shelf-simple-meta="true" className="mt-2 flex h-5 min-w-0 flex-nowrap items-center gap-1 overflow-hidden whitespace-nowrap">
+        <div data-shelf-simple-meta="true" className="mt-2 flex h-5 min-w-0 max-sm:[&>span]:px-1 flex-nowrap items-center gap-1 overflow-hidden whitespace-nowrap">
           {isDownloaded && (
             <span data-shelf-local-tag="true" className={localChipClass}>
               로컬
@@ -442,7 +442,7 @@ export const BookCard = React.memo(function BookCard({
             {simpleFormatLabel}
           </span>
           {combinedSourceCount !== null && (
-            <span data-shelf-simple-source-count="true" className="min-w-0 flex-1 truncate text-[9px] font-bold opacity-50">
+            <span data-shelf-simple-source-count="true" className="max-sm:hidden min-w-0 flex-1 truncate text-[9px] font-bold opacity-50">
               {formatPublicBookCatalogMetric(combinedSourceCount)} 조회
             </span>
           )}
@@ -450,7 +450,7 @@ export const BookCard = React.memo(function BookCard({
 
         <h3
           data-shelf-simple-title="true"
-          className="mt-2 min-h-10 line-clamp-2 text-sm font-medium leading-5 transition-colors group-hover:text-accent-500"
+          className="mt-1 sm:mt-2 min-h-10 line-clamp-2 text-[13px] sm:text-sm font-medium leading-5 transition-colors group-hover:text-accent-500"
         >
           {displayBookTitle}
         </h3>
@@ -585,7 +585,7 @@ export const BookCard = React.memo(function BookCard({
             </div>
           </div>
           <div data-shelf-list-more="true" className="flex justify-end">
-            {renderMoreButton(false, true)}
+            {renderMoreButton(false)}
           </div>
         </div>
       </div>
@@ -623,7 +623,7 @@ export const BookCard = React.memo(function BookCard({
               src={coverUrl}
               alt=""
               fill
-              sizes="(min-width: 1024px) 224px, (min-width: 768px) 25vw, (min-width: 640px) 33vw, 50vw"
+              sizes="(min-width: 1024px) 224px, (min-width: 768px) 25vw, 33vw"
               unoptimized
               className="object-cover"
             />
@@ -638,13 +638,13 @@ export const BookCard = React.memo(function BookCard({
         </div>
 
         {renderMoreButton(true)}
-        <div data-shelf-grid-cover-content="true" className="absolute inset-x-0 bottom-0 shelf-compact-glass-caption flex min-w-0 flex-col px-4 pb-3 pt-12">
+        <div data-shelf-grid-cover-content="true" className="absolute inset-x-0 bottom-0 shelf-compact-glass-caption flex min-w-0 flex-col px-2 pb-2 pt-6 sm:px-4 sm:pb-3 sm:pt-12">
           <div data-shelf-grid-meta="true" className="flex min-w-0 items-center justify-between gap-2">
             <span className="shrink-0 text-[10px] font-bold uppercase tracking-[0.14em] text-white/70 sm:text-[11px]">
               {getBookFormatLabel(book)}
             </span>
             {combinedSourceCount !== null && (
-              <div data-shelf-grid-cover-source-slot="true" className="min-w-0">
+              <div data-shelf-grid-cover-source-slot="true" className="min-w-0 max-[400px]:hidden">
                 {renderCatalogSources()}
               </div>
             )}
@@ -652,12 +652,12 @@ export const BookCard = React.memo(function BookCard({
 
           <h3
             data-shelf-grid-cover-title="true"
-            className="mt-2 min-w-0 text-sm font-bold leading-snug line-clamp-2 transition-colors group-hover:text-accent-500 sm:text-base"
+            className="mt-1 sm:mt-2 min-w-0 text-xs font-bold leading-snug line-clamp-2 transition-colors group-hover:text-accent-500 sm:text-base"
           >
             {displayBookTitle}
           </h3>
 
-          <div data-shelf-grid-cover-tag-slot="true" className="mt-1">
+          <div data-shelf-grid-cover-tag-slot="true" className="mt-1 max-[360px]:hidden">
             {hasCatalogTags && (
               <div
                 data-shelf-grid-cover-tags="true"

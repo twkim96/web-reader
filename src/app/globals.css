@@ -524,7 +524,9 @@ html[data-viewer-menu-style='glass'] :is(.catalog-search, .library-filter-row, .
   --library-glass: linear-gradient(157deg, #ffffff14, transparent 42%, #ffffff05), var(--viewer-library-glass, #28282e7a);
 }
 
-.app-menu-dock {
+.app-menu-dock,
+.catalog-filters,
+.catalog-filter-options {
   border: 1px solid var(--app-menu-dock-border, var(--viewer-theme-border));
   background-color: var(--app-menu-dock-surface, var(--viewer-reader-surface));
   box-shadow: var(--app-menu-dock-shadow, 0 18px 55px rgba(0, 0, 0, 0.28));
@@ -566,12 +568,25 @@ html[data-viewer-menu-style='glass'] :is(.catalog-search, .library-filter-row, .
   display: none;
 }
 
-html[data-viewer-menu-style='glass'] .catalog-search .catalog-filters {
-  border: 1px solid var(--library-rim);
-  background: var(--library-glass);
-  box-shadow: var(--library-shadow);
-  -webkit-backdrop-filter: var(--library-filter);
-  backdrop-filter: var(--library-filter);
+.catalog-filter-stack {
+  font-size: var(--text-sm);
+  --filter-space: max(7rem, calc(var(--visible-height, 100dvh) - 12rem - env(safe-area-inset-bottom)));
+  max-height: var(--filter-space);
+  color: var(--app-menu-ink, var(--viewer-theme-text));
+}
+.catalog-filters { flex: 0 0 calc(6em + 2rem); max-height: inherit; }
+.catalog-filters button + button { border-top: 1px solid color-mix(in srgb, currentColor 16%, transparent); }
+.catalog-filter-options {
+  max-height: min(19rem, var(--filter-space));
+  color: var(--app-menu-ink, var(--viewer-theme-text));
+}
+.catalog-filter-options [role='option'][data-active='true'] {
+  background-color: color-mix(in srgb, var(--color-accent-500) 20%, transparent);
+}
+.catalog-filter-options [aria-selected='true'] svg { color: var(--color-accent-500); }
+.catalog-search[data-compact]:has(.catalog-filter-options) {
+  & .catalog-suggestions { display: none; }
+  & .catalog-filter-stack { --filter-space: max(7rem, calc(var(--visible-height, 100dvh) - 8.5rem - env(safe-area-inset-bottom))); }
 }
 
 @media (width >= 48rem) {
@@ -770,7 +785,7 @@ body.reader-paged-navigation {
 }
 
 /* Library chrome and filters share one finish without changing reader controls. */
-html[data-viewer-menu-style='glass'] :is(.app-menu-dock, .shelf-mobile-header-pill, [data-shelf-filter-modal], .library-filter-button, :is(.library-filter-row, .catalog-search) .app-reader-menu-surface),
+html[data-viewer-menu-style='glass'] :is(.app-menu-dock, .catalog-filters, .catalog-filter-options, .shelf-mobile-header-pill, [data-shelf-filter-modal], .library-filter-button, :is(.library-filter-row, .catalog-search) .app-reader-menu-surface),
 .app-menu-style-preview[data-menu-style-material='glass'] {
   border-color: var(--library-rim) !important;
   background: var(--library-glass) !important;
@@ -779,7 +794,7 @@ html[data-viewer-menu-style='glass'] :is(.app-menu-dock, .shelf-mobile-header-pi
   backdrop-filter: var(--library-filter);
 }
 
-html[data-viewer-menu-style='glass'] :is(.app-menu-dock, .shelf-mobile-header-pill, [data-shelf-filter-modal], .library-filter-button, :is(.library-filter-row, .catalog-search) .app-reader-menu-surface)::before {
+html[data-viewer-menu-style='glass'] :is(.app-menu-dock, .catalog-filters, .catalog-filter-options, .shelf-mobile-header-pill, [data-shelf-filter-modal], .library-filter-button, :is(.library-filter-row, .catalog-search) .app-reader-menu-surface)::before {
   content: none;
 }
 
@@ -845,4 +860,210 @@ html[data-viewer-menu-style='glass'] .shelf-menu-edge-shade[data-visible='true']
   backdrop-filter: blur(6px) saturate(90%) contrast(82%);
   -webkit-mask-image: linear-gradient(to bottom, transparent, rgb(0 0 0 / 35%) 35%, rgb(0 0 0 / 65%) 65%, #000);
   mask-image: linear-gradient(to bottom, transparent, rgb(0 0 0 / 35%) 35%, rgb(0 0 0 / 65%) 65%, #000);
+}
+
+/* Shared gutters, section rhythm and heading-to-content spacing. */
+[data-explore-layout] {
+  --explore-gutter: 1rem;
+  --explore-section-gap: 1.25rem;
+  --explore-heading-gap: .5rem;
+  @media (width >= 48rem) {
+    --explore-gutter: 1.5rem;
+    --explore-section-gap: 1.5rem;
+    --explore-heading-gap: .625rem;
+  }
+  @media (width >= 68rem) {
+    --explore-gutter: 2rem;
+    --explore-section-gap: 1.75rem;
+    --explore-heading-gap: .75rem;
+  }
+  & .explore-frame {
+    max-width: 80rem;
+    padding-inline: var(--explore-gutter);
+  }
+  & .explore-sections:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--explore-section-gap);
+  }
+  & .explore-detail {
+    display: grid;
+    gap: var(--explore-section-gap);
+    grid-template-columns: minmax(0, 1fr);
+  }
+  & .explore-content > .mypage-section { padding-block: 0; }
+  & .explore-content > section > .explore-subheading + *,
+  & .explore-heading-content,
+  & .explore-row > :not(:first-child) {
+    margin-top: var(--explore-heading-gap);
+  }
+  & .explore-row > :first-child { gap: .5rem; }
+  /* Keep the action hit areas without adding their full height to the title row. */
+  & .explore-row > :first-child .explore-action { margin-block: -.625rem; }
+  & [data-dashboard-book-row] { padding-bottom: 0; }
+}
+
+.explore-subheading {
+  @apply text-lg font-semibold tracking-tight;
+}
+
+.explore-profile {
+  border-radius: 1.5rem;
+  background: color-mix(in srgb, currentColor 4%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 7%, transparent);
+  padding: 1rem .75rem;
+}
+
+/* Wide, fine-pointer discovery. The screen flag also controls the cover variant. */
+[data-wide-explore] {
+  & .explore-detail {
+    grid-template-columns: clamp(19rem, 27%, 23rem) minmax(0, 1fr);
+    column-gap: var(--explore-gutter);
+    align-items: start;
+  }
+  & .explore-profile {
+    position: sticky;
+    top: 5rem;
+    max-height: calc(100dvh - 6rem);
+    overflow-y: auto;
+    scrollbar-width: thin;
+    margin: 0;
+    padding: 0 1.25rem 1.25rem;
+    text-align: center;
+    isolation: isolate;
+  }
+  & .explore-profile > div:first-child { flex-direction: column; align-items: stretch; gap: 1rem; }
+  & .profile-art { margin: 1.75rem auto 0; width: clamp(10rem, 25vh, 14rem); }
+  & .profile-art > div { box-shadow: 0 12px 28px #0004; }
+  & .profile-art canvas {
+    display: block;
+    width: 100%;
+    position: absolute;
+    z-index: -1;
+    inset: 0 0 auto;
+    height: clamp(18rem, 46vh, 25rem);
+    filter: blur(30px);
+    opacity: .38;
+    mask-image: linear-gradient(black 45%, transparent);
+  }
+  & .explore-profile h2 { line-height: 1.35; text-wrap: balance; }
+  & .explore-profile h2 + button { margin-inline: auto; }
+  & .explore-profile ul, & #my-book-review [role='group'] { justify-content: safe center; }
+  & .explore-profile > ul { flex-wrap: wrap; }
+  & .explore-content > [aria-label="내 독서 기록"] { order: 1; }
+  & .explore-content > [aria-label="다른 독자의 평가"] { order: 2; }
+  & .explore-synopsis { line-height: 1.65; }
+  & .explore-synopsis[data-expanded="false"] { max-height: 9lh; overflow: hidden; }
+  & .explore-synopsis[data-expanded="false"]:has(+button) { mask-image: linear-gradient(black 70%,transparent); }
+  & .synopsis-toggle { display: flex; align-items: center; gap: .25rem; margin: .5rem auto 0; padding: .5rem; }
+  & .explore-strip { position: relative; }
+  & .strip-arrow {
+    display: grid;
+    place-items: center;
+    position: absolute;
+    top: 42%;
+    transform: translateY(-50%);
+    z-index: 1;
+    width: 2.5rem;
+    height: 2.5rem;
+    color: white;
+    background: #121218cc;
+    border: 1px solid #fff3;
+    border-radius: 50%;
+    opacity: 0;
+    pointer-events: none;
+  }
+  & .explore-strip:hover .strip-arrow, & .strip-arrow:focus-visible { opacity: 1; pointer-events: auto; }
+  & [data-dashboard-book-row] > li { width: calc((100% - 7rem) / 8); }
+  & .explore-content [data-dashboard-book-row] > li { width: calc((100% - 5rem) / 6); }
+  & .profile-summary { display: flex; flex-direction: column; align-items: center; }
+  & .profile-summary > :is(h2,button) { max-width: 100%; text-align: center; }
+  & .profile-genre:not(:empty) { margin-bottom: .35rem; }
+  & .profile-actions { margin-top: .25rem; }
+  & .profile-tags { margin-top: .35rem; text-align: center; }
+}
+[data-my-page]:not([data-wide-explore]) {
+  & .profile-summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 .5rem; }
+  & .profile-genre { grid-area: 1 / 1; }
+  & .profile-actions { grid-area: 1 / 2; margin: -.625rem -.625rem -.625rem 0; }
+  & .profile-summary > :is(h2,button) { grid-column: 1 / -1; margin-top: .25rem; }
+  & .profile-summary > button { justify-self: start; }
+}
+
+/* Discovery type scale. Tailwind text utilities inherit the same steps as custom UI. */
+.explore-type {
+  --text-tag: .6875rem;
+  --text-xs: .75rem;
+  --text-sm: .8125rem;
+  --text-base: 1rem;
+  --text-lg: 1rem;
+  --text-xl: 1.1875rem;
+  @media (width >= 48rem) {
+    --text-xl: 1.25rem;
+  }
+  @media (width >= 68rem) {
+    --text-xl: 1.3125rem;
+  }
+  & .explore-action { font-size: var(--text-sm); }
+  & .explore-action svg { width: 1.15em; height: 1.15em; }
+}
+.cover-glass-action {
+  position: absolute;
+  top: .125rem;
+  right: .125rem;
+  color: rgb(255 255 255 / 78%);
+}
+.cover-glass-action::before {
+  content: '';
+  position: absolute;
+  inset: .375rem;
+  border-radius: inherit;
+  background: linear-gradient(145deg, #fff2, transparent 55%), rgb(22 23 32 / 23%);
+  box-shadow: inset 0 0 0 1px #ffffff30, 0 1px 4px #0001;
+  -webkit-backdrop-filter: blur(9px) saturate(120%);
+  backdrop-filter: blur(9px) saturate(120%);
+}
+.cover-glass-action svg { position: relative; filter: drop-shadow(0 1px 1px #0004); }
+.cover-glass-action[aria-pressed=true] { color: color-mix(in srgb, var(--color-accent-500) 55%, white); }
+.cover-glass-action:is(:hover, :focus-visible)::before { box-shadow: inset 0 0 0 1px #ffffff60; }
+
+[data-my-page] {
+  & .poster-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, clamp(8rem, 22vw, 10.4rem)), 1fr)); gap: var(--explore-section-gap) clamp(.5rem, 1vw, .75rem); }
+  & .poster-grid > *::after { display: none; }
+  & .poster-grid > h3 { grid-column: 1 / -1; }
+  & .catalog-card { position: relative; padding: 0; }
+  & .catalog-card img { transition: transform .25s ease; }
+  & .catalog-card > a:hover img { transform: scale(1.045); }
+  & .poster-meta {
+    display: none;
+    position: absolute;
+    inset: auto 0 0;
+    padding: 1.5rem .5rem .5rem;
+    justify-content: center;
+    color: white;
+    background: linear-gradient(transparent, #000d);
+    border-radius: 0 0 .5rem .5rem;
+  }
+  & .catalog-card > a:focus-visible .poster-meta { display: flex; }
+}
+@media (hover: hover) {
+  [data-my-page] .catalog-card:hover .poster-meta { display: flex; }
+}
+@media (40rem <= width < 68rem), (width >= 40rem) and (pointer: coarse) {
+  [data-explore-home] [data-dashboard-book-row] > li { width: 9rem; }
+}
+@media (width < 40rem) {
+  [data-my-page] .poster-grid { grid-template-columns: repeat(3, minmax(0,1fr)); column-gap: .375rem; }
+  [data-my-page] .poster-caption p span:nth-child(n+3) { display: none; }
+  .cover-glass-action { top: 0; right: 0; }
+  [data-explore-layout] .explore-strip { margin-inline: -.25rem calc(-1 * var(--explore-gutter)); }
+  :is([data-explore-home], .explore-detail) [data-dashboard-book-row] {
+    --strip-gap: .25rem;
+    gap: var(--strip-gap);
+  }
+  /* Leave the next cover partially visible while keeping small phones readable. */
+  :is([data-explore-home], .explore-detail) [data-dashboard-book-row] > li {
+    width: clamp(5rem, (100% - 4 * var(--strip-gap)) / 4.2, 6.5rem);
+  }
+  :is([data-explore-home], .explore-detail) .strip-title { font-size: var(--text-xs); }
 }

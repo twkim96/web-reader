@@ -14,6 +14,7 @@ type Props = {
   identity: string;
   title?: string | null;
   large?: boolean;
+  backdrop?: boolean;
   coverLoading?: BookCoverLoading;
 };
 
@@ -34,10 +35,11 @@ export function BookCover({ coverLoading = 'direct', ...props }: Props) {
   return <BookCoverImage key={JSON.stringify([coverLoading, props.url])} {...props} coverLoading={coverLoading} />;
 }
 
-function BookCoverImage({ url, identity, title, large = false, coverLoading }: Props) {
+function BookCoverImage({ url, identity, title, large = false, backdrop, coverLoading }: Props) {
   const [nearViewport, setNearViewport] = useState(coverLoading === 'direct');
   const [directFailed, setDirectFailed] = useState(false);
   const [proxiedUrl, setProxiedUrl] = useState<string | null>();
+  const art = useRef<HTMLCanvasElement>(null);
   const container = useRef<HTMLDivElement>(null);
   const mirror = useMemo(() => serialBookCover(url), [url]);
   const [mirrorFailed, setMirrorFailed] = useState(false);
@@ -84,10 +86,14 @@ function BookCoverImage({ url, identity, title, large = false, coverLoading }: P
   const fallback = !url || ((managed || coverLoading === 'direct') && directFailed) || proxiedUrl === null;
   return (
     <div ref={container} className={`flex shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[color-mix(in_srgb,currentColor_6%,transparent)] ${large ? 'aspect-[2/3] w-full' : 'h-[72px] w-12'}`}>
+      {backdrop && imageUrl && <canvas ref={art} aria-hidden="true" width={32} height={48} className="hidden" />}
       {imageUrl
         // Metadata provides the remote cover URL and its aspect ratio is preserved.
         // eslint-disable-next-line @next/next/no-img-element
-        ? <img src={imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => {
+        ? <img src={imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" onLoad={event => {
+          // Reuse the decoded cover without a second CSS request carrying a referrer.
+          art.current?.getContext('2d')?.drawImage(event.currentTarget, 0, 0, 32, 48);
+        }} onError={() => {
           if (useMirror) setMirrorFailed(true);
           else if (showingDirect) setDirectFailed(true);
           else setProxiedUrl(null);

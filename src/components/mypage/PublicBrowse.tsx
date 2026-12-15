@@ -46,7 +46,7 @@ export function PublicBrowse({ section, owner, onOpenBook }: {
     setRequest({ cursor });
   };
 
-  return <div className="space-y-7 sm:space-y-9">
+  return <div className="explore-sections">
     {result?.groups.map(({ reader, books }) => (
       <DashboardBookRow key={reader.code}
         title={section === 'reviews' ? `${reader.nickname}님이 평점을 남긴 도서` : `${reader.nickname}님이 담은 도서`}

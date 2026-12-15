@@ -34,6 +34,17 @@ function BookSynopsis({ reference, platformKeys }: {
   const [text, setText] = useState<string | null>();
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
+  const [expanded, setExpanded] = useState(false);
+  const [long, setLong] = useState(false);
+  const body = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    const node = body.current;
+    if (!node || typeof ResizeObserver === 'undefined') return;
+    const measure = () => setLong(node.scrollHeight > parseFloat(getComputedStyle(node).lineHeight) * 9 + 1);
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [text]);
   const { shard, workId } = reference;
   useEffect(() => {
     const controller = new AbortController();
@@ -51,10 +62,13 @@ function BookSynopsis({ reference, platformKeys }: {
   if (text === null) return null;
   return (
     <section className="mypage-section" aria-label="작품 소개">
-      <h2 className="text-lg font-semibold tracking-tight">작품 소개</h2>
+      <h2 className="explore-subheading">작품 소개</h2>
       {failed ? <p role="status" className="mt-2 text-sm opacity-65">소개글을 불러오지 못했습니다. <button type="button" onClick={() => { setFailed(false); setRetry((value) => value + 1); }} className="text-accent-500">다시 시도</button></p>
         : text === undefined ? <p role="status" className="mt-2 text-sm opacity-65">소개글을 불러오는 중…</p>
-          : <p className="mt-2 whitespace-pre-line break-words text-sm leading-relaxed">{text}</p>}
+          : <p ref={body} data-expanded={expanded} className="explore-synopsis mt-2 whitespace-pre-line break-words text-sm leading-relaxed">{text}</p>}
+      {long && <button type="button" className="synopsis-toggle hidden text-sm" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+        {expanded ? '접기' : '더보기'} <ChevronDown size={16} className={expanded ? 'rotate-180' : ''} />
+      </button>}
     </section>
   );
 }
@@ -100,7 +114,7 @@ function CommunityReviews({ workId }: { workId: string }) {
 
   return (
     <section className="mypage-section" aria-label="다른 독자의 평가">
-      <h2 className="text-lg font-semibold tracking-tight">다른 독자의 평가</h2>
+      <h2 className="explore-subheading">다른 독자의 평가</h2>
       {failed ? <p role="alert" className="mt-3 text-sm opacity-75">평가를 불러오지 못했습니다. <button type="button" onClick={() => { setFailed(false); setRetry((value) => value + 1); }} className="text-accent-500">다시 시도</button></p>
         : result === null ? <p role="status" className="mt-3 text-sm opacity-60">평가를 불러오는 중…</p>
         : result.reviews.length === 0 ? <p className="mt-3 text-sm opacity-60">공개된 평가가 없습니다.</p>
@@ -313,28 +327,28 @@ export function BookDetail({ hiddenWorks, bookId, discovery, readBook, ownerKey,
   );
 
   return (
-    <>
-      <section className="mypage-section" aria-label="도서 기본정보">
+    <div className="explore-detail">
+      <section className="mypage-section explore-profile" aria-label="도서 기본정보">
         <div className="flex items-start gap-4 sm:gap-6">
-          <div className="w-20 shrink-0 sm:w-28"><BookCover url={cover} identity={lookupId} title={title} large coverLoading="direct-with-proxy-fallback" /></div>
+          <div className="profile-art w-20 shrink-0 sm:w-28"><BookCover backdrop url={cover} identity={lookupId} title={title} large coverLoading="direct-with-proxy-fallback" /></div>
           <div className="min-w-0 flex-1">
-            <div className="mb-1 flex min-h-5 items-center justify-between gap-2">
-              <div className="min-w-0 break-words text-xs font-semibold text-accent-500">{discovery?.aiOnly ? platformLabels[discovery.coverPlatform ?? 'general'] : discovery?.genre}</div>
-              <div className="flex shrink-0 items-center gap-2.5">
+            <div className="profile-summary">
+              <div className="profile-genre min-w-0 break-words text-xs font-semibold text-accent-500">{discovery?.aiOnly ? platformLabels[discovery.coverPlatform ?? 'general'] : discovery?.genre}</div>
+              <h2 className="break-words text-xl font-semibold leading-snug tracking-tight">{title}</h2>
+              {author && <button type="button" onClick={() => onSearchCatalog(`@${author}`)}
+                className="mt-1 block text-left break-words text-xs opacity-70 hover:text-accent-500 hover:underline hover:opacity-100">{author}</button>}
+              <div className="profile-actions flex shrink-0 items-center gap-2.5">
                 {personal.hasRead && <span role="img" aria-label="읽은 기록 있음" title="읽은 기록 있음" className="text-accent-500"><Check size={18} aria-hidden="true" /></span>}
                 {driveImport.button}
                 <button type="button" aria-label={`${title} 위시리스트 ${saved ? '제거' : '추가'}`} aria-pressed={saved}
                   disabled={!onToggleSaved || identityBlocked} onClick={onToggleSaved}
-                  className={`-my-2.5 -mr-2.5 flex size-10 items-center justify-center rounded-full transition-colors disabled:opacity-40 ${saved ? 'text-accent-500' : 'opacity-55 hover:opacity-100'}`}>
+                  className={`flex size-10 items-center justify-center rounded-full transition-colors disabled:opacity-40 ${saved ? 'text-accent-500' : 'opacity-55 hover:opacity-100'}`}>
                   <Heart size={19} fill={saved ? 'currentColor' : 'none'} aria-hidden="true" />
                 </button>
               </div>
             </div>
-            <h2 className="break-words text-xl font-semibold leading-snug tracking-tight sm:text-3xl">{title}</h2>
-            {author && <button type="button" onClick={() => onSearchCatalog(`@${author}`)}
-              className="mt-1 block text-left break-words text-sm opacity-70 hover:text-accent-500 hover:underline hover:opacity-100">{author}</button>}
             {detailTags.length > 0 ? (
-              <div className="mt-3"><BookTags key={lookupId} tags={detailTags} onSearch={onSearchCatalog} /></div>
+              <div className="profile-tags mt-3"><BookTags key={lookupId} tags={detailTags} onSearch={onSearchCatalog} /></div>
             ) : null}
             {discovery?.sourceCount != null && !metadata && <p className="mt-3 text-xs opacity-65">조회·다운로드 {discovery.sourceCount.toLocaleString('ko')}</p>}
           </div>
@@ -343,8 +357,8 @@ export function BookDetail({ hiddenWorks, bookId, discovery, readBook, ownerKey,
           <ul aria-label="플랫폼 출처" className="mt-4 flex max-w-full items-stretch gap-3 overflow-x-auto overscroll-x-contain pb-1 sm:gap-4">
             {[...platforms].map(([key, { label, url, metrics }]) => (
               <li key={key} className="shrink-0 border-s border-current/15 ps-3 whitespace-nowrap first:border-s-0 first:ps-0 sm:ps-4">
-                <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-8 items-center gap-1 text-xs font-semibold text-accent-500 sm:text-sm">{label}<ArrowUpRight aria-hidden="true" size={13} /></a>
-                {metrics && <div className="flex gap-x-1.5 text-[11px] leading-4 opacity-65 sm:text-xs">
+                <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-8 items-center gap-1 text-sm font-semibold text-accent-500">{label}<ArrowUpRight aria-hidden="true" size={13} /></a>
+                {metrics && <div className="flex gap-x-1.5 text-xs leading-snug opacity-65">
                   {metrics.viewCount !== null && <span>{metrics.viewCount.toLocaleString('ko')} 조회</span>}
                   {metrics.downloadCount !== null && <span>{metrics.downloadCount.toLocaleString('ko')} 다운로드</span>}
                   {metrics.rating !== null && <span>평점 {metrics.rating.toLocaleString('ko')}</span>}
@@ -359,10 +373,11 @@ export function BookDetail({ hiddenWorks, bookId, discovery, readBook, ownerKey,
           error={reviews.error} refresh={reviews.refresh} change={changeReview} editorRef={reviewEditor} />
         {driveImport.panel}
       </section>
+      <div className="explore-content explore-sections min-w-0">
       {discovery?.synopsis && <BookSynopsis key={`${discovery.synopsis.workId}:${discovery.synopsis.shard}`} reference={discovery.synopsis} platformKeys={platformKeys} />}
       {hasPersonal && (
         <section className="mypage-section" aria-label="내 독서 기록">
-          <h2 className="text-lg font-semibold tracking-tight">내 독서 기록</h2>
+          <h2 className="explore-subheading">내 독서 기록</h2>
           {personal.hasRead && (
             <dl className="mt-3 flex items-start gap-8 text-sm sm:gap-10">
               <div><dt className="text-xs opacity-65">{history?.recentOnly && !archived ? '확인된 독서 시간' : '읽은 시간'}</dt><dd className="mt-1 font-medium">{formatReadingDuration(personal.totalMs)}</dd></div>
@@ -383,14 +398,15 @@ export function BookDetail({ hiddenWorks, bookId, discovery, readBook, ownerKey,
       )}
       {Boolean(historyResult?.failed.size) && <p role="status" className="text-sm opacity-65">일부 독서 기록을 연결하지 못했습니다. <button type="button" className="text-accent-500" onClick={() => retryHistoryMetadata((value) => value + 1)}>기록 다시 연결</button></p>}
       {historyFailed && <p role="status" className="text-sm opacity-65">내 독서 기록을 불러오지 못했습니다.</p>}
+      {author && authorBooks.length > 0 && <DashboardBookRow title={`${author} 작가의 도서`} books={authorBooks} onOpenBook={onOpenRelatedBook}
+        compact coverLoading="direct-with-proxy-fallback" />}
       {relatedRows && relatedRows.related.length > 0 && <DashboardBookRow title="연관 도서" books={relatedRows.related} onOpenBook={onOpenRelatedBook}
         compact coverLoading="direct-with-proxy-fallback" />}
       {relatedRows && relatedRows.material.books.length > 0 && <DashboardBookRow
         title={`${relatedRows.material.labels.join(', ')} 소재 작품`} books={relatedRows.material.books} onOpenBook={onOpenRelatedBook}
         compact coverLoading="direct-with-proxy-fallback" />}
-      {author && authorBooks.length > 0 && <DashboardBookRow title={`${author} 작가의 도서`} books={authorBooks} onOpenBook={onOpenRelatedBook}
-        compact coverLoading="direct-with-proxy-fallback" />}
       <CommunityReviews key={`${lookupId}:${reviewChangeVersion}`} workId={lookupId} />
-    </>
+      </div>
+    </div>
   );
 }

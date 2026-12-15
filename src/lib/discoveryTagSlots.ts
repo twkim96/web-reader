@@ -858,8 +858,17 @@ export function buildDiscoveryCatalogTags(
     }
   }
 
-  const results: SearchableCatalogTag[] = [];
+  // A compound slot and a platform concept can share a display name. Count
+  // that search once, retaining the spellings from both sources.
+  const byLabel = new Map<string, CanonicalBucket>();
   for (const bucket of buckets.values()) {
+    const key = tagKey(bucket.label);
+    const existing = byLabel.get(key);
+    if (!existing) byLabel.set(key, bucket);
+    else for (const alias of bucket.aliasMap.values()) addAlias(existing, alias);
+  }
+  const results: SearchableCatalogTag[] = [];
+  for (const bucket of byLabel.values()) {
     const labelKey = tagKey(bucket.label);
     const concept = hasConcepts ? getGraphConcept(graph, labelKey) : undefined;
     const labelConceptKey = concept ? concept.keys[0] : labelKey;

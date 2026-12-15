@@ -201,10 +201,10 @@ export function ReadingDashboard({ ownerKey, active = true, onRefresh, records, 
   </div>;
 
   return (
-    <div className="space-y-6 sm:space-y-8">
+    <div className="flex flex-col gap-[var(--explore-section-gap,1.5rem)] sm:gap-[var(--explore-section-gap,2rem)]">
       <section aria-label="독서 시간 요약">
         <h2 className="text-lg font-semibold tracking-tight sm:text-xl">독서 시간</h2>
-        <dl className="mt-4 grid grid-cols-3 gap-3 sm:gap-6">
+        <dl className="explore-heading-content mt-4 grid grid-cols-3 gap-3 sm:gap-6">
           {['오늘', '이번 달', currentData?.recentOnly ? '확인된 기록' : '전체'].map((label, index) => (
             <div key={label} className="min-w-0">
               <dt className="text-xs opacity-60 sm:text-sm">{label}</dt>
@@ -228,7 +228,7 @@ export function ReadingDashboard({ ownerKey, active = true, onRefresh, records, 
               <button type="button" onClick={() => changeMonth(1)} aria-label="다음 달" className="rounded-full p-2 hover:bg-[color-mix(in_srgb,currentColor_8%,transparent)]"><ChevronRight size={17} /></button>
             </div>
           </div>
-          <div className="mt-3 grid grid-cols-7 text-center text-xs">
+          <div className="explore-heading-content mt-3 grid grid-cols-7 text-center text-xs">
             {['일', '월', '화', '수', '목', '금', '토'].map((day) => <span key={day} className="py-2 opacity-65">{day}</span>)}
           </div>
           <div className="mt-1 grid grid-cols-7 gap-y-1">

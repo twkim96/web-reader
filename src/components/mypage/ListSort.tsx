@@ -9,7 +9,7 @@ export function ListSort<T extends string>({ label, value, options, onChange }: 
   onChange: (value: T) => void;
 }) {
   return (
-    <label className="relative inline-flex min-h-11 shrink-0 items-center gap-1 rounded-sm px-1 text-xs font-medium opacity-75 hover:opacity-100 focus-within:outline-2 focus-within:outline-accent-500 sm:text-sm">
+    <label className="explore-action relative inline-flex min-h-11 shrink-0 items-center gap-1 rounded-sm px-1 text-xs font-medium opacity-75 hover:opacity-100 focus-within:outline-2 focus-within:outline-accent-500 sm:text-sm">
       <span aria-hidden="true">{options.find(([id]) => id === value)?.[1]}</span>
       <ChevronDown size={14} aria-hidden="true" />
       <select aria-label={label} value={value}

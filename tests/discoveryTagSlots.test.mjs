@@ -476,6 +476,15 @@ test('reviewed serial cover enables serial recommendations without inventing a p
   assert.deepEqual(getPublicBookCoverCandidates(metadata), metadata.platforms);
 });
 
+const discoveryUiPayload = {
+  ...sharedDiscoveryPayload,
+  genres: ['판타지', '공포'],
+  books: [...sharedDiscoveryPayload.books,
+    ['genre-only', '장르 단독 공포작', null, [['series', 'https://books.example/7']], 1, [], 7000, 50]],
+  aiSlots: [...sharedDiscoveryPayload.aiSlots, null],
+  aiSecondary: [...sharedDiscoveryPayload.aiSecondary, null],
+};
+
 test('guest overview loads discovery index for legacy tagless wishlist books and recommends by AI slots', async () => {
   const { window } = parseHTML('<html><body><div id="root"></div></body></html>');
   const values = new Map();
@@ -528,7 +537,7 @@ test('guest overview loads discovery index for legacy tagless wishlist books and
   globalThis.fetch = async (url) => {
     if (String(url).startsWith('/catalog/discovery.v1.json')) {
       catalogFetched += 1;
-      return Response.json(sharedDiscoveryPayload);
+      return Response.json(discoveryUiPayload);
     }
     return Response.json([]);
   };
@@ -570,7 +579,7 @@ test('guest overview loads discovery index for legacy tagless wishlist books and
   }
 });
 
-test('MyPage renders AI tag dropdown, deduplicated #공포 autocomplete, accent AI tags first, and collapsible Group 5 results', async () => {
+test('MyPage renders unified genre and material filters, deduplicated #공포 autocomplete, accent AI tags first, and collapsible Group 5 results', async () => {
   const { window } = parseHTML('<html><body><div id="root"></div></body></html>');
   const values = new Map();
   const storage = {
@@ -613,7 +622,7 @@ test('MyPage renders AI tag dropdown, deduplicated #공포 autocomplete, accent 
 
   globalThis.fetch = async (url) => {
     if (String(url).startsWith('/catalog/discovery.v1.json')) {
-      return Response.json(sharedDiscoveryPayload);
+      return Response.json(discoveryUiPayload);
     }
     return Response.json([]);
   };
@@ -645,12 +654,26 @@ test('MyPage renders AI tag dropdown, deduplicated #공포 autocomplete, accent 
       await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
     }
 
-    // AI 태그 dropdown exists with optgroup labels and excludes non-searchable 줄기
-    const aiSelect = window.document.querySelector('select[aria-label="AI 태그 필터"]');
-    assert.ok(aiSelect);
-    const optgroups = [...aiSelect.querySelectorAll('optgroup')].map((el) => el.getAttribute('label'));
-    assert.equal(optgroups.includes('분위기'), true);
-    assert.equal(optgroups.includes('줄기'), false);
+    const toggleFilters = () => [...window.document.querySelectorAll('button')].find(b => b.textContent === '필터').click();
+    await act(async () => toggleFilters());
+    const genre = window.document.querySelector('button[aria-label="도서 장르 필터"]');
+    const materials = window.document.querySelector('button[aria-label="도서 소재 필터"]');
+    const options = () => [...window.document.querySelectorAll('[role="option"]')];
+    const searchFilter = async value => {
+      const field = window.document.querySelector('input[role="combobox"]');
+      const props = Object.keys(field).find(k => k.startsWith('__reactProps$'));
+      await act(async () => field[props].onChange({ target: { value } }));
+    };
+    await act(async () => genre.click());
+    assert.equal(options().length, 0);
+    await searchFilter('호러');
+    assert.equal(options().filter(o => o.textContent === '공포').length, 1);
+    assert.ok(!options().some(o => o.textContent === '복수'));
+    await act(async () => materials.click());
+    await searchFilter('회귀');
+    assert.ok(options().some(o => o.textContent === '회귀'));
+    assert.ok(!options().some(o => o.textContent === '복수'));
+    await act(async () => materials.click());
 
     // Show only primary tags until the user searches or expands.
     const firstRow = window.document.querySelector('article');
@@ -664,7 +687,7 @@ test('MyPage renders AI tag dropdown, deduplicated #공포 autocomplete, accent 
       { text: '#오컬트·괴담물', isAi: true, accent: true },
     ]);
 
-    // Typing #공 before selecting shows single #공포 suggestion (never #공포(ai)) with visible integrated count (3, excluding Group 5)
+    // Typing #공 before selecting shows single #공포 suggestion (never #공포(ai)) with visible integrated count (4, excluding Group 5)
     // and typing alias #호러 also surfaces #공포 without a duplicate #호러 suggestion.
     const input = window.document.querySelector('input[aria-label="도서 제목, 작가 또는 태그 검색"]');
     const setSearchInput = async (value) => {
@@ -673,13 +696,17 @@ test('MyPage renders AI tag dropdown, deduplicated #공포 autocomplete, accent 
         input[propsKey].onChange({ target: { value } });
       });
     };
+    const resultTitles = () => [...window.document.querySelectorAll('article h3')].map((title) => title.textContent);
+    await setSearchInput('#공포');
+    const typedTitles = resultTitles();
     await setSearchInput('#호러');
+    assert.deepEqual(resultTitles(), typedTitles);
     for (let attempt = 0; attempt < 20 && !window.document.querySelector('[aria-label="태그 자동완성"]'); attempt += 1) {
       await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
     }
     const aliasButtons = [...window.document.querySelectorAll('[aria-label="태그 자동완성"] button')]
       .map((btn) => btn.textContent.trim());
-    assert.deepEqual(aliasButtons, ['#공포 3권']);
+    assert.deepEqual(aliasButtons, ['#공포 4권']);
 
     await setSearchInput('#공');
     for (let attempt = 0; attempt < 20 && !window.document.querySelector('[aria-label="태그 자동완성"]'); attempt += 1) {
@@ -687,29 +714,28 @@ test('MyPage renders AI tag dropdown, deduplicated #공포 autocomplete, accent 
     }
     const suggestionButtons = [...window.document.querySelectorAll('[aria-label="태그 자동완성"] button')]
       .map((btn) => btn.textContent.trim());
-    assert.deepEqual(suggestionButtons.filter((t) => t.startsWith('#공포 ')), ['#공포 3권']);
+    assert.deepEqual(suggestionButtons.filter((t) => t.startsWith('#공포 ')), ['#공포 4권']);
     assert.equal(suggestionButtons.some((t) => t.includes('(ai)')), false);
 
     await setSearchInput('');
     await act(async () => { await new Promise((r) => setTimeout(r, 15)); });
 
-    // Selecting #공포 from AI 태그 dropdown triggers unified search and collapses Group 5 demoted book
-    await act(async () => {
-      const selectPropsKey = Object.keys(aiSelect).find((k) => k.startsWith('__reactProps$'));
-      aiSelect[selectPropsKey].onChange({ target: { value: '공포' } });
-    });
+    // Selecting #공포 from the genre filter triggers unified search and collapses Group 5 demoted book
+    await act(async () => genre.click());
+    await searchFilter('공포');
+    await act(async () => options().find(o => o.textContent === '공포').click());
     for (let attempt = 0; attempt < 20 && !window.document.querySelector('[data-demoted-results-toggle="true"]'); attempt += 1) {
       await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
     }
 
-    const resultTitles = () => [...window.document.querySelectorAll('article h3')].map((title) => title.textContent);
-    assert.deepEqual(resultTitles(), ['완전 일치 공포작', 'AI 단독 공포작', '플랫폼 단독 공포작']);
+    assert.deepEqual(resultTitles(), typedTitles);
+    assert.deepEqual(resultTitles(), ['완전 일치 공포작', 'AI 단독 공포작', '플랫폼 단독 공포작', '장르 단독 공포작']);
     const sort = window.document.querySelector('select[aria-label="도서 정렬"]');
     await act(async () => {
       const selectPropsKey = Object.keys(sort).find((k) => k.startsWith('__reactProps$'));
       sort[selectPropsKey].onChange({ currentTarget: { value: 'views' } });
     });
-    assert.deepEqual(resultTitles(), ['AI 단독 공포작', '플랫폼 단독 공포작', '완전 일치 공포작']);
+    assert.deepEqual(resultTitles(), ['AI 단독 공포작', '플랫폼 단독 공포작', '완전 일치 공포작', '장르 단독 공포작']);
     assert.equal(window.document.querySelector('article p span').textContent.trim(), '#공포');
     const toggle = window.document.querySelector('[data-demoted-results-toggle="true"]');
     assert.ok(toggle);
@@ -718,14 +744,11 @@ test('MyPage renders AI tag dropdown, deduplicated #공포 autocomplete, accent 
 
     await act(async () => toggle.dispatchEvent(new window.Event('click', { bubbles: true })));
     assert.equal(toggle.getAttribute('aria-expanded'), 'true');
-    assert.equal(window.document.querySelectorAll('article').length, 4);
+    assert.equal(window.document.querySelectorAll('article').length, 5);
 
-    const exclude = window.document.querySelector('select[aria-label="AI 태그 제외"]');
-    const change = Object.keys(exclude).find(key => key.startsWith('__reactProps$'));
-    await act(async () => exclude[change].onChange({ target: { value: '공포' } }));
-    assert.ok(!resultTitles().includes('완전 일치 공포작') && !resultTitles().includes('AI 단독 공포작'));
-    assert.ok(resultTitles().includes('플랫폼 단독 공포작'));
-    await act(async () => window.document.querySelector('button[aria-label="#공포 제외 해제"]').click());
+    assert.equal(window.document.querySelector('[aria-label="태그 제외 모드"]'), null);
+    await act(async () => window.document.querySelector('button[aria-label="#공포 제거"]').click());
+    assert.equal(resultTitles().length, discoveryUiPayload.books.length);
 
     // Changing search collapses Group 5 again
     await setSearchInput('완전');
@@ -750,7 +773,7 @@ test('MyPage renders AI tag dropdown, deduplicated #공포 autocomplete, accent 
       { text: '#공포', isAi: true, accent: true },
       { text: '#오컬트·괴담물', isAi: true, accent: true },
       { text: '#크툴루', isAi: true, accent: true },
-      { text: '#괴담', isAi: false, accent: false },
+      { text: '#괴담', isAi: false, accent: true },
     ]);
   } finally {
     await act(async () => root.unmount());
