@@ -101,10 +101,13 @@ test('catalog dropdown hides tags at 50 titles until searched and keeps the sear
   const menu = page.getByRole('listbox', { name: '소재 선택' });
   const input = page.getByLabel('소재 검색');
   const items = menu.getByRole('option');
+  await expect(menu).toBeFocused();
   await expect(items).toHaveText(['던전']);
   const list = (await menu.boundingBox())!;
   expect(list.x + list.width).toBeLessThan((await trigger.boundingBox())!.x);
   expect(list.y + list.height).toBeLessThanOrEqual((await input.boundingBox())!.y);
+  await input.click();
+  await expect(input).toBeFocused();
   await input.fill('#마법');
   await expect(items).toHaveText(['마법']);
   await input.clear();
@@ -1294,6 +1297,7 @@ test('mobile shelf opens home, catalog keeps filters, and account actions stay a
   await tap('홈');
   await tap('도서');
   await tap('검색');
+  await expect(search).toBeFocused();
   await expect(search).toHaveValue('테스트 도서 12');
   await expect(platform).toHaveText('네이버 시리즈');
   await expect(platform).toBeVisible();

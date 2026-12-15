@@ -82,7 +82,6 @@ function FilterOptions({ field, id, close, source, selected, tags, genres, onTag
   const [limit, setLimit] = useState(batch);
   const [index, setIndex] = useState(() => platform ? Math.max(0, platforms.findIndex(p => p.value === source)) : 0);
   const list = useRef<HTMLDivElement>(null);
-  const input = useRef<HTMLInputElement>(null);
   const keyboardMove = useRef(false);
   const term = query.trim().replace(/^#/, '').trim();
   const options = useMemo(() => {
@@ -95,7 +94,7 @@ function FilterOptions({ field, id, close, source, selected, tags, genres, onTag
   }, [field, platform, genres, tags, term, selected]);
   const active = options[index] ? id + '-' + index : undefined;
   useLayoutEffect(() => {
-    (input.current ?? list.current)?.focus({ preventScroll: true });
+    list.current?.focus({ preventScroll: true });
   }, []);
   useLayoutEffect(() => {
     if (keyboardMove.current) {
@@ -112,7 +111,7 @@ function FilterOptions({ field, id, close, source, selected, tags, genres, onTag
     <div className={`catalog-filter-options pointer-events-auto flex min-w-0 flex-col rounded-3xl p-1 text-sm ${platform ? 'w-40' : 'flex-1'}`}
       onKeyDown={event => {
         if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-        if (event.key === 'Enter' || (platform && event.key === ' ')) {
+        if (event.key === 'Enter' || (event.target === list.current && event.key === ' ')) {
           event.preventDefault();
           if (options[index]) choose(options[index].value);
         } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -123,8 +122,8 @@ function FilterOptions({ field, id, close, source, selected, tags, genres, onTag
           setIndex(next);
         }
       }}>
-      <div ref={list} id={id} role="listbox" aria-label={field + ' 선택'} tabIndex={platform ? 0 : -1}
-        aria-activedescendant={platform ? active : undefined} className="overflow-y-auto overscroll-contain outline-none"
+      <div ref={list} id={id} role="listbox" aria-label={field + ' 선택'} tabIndex={0}
+        aria-activedescendant={active} className="overflow-y-auto overscroll-contain outline-none"
         onScroll={event => {
           const node = event.currentTarget;
           if (limit < options.length && node.scrollHeight - node.scrollTop - node.clientHeight < 160) setLimit(limit + batch);
@@ -144,7 +143,7 @@ function FilterOptions({ field, id, close, source, selected, tags, genres, onTag
       </p>}
       {!platform && <label className="flex min-h-11 shrink-0 items-center gap-2 border-t border-current/15 px-2">
         <Search size={16} aria-hidden />
-        <input ref={input} role="combobox" aria-expanded="true" aria-controls={id} aria-autocomplete="list"
+        <input role="combobox" aria-expanded="true" aria-controls={id} aria-autocomplete="list"
           aria-activedescendant={active} aria-label={field + ' 검색'} placeholder={field + ' 검색'}
           className="min-w-0 flex-1 bg-transparent text-base outline-none"
           value={query} onChange={event => {

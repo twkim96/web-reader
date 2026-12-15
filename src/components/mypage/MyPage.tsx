@@ -1,5 +1,6 @@
 'use client';
 
+import { flushSync } from 'react-dom';
 import { useReadList } from '../../hooks/useReadList';
 import { getPublicBookMetadataAliasCandidates } from '../../lib/publicBookMetadataSchema';
 import { readKeys } from '../../lib/readList';
@@ -341,8 +342,7 @@ export function MyPage(props: Props) {
   const [visibleCount, setVisibleCount] = useState(initialSearch.visibleCount);
   const signedIn = !isGuestOwner(ownerKey);
   const { panel, open: openPanel, close: closePanel } = useLibraryPanel<'settings' | 'offline'>();
-  const [searchEntry, setSearchEntry] = useState<'search' | 'filter' | null>(null);
-  const searchOpen = searchEntry !== null;
+  const [searchOpen, setSearchOpen] = useState(false);
   const discovering = tab === 'discover';
   const [wide, setWide] = useState(false);
   useEffect(() => {
@@ -354,12 +354,14 @@ export function MyPage(props: Props) {
     return () => media.removeEventListener?.('change', sync);
   }, []);
   const closeSearch = () => {
-    setSearchEntry(null);
+    setSearchOpen(false);
     discoverySearchRef.current?.blur();
   };
-  useLayoutEffect(() => {
-    if (searchEntry === 'search') discoverySearchRef.current?.focus({ preventScroll: true });
-  }, [searchEntry]);
+  const openSearch = () => {
+    // Keep focus within the tap gesture so mobile browsers can show the keyboard.
+    flushSync(() => setSearchOpen(true));
+    discoverySearchRef.current?.focus({ preventScroll: true });
+  };
   useLayoutEffect(() => {
     const panel = searchPanel.current;
     const viewport = window.visualViewport;
@@ -468,7 +470,7 @@ export function MyPage(props: Props) {
         : next === 'recommendations' && tab === 'overview' ? { myPageRecommendationsFromHome: true } : { fromShelf: keepShelf, fromRecords },
       '', `#mypage/${next}${preset ? `?q=${encodeURIComponent(preset)}` : ''}`,
     );
-    if (next !== 'discover') setSearchEntry(null);
+    if (next !== 'discover') setSearchOpen(false);
     setFromShelf(keepShelf);
     setTab(next);
     if (next !== 'browse') setFeedSection('reviews');
@@ -504,7 +506,7 @@ export function MyPage(props: Props) {
         applyDiscoverySearch(readSavedDiscoverySearch(ownerKey) ?? emptyDiscoverySearch(preset));
       }
       discoveryPreset.current = preset;
-      if (nextTab !== 'discover') setSearchEntry(null);
+      if (nextTab !== 'discover') setSearchOpen(false);
       setFromShelf(readShelfOrigin());
       setTab(nextTab);
       if (nextTab !== 'browse') setFeedSection('reviews');
@@ -916,7 +918,7 @@ export function MyPage(props: Props) {
               { label: '홈', icon: House, onClick: () => navigate('overview'), selected: showOverview || showRecommendationList },
               { label: '피드', icon: Compass, onClick: () => navigate('browse'), selected: tab === 'browse' },
               discovering && !bookId
-                ? { label: '검색', icon: Search, onClick: () => setSearchEntry('search'), selected: true }
+                ? { label: '검색', icon: Search, onClick: openSearch, selected: true }
                 : { label: '도서', icon: BookCopy, onClick: showCatalog, selected: discovering },
               { label: '내 정보', icon: UserRound, onClick: personalSection ? backToRecords : () => navigate('records'), selected: personal },
             ]} />}
@@ -1058,7 +1060,7 @@ export function MyPage(props: Props) {
                   ))}
                 </FilterChipRow>}
                 <LibraryFilterButton dockStyle={dockStyle} active={searchOpen} aria-expanded={searchOpen}
-                  onClick={searchOpen ? closeSearch : () => setSearchEntry('filter')} />
+                  onClick={searchOpen ? closeSearch : () => setSearchOpen(true)} />
               </div>
               {(showSuggestions || reserveSuggestionRow) && (
                 <div className="catalog-suggestions pointer-events-auto min-h-11">
