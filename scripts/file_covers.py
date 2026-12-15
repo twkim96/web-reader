@@ -96,7 +96,7 @@ def candidates(conn, gm, books, covered, approvals=None):
                 hint = source
         elif review.get("cover") != "internal" or not url.startswith("/api/general-books/"):
             continue
-        order = (file["part_num"] or 0, file["volume_num"] or 0)
+        order = (file["part_num"], file["volume_num"])
         groups[identity].append((order, row["file_id"], url, pin, hint))
     return groups, stats
 
@@ -104,6 +104,9 @@ def candidates(conn, gm, books, covered, approvals=None):
 def fetch(url):
     import requests
     with requests.get(url, stream=True, timeout=20, allow_redirects=False) as response:
+        if (response.status_code == 302 and url.startswith("https://novelpia.com/")
+                and response.headers.get("Location", "").startswith("https://image.novelpia.com/")):
+            return fetch(response.headers["Location"])
         if response.status_code != 200:
             raise ValueError(response.status_code)
         data = response.raw.read(LIMIT + 1, decode_content=True)
@@ -125,7 +128,7 @@ def convert(data):
         return buf.getvalue()
 
 
-def prepare(groups, local, directory, stats, choices):
+def prepare(groups, local, directory, stats, choices, selection=None):
     def render(entry):
         part, file_id, url, pin, hint = entry
         raw = local(file_id) if url.startswith("/") else fetch(url)
@@ -136,25 +139,41 @@ def prepare(groups, local, directory, stats, choices):
 
     def choose(item):
         identity, entries = item
-        first = min(row[0] for row in entries)
-        selected = [row for row in entries if row[0] == first]
-        pinned = [row for row in selected if row[3]]
-        try:
-            options = [render(row) for row in (pinned or selected)]
-        except Exception as error:
-            return identity, type(error).__name__, []
+        orders = sorted({row[0] for row in entries},
+                        key=lambda pair: tuple(n if n is not None else float("inf") for n in pair))
+        for rank, order in enumerate(orders):
+            selected = [row for row in entries if row[0] == order]
+            pinned = [row for row in selected if row[3]]
+            options = []
+            for row in pinned or selected:
+                try:
+                    options.append(render(row))
+                except Exception as error:
+                    if not pinned and row[2].startswith("/") and isinstance(error, (KeyError, OSError, ValueError)):
+                        continue
+                    return identity, type(error).__name__, [], None
+            if options:
+                break
+        else:
+            return identity, "unreadable", [], None
         preferred = choices.get(identity)
         if preferred:
             options = [r for r in options if r[0] == preferred]
             if not options:
-                return identity, "invalidChoice", []
-        return identity, "conflict" if len({r[:2] for r in options}) > 1 else "", options
+                return identity, "invalidChoice", [], None
+        return identity, "conflict" if len({r[:2] for r in options}) > 1 else "", options, (rank, order)
 
     plan = {}
     with ThreadPoolExecutor(6) as pool:
-        for identity, error, options in pool.map(choose, groups.items()):
+        for identity, error, options, chosen in pool.map(choose, groups.items()):
             if error:
                 stats[error] += 1
+            else:
+                rank, (part, volume) = chosen
+                if rank:
+                    stats["fallback"] += 1
+                if selection is not None:
+                    selection[identity] = dict(part=part, volume=volume, fallback=bool(rank))
             for name, hint, encoded, raw in options:
                 (directory / "original" / digest(raw)).write_bytes(raw)
                 if error:
@@ -189,11 +208,14 @@ def snapshot(folderling, approvals=None):
 
 
 def verify(name, path):
-    from PIL import Image, ImageChops, ImageStat
     data = path.read_bytes()
     if digest(data) != name:
         raise ValueError("local hash mismatch")
-    remote = fetch(CDN + name + ".webp")
+    compare_image(data, fetch(CDN + name + ".webp"))
+
+
+def compare_image(data, remote):
+    from PIL import Image, ImageChops, ImageStat
     with Image.open(BytesIO(data)) as a, Image.open(BytesIO(remote)) as b:
         if a.size != b.size or max(ImageStat.Stat(
                 ImageChops.difference(a.convert("RGB"), b.convert("RGB"))).mean) > 10:
@@ -242,7 +264,9 @@ def main():
         directory.mkdir(parents=True)
         for name in ("original", "upload"):
             (directory / name).mkdir()
-        plan = prepare(groups, local, directory, stats, choices)
+        selection = {}
+        plan = prepare(groups, local, directory, stats, choices, selection)
+        (directory / "selection.json").write_text(json.dumps(selection, ensure_ascii=False, indent=2))
         (directory / "plan.json").write_text(json.dumps(plan, ensure_ascii=False, indent=2))
         print("ready", len(plan), "images", len(set(v[0] for v in plan.values())), dict(stats))
         return

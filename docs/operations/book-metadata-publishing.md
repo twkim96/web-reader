@@ -8,6 +8,24 @@
   `publicBookCatalogIndexV1`을 게시한다.
 - 요청형 `publicBookMetadataOnDemandV1`과 `publicBookCatalogDeltaV1`은 삭제하거나 덮어쓰지 않는다.
 
+## 파일체크 수집 결과 인계
+
+파일체크의 플랫폼 수집과 태그 대조가 끝나면 해당 작업의 비공개 `handoff-ids.json`을 사용합니다. 게시기는 수집 영수증과 검수 결과를 다시 읽어 새 연결의 작품 일치가 확인되지 않으면 AI 전용 항목까지 보류합니다. `collectionLinkHolds`는 그 수입니다. 인계 파일을 지정하면 웹 목록과 표지 색인의 기준 해시, 보류·로컬 전용 작품의 표지와 링크, 최초 표지와 수리·연결 반영 여부를 검사합니다. 삭제된 공개 ID는 별도로 검수 사유를 대조합니다.
+
+1. 새 비공개 작업 폴더에 미리보기를 생성합니다. 아래에서 `HANDOFF`는 인계 파일 경로이고 `BATCH`는 새 작업 이름입니다. 파일체크의 Python 환경과 Pillow·requests를 사용합니다.
+2. 다음 명령으로 변경된 플랫폼 표지만 준비하고 `.superloopy/serial-covers/$BATCH/upload/`의 WebP만 ImageKit의 `web-reader-serial`에 올립니다. 이미 등록된 파일은 건너뜁니다. 후보가 0개이면 준비와 등록을 생략합니다.
+
+```sh
+WORK=".superloopy/serial-covers/$BATCH"
+PREVIEW="$WORK/dry/discovery.v1.json"
+python3 -B scripts/publish-book-metadata.py --handoff "$HANDOFF" --discovery-output "$PREVIEW" --shelf-manifest-output "$WORK/dry/shelf-manifest.v1.json"
+python3 -B scripts/serial_covers.py check "$PREVIEW"
+python3 -B scripts/serial_covers.py prepare "$PREVIEW" "$BATCH"
+```
+
+3. 표지 색인 변경 전에 동일한 게시 명령에 `--expected-generation`과 검토한 `discoveryOutput.generation` 값을 추가합니다. 업로드 후 `python3 -B scripts/serial_covers.py verify "$PREVIEW" "$BATCH"`를 실행하면 검증한 색인이 `$WORK/serialCoverKeys.json`에 준비됩니다. 원본과 CDN 크기·픽셀, 대상 집합, 준비한 WebP 해시가 모두 일치해야 합니다.
+4. 운영 게시 시 `--project web-novel-viewer --apply`를 추가하고 두 출력 경로를 새 폴더로 바꿉니다. 생성한 탐색·서재 파일과 소개글 전부를 미리보기와 바이트 단위로 비교합니다. 일치하면 공개 목록을 `public/catalog/`에, 검증한 색인을 `src/lib/serialCoverKeys.json`에 반영하고 함께 배포합니다. 운영 목록의 세대, 누락 수, 세 플랫폼 상세 표지를 확인합니다. 인계 해시가 바뀌었으면 파일체크에서 새 인계를 생성합니다.
+
 ## 일반도서 서점 정보
 
 [일반도서 선별기](../../scripts/general_books.py)는 현재 파일과 수집 근거가 일치하는 완료 건에서 알라딘·YES24 상품 URL과 ISBN을 확인합니다. 세 웹소설 플랫폼에 이미 연결된 작품 키는 기존 플랫폼을 유지합니다. 같은 키에 여러 서점 상품이 연결되면 판본을 확정할 때까지 제외합니다. EPUB에서만 얻은 정보와 로컬 표지 경로는 공개하지 않습니다.
@@ -27,7 +45,7 @@
 파일체크는 원본과 검수 근거를 관리합니다. 웹리더 [게시 도구](../../scripts/file_covers.py)는 신뢰하는 파일체크의 backend 모듈을 실행하고 SQLite를 읽기 전용으로 엽니다. 탐색 인덱스를 만드는 게시 결과의 `discoveryOutput.fileCovers.pendingWorks`가 0보다 크면 해당 인덱스를 체크아웃한 상태로 아래 절차를 실행합니다. 파일체크만 변경된 경우에도 `check`로 점검할 수 있습니다. `unmatchedFiles`는 공개 ID가 없는 파일 수이고 `reviewNeeded`는 출처·제목·기존 상품 연결을 재검토할 파일 수입니다. 두 수치 모두 전체 검수분 기준입니다.
 
 1. 저장소 루트에서 Python 환경에 Pillow와 requests를 설치합니다. 기존 환경이 있으면 재사용합니다. 파일체크 위치가 다르면 각 명령에 `--folderling <저장소>`를 붙입니다.
-2. 새 작업 이름으로 후보를 준비합니다. 현재 원본과 일치하는 검수 완료 파일 중 공개 ID가 정확히 일치하고 기존 표지가 없는 작품만 포함합니다. 부 번호(`part_num`)와 권 번호(`volume_num`) 순으로 가장 앞 권을 우선하고 같은 순서에서는 해시를 확인한 공식 표지를 우선합니다. 동순위 충돌은 `conflicts/<공개 ID의 SHA-256>/`에 분리합니다. 검수 후 공개 ID를 WebP 해시에 매핑한 로컬 JSON을 `--choices <경로>`로 지정해 새 작업 이름으로 다시 준비하고 게시할 때도 같은 옵션을 사용합니다.
+2. 새 작업 이름으로 후보를 준비합니다. 현재 원본과 일치하는 검수 완료 파일 중 공개 ID가 정확히 일치하고 기존 표지가 없는 작품만 포함합니다. 부 번호(`part_num`)와 권 번호(`volume_num`) 순으로 가장 앞 권을 우선하고 같은 순서에서는 해시를 확인한 공식 표지를 우선합니다. 번호가 없는 항목은 뒤로 보냅니다. 내장 표지를 읽을 수 없으면 다음 권을 시도하고 선택한 부·권과 대체 여부를 로컬 `selection.json`에 남깁니다. 고정 해시가 다르면 보류합니다. 동순위 충돌은 `conflicts/<공개 ID의 SHA-256>/`에 분리합니다. 검수 후 공개 ID를 WebP 해시에 매핑한 로컬 JSON을 `--choices <경로>`로 지정해 새 작업 이름으로 다시 준비하고 게시할 때도 같은 옵션을 사용합니다.
 3. `.superloopy/file-covers/<작업 이름>/upload/`의 WebP만 ImageKit 미디어 라이브러리의 `web-reader-general`에 올립니다. 중복은 건너뜁니다. 원본과 검수 자료는 로컬에 유지합니다.
 4. `publish`는 검수와 원본을 다시 대조하고 공개 주소 전체의 이미지 크기와 픽셀을 확인한 후 [웹리더 표지 목록](../../src/lib/fileBookCovers.json)만 갱신합니다. 실패하면 목록은 유지됩니다. 다시 `check`로 잔여 후보를 점검하고 변경분을 검토한 뒤 웹리더를 배포합니다. Firestore 쓰기는 필요 없습니다.
 

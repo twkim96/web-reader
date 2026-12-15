@@ -95,6 +95,8 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Firestore 문서가 없을 때 생성. 기본은 기존 문서 갱신만 허용",
     )
+    parser.add_argument("--handoff", type=Path, help="Validate file_check handoff against the current web snapshot")
+    parser.add_argument("--expected-generation", help="Stop before publishing if discovery changed since review")
     return parser.parse_args()
 
 
@@ -599,8 +601,53 @@ def write_atomic(path: Path, data: bytes) -> None:
             temporary.unlink(missing_ok=True)
 
 
+def collection_link_holds(database, connection, slots_database):
+    """Require frozen-tag identity verification for committed platform links."""
+    if not connection.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='settings'").fetchone():
+        return set()
+    if not connection.execute("SELECT 1 FROM settings WHERE key GLOB 'metadata_collection_receipt_v1:*' LIMIT 1").fetchone():
+        return set()
+    sys.path.insert(0, str(database.parent.parent / "backend"))
+    try:
+        import metadata_report as report
+        links = set()
+        report.action_counts(database, connection, new_links=links)
+        if not links:
+            return set()
+        cross = report.tags.tags.crosscheck(database, slots_database)
+        return links & report.needs_verification(cross, links)
+    finally:
+        sys.path.pop(0)
+
+
+def verify_handoff(handoff, snapshot, previous, books):
+    if any(handoff[field] != snapshot[field] for field in ("generation", "snapshot_sha256")):
+        raise ValueError("stale file_check handoff")
+    old = {row[0]: row for row in previous}
+    new = {row[0]: row for row in books}
+    protected = {r["id"] for key in ("local_only", "held_updates") for r in handoff[key]}
+    repairs = {r["id"] for r in handoff["nonblank_repairs"]
+               if r["receipt_verified"] and r["same_product"] and r["url_changed"] and not r["held"]}
+    links = {r["id"] for r in handoff["platform_links"]}
+    fills = {r["id"] for r in handoff["first_fill"]}
+    if not (protected | repairs | links | fills) <= old.keys() or protected & (repairs | links | fills):
+        raise ValueError("invalid handoff IDs")
+    if any(new[i][2:4] != old[i][2:4] for i in protected & new.keys()):
+        raise ValueError("held or local-only cover/link changed")
+    if any(i not in new or not new[i][2] or new[i][2] == old[i][2] for i in repairs | fills):
+        raise ValueError("missing cover change")
+    if any(i not in new or not new[i][3] or new[i][3] == old[i][3] for i in links):
+        raise ValueError("missing platform link")
+    if any(new[i][2] != old[i][2] for i in (old.keys() & new.keys()) - repairs - links - fills):
+        raise ValueError("cover change outside handoff")
+    return dict(platformLinks=len(links), firstFill=len(fills), repairs=len(repairs),
+                protected=len(protected), removed=len(old.keys() - new.keys()))
+
+
 def main() -> int:
     args = parse_args()
+    if (args.handoff or args.expected_generation) and not args.discovery_output:
+        raise ValueError("handoff verification requires --discovery-output")
     if args.limit < 0:
         raise ValueError("--limit must be zero or positive")
     if args.discovery_output and (args.skip_catalog or args.limit):
@@ -671,6 +718,8 @@ def main() -> int:
         publishing = args.apply or args.shelf_manifest_output is not None
         if publishing and slots_export is None:
             raise RuntimeError("AI slot database required for publication")
+        collection_holds = collection_link_holds(resolved_database, connection, resolved_slots_database)
+        link_holds.update(collection_holds)
         if provider_holds:
             for alias in aliases:
                 key = alias["titleKey"]
@@ -739,6 +788,18 @@ def main() -> int:
                     pending, counts, _ = inventory(connection, folderling_metadata(args.database), discovery["books"])
                     cover_summary = {"pendingWorks": len(pending), **counts}
                 synopsis_files = build_discovery_details(connection, discovery, products)
+    if args.expected_generation and discovery["generation"] != args.expected_generation:
+        raise ValueError("discovery generation changed since review")
+    if args.handoff:
+        sys.path.insert(0, str(resolved_database.parent.parent / "backend"))
+        try:
+            from metadata_web_bridge import load_snapshot
+            root = Path(__file__).resolve().parents[1]
+            previous = json.loads((root / "public/catalog/discovery.v1.json").read_bytes())
+            checks = verify_handoff(json.loads(args.handoff.read_bytes()), load_snapshot(root),
+                                    previous["books"], discovery["books"])
+        finally:
+            sys.path.pop(0)
     if args.limit:
         documents = documents[: args.limit]
     summary = {
@@ -752,6 +813,7 @@ def main() -> int:
         "aliases": len(aliases),
         "aiOnlyTitles": len({a["titleKey"] for a in aliases if not a["platforms"]}),
         "withheldTitles": len(link_holds),
+        "collectionLinkHolds": len(collection_holds),
         "aiExclusions": exclusion_counts,
         "withheldProviderLinks": len(provider_holds),
     }
@@ -761,6 +823,8 @@ def main() -> int:
             **catalog_summary,
             "conflictingAiGroups": conflicts,
         }
+    if args.handoff:
+        summary["handoff"] = checks
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         with args.output.open("w", encoding="utf-8") as handle:

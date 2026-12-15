@@ -69,6 +69,62 @@ TAG_SLOTS_PAYLOAD = {
 
 
 class FileCoverTests(unittest.TestCase):
+    def test_serial_registration_requires_unchanged_plan_and_matching_cdn(self):
+        import serial_covers as sc
+        url = "https://novelpia.com/cover/1"
+        data = dict(generation="one", books=[["id", "title", url, [["novelpia", "link"]]]])
+        with tempfile.TemporaryDirectory() as temp, patch.object(sc, "INDEX", Path(temp) / "keys.json"), \
+                patch.object(sc, "fetch", return_value=b"source"), patch.object(sc, "convert", return_value=b"image"):
+            sc.INDEX.write_text("[]")
+            root = Path(temp) / "stage"
+            sc.process("prepare", data, root)
+            with self.assertRaisesRegex(ValueError, "stale"):
+                sc.process("verify", dict(data, generation="two"), root)
+            with patch.object(sc, "compare_image", side_effect=ValueError("mismatch")):
+                with self.assertRaisesRegex(ValueError, "mismatch"):
+                    sc.process("verify", data, root)
+            self.assertEqual(sc.INDEX.read_text(), "[]")
+            with patch.object(sc, "compare_image"):
+                sc.process("verify", data, root)
+            self.assertEqual(sc.INDEX.read_text(), "[]")
+            (root / sc.INDEX.name).replace(sc.INDEX)
+            self.assertEqual(json.loads(sc.INDEX.read_bytes()), [sc.digest(url.encode())[:12]])
+            self.assertFalse(sc.pending(data["books"], set(json.loads(sc.INDEX.read_bytes()))))
+
+    def test_handoff_blocks_stale_and_private_changes(self):
+        snapshot = dict(generation="one", snapshot_sha256="original")
+        handoff = dict(snapshot, held_updates=[dict(id="held")], local_only=[dict(id="local")],
+                       platform_links=[dict(id="ok")], first_fill=[dict(id="ok")], nonblank_repairs=[])
+        old = [[i, i, None, []] for i in ("held", "local", "ok")]
+        new = [old[1], ["ok", "ok", "cover", [["series", "url"]]]]
+        check = PUBLISHER.verify_handoff
+        self.assertEqual(check(handoff, snapshot, old, new)["removed"], 1)
+        with self.assertRaisesRegex(ValueError, "stale"):
+            check(handoff, dict(snapshot, snapshot_sha256="changed"), old, new)
+        for name in ("held", "local"):
+            with self.assertRaisesRegex(ValueError, "local-only"):
+                check(handoff, snapshot, old, new + [[name, name, "private", []]])
+
+    def test_unreadable_first_volume_and_conflict(self):
+        import file_covers as fc
+        def entry(volume, fid, pin=None):
+            return ((None, volume), fid, "/api/general-books/cover", pin, None)
+        rows = [entry(None, 0), entry(1, 1), entry(2, 2)]
+        def read(fid):
+            return {0: b"unknown", 2: b"second", 3: b"other"}[fid]
+        with tempfile.TemporaryDirectory() as temp, patch.object(fc, "convert", side_effect=lambda b: b):
+            root = Path(temp)
+            for folder in ("upload", "original"):
+                (root / folder).mkdir()
+            selection = {}
+            def run(entries):
+                return fc.prepare({"id": entries}, read, root, fc.Counter(), {}, selection)
+            self.assertEqual(run(rows), {"id": [fc.digest(b"second"), None]})
+            self.assertEqual(selection["id"], dict(part=None, volume=2, fallback=True))
+            self.assertFalse(run(rows + [entry(2, 3)]))
+            self.assertFalse(run(rows + [entry(1, 3, fc.digest(b"expected"))]))
+
+
     def test_only_current_reviewed_public_gaps_are_selected(self):
         from file_covers import candidates
         with sqlite3.connect(":memory:") as db:
