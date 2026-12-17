@@ -172,11 +172,79 @@ def public_platform(row: sqlite3.Row) -> dict[str, Any]:
     return payload
 
 
+def filename_alias_evidence(connection, normalizer_version):
+    """Private current names to demote, plus content-bound supplemental hashes."""
+    current = set()
+    historical_primary: dict[str, set[str]] = {}
+    supplemental: dict[str, set[str]] = {}
+    if not connection.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='filename_standardization_history'"
+    ).fetchone():
+        return current, historical_primary, supplemental
+    from unicodedata import normalize
+
+    for row in connection.execute(
+        """SELECT h.file_id,h.title_key,h.previous_analyzed_name,h.new_analyzed_name,
+                  h.old_projection_marker,h.undo_of,a.analyzed_name,f.canonical_path,
+                  o.source_path,o.dest_path,o.state
+        FROM filename_standardization_history h
+        JOIN operations o ON o.operation_id=h.operation_id AND o.file_id=h.file_id
+        JOIN files f ON f.file_id=h.file_id
+        JOIN fingerprints p ON p.fingerprint_id=f.current_fingerprint_id AND p.file_id=f.file_id
+        JOIN fingerprints prior ON prior.fingerprint_id=o.expected_fingerprint_id
+                                AND prior.file_id=f.file_id AND prior.raw_sha256=p.raw_sha256
+        JOIN file_analysis a ON a.file_id=f.file_id AND a.core_title=h.title_key
+        WHERE o.state IN ('committed','db_done') AND o.action='library_file_relocate'
+          AND p.raw_sha256=o.source_sha256 AND p.raw_sha256=o.destination_sha256
+          AND f.active=1 AND f.source='house' AND a.normalizer_version=?""",
+        (normalizer_version,),
+    ):
+        previous, changed = row["previous_analyzed_name"], row["new_analyzed_name"]
+        if (not previous or previous in {".", ".."} or "/" in previous
+                or normalize("NFC", previous) != normalize("NFC", Path(row["source_path"]).name)
+                or not changed or changed in {".", ".."} or "/" in changed
+                or normalize("NFC", changed) != normalize("NFC", Path(row["dest_path"]).name)):
+            continue
+        key = row["title_key"]
+        if previous_id := alias_id(previous):
+            if not row["old_projection_marker"] and row["undo_of"] is None:
+                # This input already competed as a primary alias before the
+                # very first standardization of the original name.
+                historical_primary.setdefault(key, set()).add(previous_id)
+            else:
+                supplemental.setdefault(previous_id, set()).add(key)
+        if row["analyzed_name"] == changed and row["canonical_path"] == row["dest_path"]:
+            current.add(row["file_id"])
+            # An interrupted db_done rename must not expose the new alias.
+            if row["state"] == "committed" and (changed_id := alias_id(changed)):
+                supplemental.setdefault(changed_id, set()).add(key)
+    return current, historical_primary, supplemental
+
+
+def add_filename_aliases(aliases, supplemental, primary_ids):
+    """Preserve ordinary provider and AI lookup precedence, even for collisions."""
+    by_id = {a["documentId"]: a for a in aliases}
+    by_title = {a["titleKey"]: a for a in aliases}
+    collisions = 0
+    for digest, keys in sorted(supplemental.items()):
+        eligible = keys & by_title.keys()
+        if not eligible:
+            continue
+        if digest in by_id:
+            collisions += int(eligible != {by_id[digest]["titleKey"]})
+        elif digest in primary_ids or len(eligible) != 1:
+            collisions += 1
+        else:
+            aliases.append(dict(by_title[next(iter(eligible))], documentId=digest))
+    return collisions
+
+
 def build_documents(
     connection: sqlite3.Connection,
     published_at: str,
     normalizer_version: str,
-    editions=(), products=None, ai_candidates=None,
+    editions=(), products=None, ai_candidates=None, *,
+    primary_ids=None, supplemental=None,
 ) -> tuple[list[dict[str, Any]], int]:
     if not normalizer_version:
         raise ValueError("normalizer version must not be empty")
@@ -216,20 +284,30 @@ def build_documents(
     for title_key, title in titles.items():
         if title_key in aliases:
             aliases[title_key].update((title_key, str(title["display_title"] or "")))
+    standardized, historical_primary, renamed = filename_alias_evidence(connection, normalizer_version)
+    if supplemental is not None:
+        supplemental.update(renamed)
+    if primary_ids is not None:
+        # Reserve the canonical keys/titles, including AI-only works, before
+        # auxiliary paths are considered. Never publish a raw alias string.
+        primary_ids.update(d for key, title in titles.items()
+                           for name in (key, str(title["display_title"] or ""))
+                           if (d := alias_id(name)))
     for row in connection.execute(
-        "SELECT core_title, analyzed_name, readable_title, catalog_query_title "
+        "SELECT file_id, core_title, analyzed_name, readable_title, catalog_query_title "
         "FROM file_analysis WHERE normalizer_version = ?",
         (normalizer_version,),
     ):
         title_key = str(row["core_title"] or "")
         if title_key not in aliases:
             continue
-        aliases[title_key].update(
-            str(row[field] or "")
-            for field in ("analyzed_name", "readable_title", "catalog_query_title")
-        )
+        fields = ("readable_title", "catalog_query_title")
+        if row["file_id"] not in standardized:
+            fields += ("analyzed_name",)
+        aliases[title_key].update(str(row[field] or "") for field in fields)
 
     candidates: dict[str, dict[str, dict[str, Any]]] = {}
+
     for title_key, platform_rows in platforms.items():
         title = titles.get(title_key)
         if title is None:
@@ -242,11 +320,12 @@ def build_documents(
             "publishedAt": published_at,
             "platforms": platform_rows,
         }
-        for raw_alias in aliases[title_key]:
-            document_id = alias_id(raw_alias)
-            if document_id is None:
-                continue
+        digests = {d for raw_alias in aliases[title_key] if (d := alias_id(raw_alias))}
+        digests.update(historical_primary.get(title_key, ()))
+        for document_id in digests:
             candidates.setdefault(document_id, {})[title_key] = payload
+    if primary_ids is not None:
+        primary_ids.update(candidates)
     collisions = sum(1 for matches in candidates.values() if len(matches) > 1)
     documents = [
         {"documentId": document_id, **next(iter(matches.values()))}
@@ -282,7 +361,7 @@ def stable_work_ids(aliases, products, previous_ids):
     return remapped
 
 
-def add_ai_titles(aliases, candidates, assignments, held, published_at, version):
+def add_ai_titles(aliases, candidates, assignments, held, published_at, version, *, primary_ids=None):
     """Add approved title-only works without disrupting existing alias bindings."""
     occupied = {alias["documentId"] for alias in aliases}
     pending = {}
@@ -303,6 +382,8 @@ def add_ai_titles(aliases, candidates, assignments, held, published_at, version)
                 "schemaVersion": 1, "titleKey": key, "displayTitle": title, "documentId": digest,
                 "normalizerVersion": version, "publishedAt": published_at, "platforms": [],
             }
+    if primary_ids is not None:
+        primary_ids.update(pending)
     for matches in pending.values():
         if len(matches) == 1:
             aliases.append(next(iter(matches.values())))
@@ -701,10 +782,13 @@ def main() -> int:
         missing = [entry for entry in editions if products.get(entry[1], {}).get("isbn") != entry[2]]
         if missing:
             products.update(refresh_products(missing, existing))
+        primary_ids: set[str] = set()
+        supplemental: dict[str, set[str]] = {}
         aliases, collision_count = build_documents(
             connection,
             published_at,
             args.normalizer_version, editions, products, ai_candidates,
+            primary_ids=primary_ids, supplemental=supplemental,
         )
         link_holds = set()
         provider_holds = set()
@@ -733,7 +817,9 @@ def main() -> int:
             if len(title_keys) != len(slots_export[1]):
                 raise ValueError("AI slot count does not match title count")
             assignments = dict(zip(title_keys, slots_export[1]))
-            add_ai_titles(aliases, ai_candidates, assignments, link_holds, published_at, args.normalizer_version)
+            add_ai_titles(aliases, ai_candidates, assignments, link_holds, published_at, args.normalizer_version,
+                          primary_ids=primary_ids)
+        collision_count += add_filename_aliases(aliases, supplemental, primary_ids)
         previous_path = Path(__file__).resolve().parents[1] / "public/catalog/discovery.v1.json"
         previous_ids = {row[0] for row in json.loads(previous_path.read_bytes())["books"]}
         public_keys = stable_work_ids(aliases, products, previous_ids)
