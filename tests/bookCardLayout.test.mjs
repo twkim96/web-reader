@@ -225,7 +225,7 @@ test('keeps the glass dock low-blur while stabilizing its background and icon co
 test('keeps the shelf header close to the safe area on mobile and desktop', async () => {
   const shelfHeaderSource = await readFile(new URL('../src/components/shelf/ShelfHeader.tsx', import.meta.url), 'utf8');
 
-  assert.match(shelfHeaderSource, /pt-\[calc\(env\(safe-area-inset-top\)\+0\.5rem\)\]/);
+  assert.match(shelfHeaderSource, /pt-\[calc\(env\(safe-area-inset-top\)\+10px\)\]/);
   assert.doesNotMatch(shelfHeaderSource, /md:pt-/);
 });
 

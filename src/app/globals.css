@@ -553,7 +553,7 @@ html[data-viewer-menu-style='glass'] :is(.catalog-search, .library-filter-row, .
 
 .catalog-search {
   margin-block-end: 0;
-  bottom: max(calc(var(--catalog-offset, 4.75rem) + env(safe-area-inset-bottom)), calc(var(--keyboard-inset, 0px) + 0.5rem));
+  bottom: max(calc(var(--library-dock-bottom) + var(--library-dock-height) + 0.375rem), calc(var(--keyboard-inset, 0px) + 0.5rem));
 }
 
 .catalog-search > .app-menu-dock {
@@ -561,17 +561,11 @@ html[data-viewer-menu-style='glass'] :is(.catalog-search, .library-filter-row, .
 }
 
 .catalog-search[data-search-open='true'] {
-  bottom: max(calc(0.75rem + env(safe-area-inset-bottom)), calc(var(--keyboard-inset, 0px) + 0.5rem));
+  bottom: max(var(--library-dock-bottom), calc(var(--keyboard-inset, 0px) + 0.5rem));
 }
 
 .catalog-search[data-search-open='false'] :is([role='search'], .catalog-suggestions) {
   display: none;
-}
-
-@media (width >= 48rem) {
-  .catalog-search {
-    --catalog-offset: 5.125rem;
-  }
 }
 
 .viewer-cime-glass {

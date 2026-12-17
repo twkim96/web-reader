@@ -42,8 +42,8 @@ export function LibraryHeader({ title, icon: Icon, leading, status, children, hi
   return <>
     {!hidden && <ShelfMenuEdgeShade />}
     <header data-shelf-top-dock="true" style={hidden ? { visibility: 'hidden' } : undefined}
-      className="pointer-events-none sticky top-0 z-[80] pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2 transition-colors duration-300">
-      <div className="max-w-7xl mx-auto flex h-[var(--library-header-height)] items-center justify-between gap-2 px-2 md:gap-0 md:px-6">
+      className="pointer-events-none sticky top-0 z-[80] pt-[calc(env(safe-area-inset-top)+10px)] pb-2 transition-colors duration-300">
+      <div className="max-w-7xl mx-auto flex h-[var(--library-header-height)] items-center justify-between gap-2 px-5 md:gap-0">
         <div className="relative flex h-full min-w-0 flex-1 items-center gap-2">
           <div className={`shelf-mobile-header-pill pointer-events-auto flex h-full min-w-0 items-center ${leading ? 'pl-1' : ''}`}>
             {leading}
@@ -65,7 +65,7 @@ export function LibraryHeader({ title, icon: Icon, leading, status, children, hi
 }
 
 export function LibraryFooter({ children }: { children: React.ReactNode }) {
-  return <footer className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-[80] mx-auto w-[94%] max-w-sm">
+  return <footer className="pointer-events-none fixed inset-x-0 bottom-[var(--library-dock-bottom)] z-[80] mx-auto w-[var(--library-dock-width)]">
     {children}
   </footer>;
 }
@@ -221,7 +221,7 @@ function dockClass(dockStyle: ShelfDockStyle) {
     : standardDock
       ? "text-[color:var(--viewer-theme-text)]"
       : "viewer-cime-glass text-[color:var(--viewer-shelf-glass-ink)]";
-  const bottomDockClass = `app-menu-dock relative flex h-[3.6125rem] w-full items-center justify-center rounded-[34px] ${dockSurfaceClass} px-1 md:h-16`;
+  const bottomDockClass = `app-menu-dock relative flex h-[var(--library-dock-height)] w-full items-center justify-center rounded-[34px] ${dockSurfaceClass} px-1`;
   return bottomDockClass;
 }
 
