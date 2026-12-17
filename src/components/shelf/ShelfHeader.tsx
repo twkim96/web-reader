@@ -65,7 +65,7 @@ export function LibraryHeader({ title, icon: Icon, leading, status, children, hi
 }
 
 export function LibraryFooter({ children }: { children: React.ReactNode }) {
-  return <footer className="pointer-events-none fixed inset-x-0 bottom-[var(--library-dock-bottom)] z-[80] mx-auto w-[var(--library-dock-width)]">
+  return <footer className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-[80] mx-auto w-[94%] max-w-sm">
     {children}
   </footer>;
 }
@@ -221,7 +221,7 @@ function dockClass(dockStyle: ShelfDockStyle) {
     : standardDock
       ? "text-[color:var(--viewer-theme-text)]"
       : "viewer-cime-glass text-[color:var(--viewer-shelf-glass-ink)]";
-  const bottomDockClass = `app-menu-dock relative flex h-[var(--library-dock-height)] w-full items-center justify-center rounded-[34px] ${dockSurfaceClass} px-1`;
+  const bottomDockClass = `app-menu-dock relative flex h-[3.6125rem] w-full items-center justify-center rounded-[34px] ${dockSurfaceClass} px-1 md:h-16`;
   return bottomDockClass;
 }
 

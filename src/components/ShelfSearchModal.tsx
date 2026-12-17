@@ -160,7 +160,7 @@ export const ShelfSearchModal: React.FC<ShelfSearchModalProps> = ({
   };
 
   return (
-    <div ref={backdrop} inert={filterOpen} className="fixed inset-0 z-[110] flex items-end justify-center pt-[calc(0.5rem+env(safe-area-inset-top))] pb-[var(--library-dock-bottom)]" onClick={onClose}>
+    <div ref={backdrop} inert={filterOpen} className="fixed inset-0 z-[110] flex items-end justify-center pt-[calc(0.5rem+env(safe-area-inset-top))] pb-[calc(0.75rem+env(safe-area-inset-bottom))]" onClick={onClose}>
       <div
         data-shelf-search-modal="true" role="dialog" aria-modal="true" aria-label="서재 검색"
         onKeyDown={event => {
@@ -177,7 +177,7 @@ export const ShelfSearchModal: React.FC<ShelfSearchModalProps> = ({
           const next = index + (event.shiftKey ? -1 : 1);
           controls[(next + controls.length) % controls.length]?.focus();
         }}
-        className="flex max-h-full w-[var(--library-dock-width)] flex-col-reverse gap-1.5"
+        className="flex max-h-full w-[94%] max-w-sm flex-col-reverse gap-1.5"
         onClick={(event) => event.stopPropagation()}
       >
         <DockSearch dockStyle={dockStyle} onClose={onClose} onSubmit={handleSubmit}>

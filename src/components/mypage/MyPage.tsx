@@ -1037,7 +1037,7 @@ export function MyPage(props: Props) {
               event.preventDefault();
               closeSearch();
             }} ref={searchPanel} data-search-open={searchOpen} aria-label="도서 검색 및 필터"
-              className="catalog-search app-radius-exempt pointer-events-none fixed inset-x-0 z-[81] mx-auto flex w-[var(--library-dock-width)] flex-col gap-1.5">
+              className="catalog-search app-radius-exempt pointer-events-none fixed inset-x-0 z-[81] mx-auto flex w-[94%] max-w-sm flex-col gap-1.5">
               {searchOpen && <CatalogFilters source={source} genres={discoveryList?.genres ?? []} tags={discoveryList?.tags ?? []}
                 selected={selectedTags} onSource={value => { setSource(value); setVisibleCount(60); }}
                 onTag={label => addTag(label, tagMode, false)} />}

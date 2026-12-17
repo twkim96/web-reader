@@ -1,15 +1,12 @@
-/* Keep menu heights stable while scaling the icons and labels. */
+/* Scale icons and labels within a fixed-height header. */
 :root {
   --library-icon: 21px;
   --library-unit: calc(var(--library-icon) / 23);
   --library-header-height: 48px;
-  --library-dock-height: 54px;
-  --library-dock-bottom: calc(env(safe-area-inset-bottom) + 20px);
-  --library-dock-width: min(408px, 100% - 32px);
 }
 
 @media (min-width: 48rem) {
-  :root { --library-icon: 22px; --library-dock-width: 24rem; }
+  :root { --library-icon: 22px; }
 }
 
 @media (min-width: 48rem) and (pointer: fine) {
