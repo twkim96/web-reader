@@ -39,6 +39,7 @@ export async function POST(request: Request) {
   const rawUrl = body && typeof body === 'object' && !Array.isArray(body)
     ? (body as Record<string, unknown>).url
     : null;
+  const temporary = (body as { temporary?: unknown } | null)?.temporary === true;
   const sourceUrl = parseBookCoverSourceUrl(rawUrl);
   if (!sourceUrl) return errorResponse(400, 'cover URL is not allowed');
 
@@ -68,7 +69,7 @@ export async function POST(request: Request) {
       headers: {
         'Content-Type': contentType,
         'Content-Length': String(buffer.byteLength),
-        'Cache-Control': 'private, max-age=300',
+        'Cache-Control': temporary ? 'private, no-store' : 'private, max-age=300',
         'X-Content-Type-Options': 'nosniff',
       },
     });

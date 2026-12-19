@@ -57,6 +57,8 @@ UID별 일일 quota, alias별 lease/cooldown과 유효 캐시로 중복 수집�
 
 JSON 본문 `{"url":"<허용된 HTTPS 이미지 URL>"}`을 받아 이미지 bytes를 반환합니다. Firebase ID token을 요구하지 않지만 [bookCoverProxy.ts](../../src/server/bookCoverProxy.ts)의 호스트 allowlist와 URL 규칙을 적용합니다. redirect마다 허용 여부를 다시 확인하며 크기/시간을 제한하고 실제 이미지 signature를 판별합니다.
 
+상세 표지를 확대할 때 원본 주소가 있으면 요청 본문에 `temporary: true`를 지정해 `private, no-store`로 받습니다. 확대용 이미지는 기기 저장소에 쓰지 않고 창을 닫을 때 임시 URL을 해제합니다.
+
 잘못된 요청/URL은 400, 과대 요청/응답은 413, content type/비이미지 payload는 415, 원격 실패는 502, timeout은 504입니다. 성공 응답에는 `private` cache control과 `nosniff`가 있으며 Service Worker의 공용 cache에 넣지 않습니다. 허용 도메인을 임의 URL 프록시로 넓히지 않습니다.
 
 ## 코드와 검증

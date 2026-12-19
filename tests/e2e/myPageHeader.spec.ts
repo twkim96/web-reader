@@ -427,9 +427,15 @@ test('book detail loads the catalog thumbnail directly and retries a denied orig
       ['detail-denied', '차단된 표지 도서', denied, [['kakao', 'https://example.test/denied']], null, [], 1, null],
     ],
   } }));
+  const originals: string[] = [];
   const proxyCalls: string[] = [];
   await page.route('**/api/book-cover/source', route => {
-    proxyCalls.push(route.request().postDataJSON().url);
+    const body = route.request().postDataJSON();
+    if (body.temporary) {
+      originals.push(body.url);
+      return route.fulfill({ ...image, path: 'public/icon-512.png' });
+    }
+    proxyCalls.push(body.url);
     return route.fulfill(image);
   });
 
@@ -441,11 +447,38 @@ test('book detail loads the catalog thumbnail directly and retries a denied orig
   await expect(detailCover).toHaveAttribute('src', direct);
   await expect.poll(() => detailCover.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   expect(proxyCalls).toEqual([]);
+  expect(originals).toEqual([]);
+  const full = page.getByRole('dialog', { name: '원본 표지 도서 표지 크게 보기' });
+  for (let count = 1; count <= 2; count++) {
+    await detailCover.click();
+    await expect.poll(() => full.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(512);
+    expect(originals).toEqual(Array(count).fill(direct.split('?')[0]));
+    const blob = await full.locator('img').getAttribute('src');
+    await page.mouse.click(4, 100);
+    await expect(full).toBeHidden();
+    await expect.poll(() => page.evaluate(url => fetch(url).then(() => true, () => false), blob!)).toBe(false);
+  }
 
   await page.getByRole('button', { name: '도서 목록으로 돌아가기' }).click();
   await page.getByRole('link', { name: '차단된 표지 도서', exact: true }).click();
   await expect(detailCover).toHaveAttribute('src', /^blob:/);
   await expect.poll(() => detailCover.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const zoom = page.getByRole('button', { name: '차단된 표지 도서 표지 확대' });
+  const dialog = page.getByRole('dialog', { name: '차단된 표지 도서 표지 크게 보기' });
+  const fallbackSrc = await detailCover.getAttribute('src');
+  await zoom.click();
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('img')).toHaveAttribute('src', fallbackSrc!);
+  await page.goBack();
+  await expect(dialog).toBeHidden();
+  await expect(zoom).toBeVisible();
+  await zoom.click();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await zoom.click();
+  await dialog.getByRole('button', { name: '표지 닫기' }).click();
+  await expect(dialog).toBeHidden();
   expect(proxyCalls).toEqual([denied]);
 });
 

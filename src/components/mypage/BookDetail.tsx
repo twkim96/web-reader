@@ -330,7 +330,7 @@ export function BookDetail({ hiddenWorks, bookId, discovery, readBook, ownerKey,
     <div className="explore-detail">
       <section className="mypage-section explore-profile" aria-label="도서 기본정보">
         <div className="flex items-start gap-4 sm:gap-6">
-          <div className="profile-art w-20 shrink-0 sm:w-28"><BookCover backdrop url={cover} identity={lookupId} title={title} large coverLoading="direct-with-proxy-fallback" /></div>
+          <div className="profile-art w-20 shrink-0 sm:w-28"><BookCover backdrop zoomable url={cover} identity={lookupId} title={title} large coverLoading="direct-with-proxy-fallback" /></div>
           <div className="min-w-0 flex-1">
             <div className="profile-summary">
               <div className="profile-genre min-w-0 break-words text-xs font-semibold text-accent-500">{discovery?.aiOnly ? platformLabels[discovery.coverPlatform ?? 'general'] : discovery?.genre}</div>
