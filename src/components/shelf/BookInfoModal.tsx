@@ -1,5 +1,7 @@
 'use client';
 
+import { originalCover, ZoomableCover } from '../ZoomableCover';
+import { getPublicBookCoverCandidates } from '../../lib/publicBookMetadataSchema';
 import { BookTags } from '../BookTags';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
@@ -169,7 +171,7 @@ export const BookInfoModal: React.FC<Props> = ({
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const frame = window.requestAnimationFrame(() => dialogRef.current?.focus());
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || isDeleting) return;
+      if (event.key !== 'Escape' || isDeleting || dialogRef.current?.querySelector('dialog[open]')) return;
       event.preventDefault();
       if (confirmingDelete) setConfirmingDelete(false);
       else onClose();
@@ -471,15 +473,18 @@ export const BookInfoModal: React.FC<Props> = ({
                 className="relative h-28 w-[4.5rem] shrink-0 overflow-hidden sm:h-32 sm:w-[5.25rem]"
               >
                 {coverUrl ? (
-                  <Image
-                    data-book-info-cover="true"
-                    src={coverUrl}
-                    alt=""
-                    fill
-                    sizes="(min-width: 640px) 84px, 72px"
-                    unoptimized
-                    className="object-cover"
-                  />
+                  <ZoomableCover src={coverUrl} title={getDisplayBookTitle(book.name)}
+                    original={originalCover(getPublicBookCoverCandidates(metadata)[0]?.coverUrl ?? null, true)}>
+                    <Image
+                      data-book-info-cover="true"
+                      src={coverUrl}
+                      alt=""
+                      fill
+                      sizes="(min-width: 640px) 84px, 72px"
+                      unoptimized
+                      className="object-cover"
+                    />
+                  </ZoomableCover>
                 ) : (
                   <GeneratedBookCover
                     identity={book.id}

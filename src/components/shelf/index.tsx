@@ -412,7 +412,9 @@ export const Shelf: React.FC<ShelfProps> = ({
     if (window.history.state?.panel !== 'shelf') {
       window.history.pushState({ panel: 'shelf' }, '', '');
     }
-    const handlePopState = () => {
+    const handlePopState = (event: PopStateEvent) => {
+      // The nested cover owns the same-URL history entry above the book information.
+      if (event.state?.panel === 'shelf' && document.querySelector('[data-book-info-modal] dialog[open]')) return;
       const {
         showSearch,
         showFilter,

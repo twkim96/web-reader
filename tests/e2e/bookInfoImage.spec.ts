@@ -68,6 +68,18 @@ for (const offline of [false, true]) {
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
     // Drop network traffic without disabling local Blob reads in Playwright WebKit.
     if (offline) await context.route(/^https?:/, route => route.abort('internetdisconnected'));
+    const cover = modal.locator('[data-book-info-cover]');
+    const zoom = page.getByRole('dialog', { name: /표지 크게 보기$/ });
+    await cover.click();
+    await expect(zoom).toBeVisible();
+    await expect.poll(() => zoom.locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+    await page.keyboard.press('Escape');
+    await expect(zoom).toBeHidden();
+    await expect(modal).toBeVisible();
+    await cover.click();
+    await page.goBack();
+    await expect(zoom).toBeHidden();
+    await expect(modal).toBeVisible();
     await modal.locator('[data-book-info-copy-image]').click();
     await expect(modal.locator('[data-book-info-capture-status]')).toHaveText('독서 인증 이미지를 클립보드에 저장했습니다.', { timeout: 15000 });
     const inspectPng = (bytes?: number[]) => page.evaluate(async (bytes) => {
