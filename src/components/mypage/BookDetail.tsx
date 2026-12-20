@@ -399,12 +399,12 @@ export function BookDetail({ hiddenWorks, bookId, discovery, readBook, ownerKey,
       {Boolean(historyResult?.failed.size) && <p role="status" className="text-sm opacity-65">일부 독서 기록을 연결하지 못했습니다. <button type="button" className="text-accent-500" onClick={() => retryHistoryMetadata((value) => value + 1)}>기록 다시 연결</button></p>}
       {historyFailed && <p role="status" className="text-sm opacity-65">내 독서 기록을 불러오지 못했습니다.</p>}
       {author && authorBooks.length > 0 && <DashboardBookRow title={`${author} 작가의 도서`} books={authorBooks} onOpenBook={onOpenRelatedBook}
-        compact coverLoading="direct-with-proxy-fallback" />}
+        coverLoading="direct-with-proxy-fallback" />}
       {relatedRows && relatedRows.related.length > 0 && <DashboardBookRow title="연관 도서" books={relatedRows.related} onOpenBook={onOpenRelatedBook}
-        compact coverLoading="direct-with-proxy-fallback" />}
+        coverLoading="direct-with-proxy-fallback" />}
       {relatedRows && relatedRows.material.books.length > 0 && <DashboardBookRow
         title={`${relatedRows.material.labels.join(', ')} 소재 작품`} books={relatedRows.material.books} onOpenBook={onOpenRelatedBook}
-        compact coverLoading="direct-with-proxy-fallback" />}
+        coverLoading="direct-with-proxy-fallback" />}
       <CommunityReviews key={`${lookupId}:${reviewChangeVersion}`} workId={lookupId} />
       </div>
     </div>

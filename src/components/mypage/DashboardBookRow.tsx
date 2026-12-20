@@ -12,7 +12,7 @@ const showAllClass = 'explore-action -mr-2 flex min-h-11 shrink-0 items-center g
 const showAllContent = <>전체 보기 <ChevronRight size={16} aria-hidden="true" /></>;
 
 export function DashboardBookRow<T extends { id: string; title: string; coverUrl: string | null; coverTitle?: string | null }>({
-  title, books, onOpenBook, getDetailId, getBookKey, onShowAll, showAllHref, renderDetail, coverLoading, compact = false, openInReader = false, headerAction, children,
+  title, books, onOpenBook, getDetailId, getBookKey, onShowAll, showAllHref, renderDetail, coverLoading, openInReader = false, headerAction, children,
 }: {
   title: string;
   books: readonly T[];
@@ -23,7 +23,6 @@ export function DashboardBookRow<T extends { id: string; title: string; coverUrl
   showAllHref?: string;
   renderDetail?: (book: T) => ReactNode;
   coverLoading?: BookCoverLoading;
-  compact?: boolean;
   openInReader?: boolean;
   headerAction?: ReactNode;
   children?: ReactNode;
@@ -74,11 +73,11 @@ export function DashboardBookRow<T extends { id: string; title: string; coverUrl
             const content = <>
               <BookCover url={book.coverUrl} identity={detailId ?? key}
                 title={book.coverTitle === undefined ? book.title : book.coverTitle} large coverLoading={coverLoading} />
-              <span className={`strip-title line-clamp-2 break-words font-semibold leading-snug group-hover:text-accent-500 ${compact ? 'mt-1.5 text-xs' : 'mt-2 text-sm'}`}>{book.title}</span>
+              <span className="strip-title mt-2 line-clamp-2 break-words text-sm font-semibold leading-snug group-hover:text-accent-500">{book.title}</span>
               {renderDetail?.(book)}
             </>;
             return (
-              <li key={key} className={`shrink-0 ${compact ? 'w-16 sm:w-[4.5rem]' : 'w-[var(--mypage-cover-width,clamp(5.5rem,29vw,7.5rem))]'}`}>
+              <li key={key} className="shrink-0 w-[var(--mypage-cover-width,clamp(5.5rem,29vw,7.5rem))]">
                 {openInReader ? <button type="button" className={className} onClick={() => onOpenBook(book)}>{content}</button>
                   : <BookDetailLink bookId={detailId} onOpen={() => onOpenBook(book)} label={book.title} className={className}>
                     {content}

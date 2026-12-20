@@ -75,6 +75,7 @@
 
 /* Wide, fine-pointer discovery. The screen flag also controls the cover variant. */
 [data-wide-explore] {
+  & main.explore-sections { container-type: inline-size; }
   & .explore-detail {
     grid-template-columns: clamp(19rem, 27%, 23rem) minmax(0, 1fr);
     column-gap: var(--explore-gutter);
@@ -133,8 +134,7 @@
     pointer-events: none;
   }
   & .explore-strip:hover .strip-arrow, & .strip-arrow:focus-visible { opacity: 1; pointer-events: auto; }
-  & [data-dashboard-book-row] > li { width: calc((100% - 7rem) / 8); }
-  & .explore-content [data-dashboard-book-row] > li { width: calc((100% - 5rem) / 6); }
+  & [data-dashboard-book-row] > li { width: calc((100cqw - 7rem) / 8); }
   & .profile-summary { display: flex; flex-direction: column; align-items: center; }
   & .profile-summary > :is(h2,button) { max-width: 100%; text-align: center; }
   & .profile-genre:not(:empty) { margin-bottom: .35rem; }
@@ -208,8 +208,8 @@
 @media (hover: hover) {
   [data-my-page] .catalog-card:hover .poster-meta { display: flex; }
 }
-@media (40rem <= width < 68rem), (width >= 40rem) and (pointer: coarse) {
-  [data-explore-home] [data-dashboard-book-row] > li { width: 9rem; }
+@media (width >= 40rem) {
+  [data-explore-layout]:not([data-wide-explore]) [data-dashboard-book-row] > li { width: 9rem; }
 }
 @media (width < 40rem) {
   [data-my-page] .poster-grid { grid-template-columns: repeat(3, minmax(0,1fr)); column-gap: .375rem; }
