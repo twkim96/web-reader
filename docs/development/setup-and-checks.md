@@ -2,7 +2,7 @@
 
 ## 준비와 실행
 
-저장소 루트에서 실행합니다. CI는 Node.js 22와 npm을 사용합니다. [package-lock.json](../../package-lock.json)을 기준으로 `npm ci`로 설치합니다. Python 3는 메타데이터 게시기 테스트에, Java 21은 Firestore emulator에 필요합니다. 브라우저 검증에는 Playwright의 Chromium/WebKit 설치가 필요합니다.
+저장소 루트에서 실행합니다. CI는 Node.js 22와 npm을 사용합니다. [package-lock.json](../../package-lock.json)을 기준으로 `npm ci`로 설치합니다. CI와 로컬에서 메타데이터 게시기 테스트에는 Python 3.14를 사용합니다. Firestore emulator에는 Java 21이 필요합니다. 브라우저 검증에는 Playwright의 Chromium/WebKit 설치가 필요합니다.
 
 Next.js 코드를 작성하기 전에는 설치된 `node_modules/next/dist/docs/`의 관련 가이드를 읽습니다. 프로젝트의 [AGENTS.md](../../AGENTS.md)에 있는 Next.js 생성 블록을 보존합니다. 버전·스크립트·의존성은 [package.json](../../package.json)이 기준입니다.
 

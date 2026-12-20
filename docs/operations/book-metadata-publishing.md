@@ -2,6 +2,8 @@
 
 ## 역할 경계
 
+Control Server의 웹리더 미리보기와 게시 작업은 전용 Python 3.14 환경을 사용합니다. 같은 Mac에서 아래 명령을 직접 실행할 때는 먼저 `source "$HOME/.local/share/runtime-envs/webreader-py314/bin/activate"`로 해당 환경을 활성화합니다.
+
 - [Folderling과 Web Reader의 역할](../integrations/book-metadata.md#ai-메타데이터의-소유권과-전달)을 먼저 확인합니다. `--database`는 신뢰하는 `file_check` 저장소의 `.dedup_state/dedup_decisions.sqlite3`입니다. `--slots-database`는 생략하면 그 옆의 `ai_tag_slots.sqlite3`를 사용합니다.
 - 게시기는 원본 DB를 읽기 전용으로 열지만 DB의 상위 두 단계에 있는 저장소의 `backend/` 모듈을 **실행**합니다. DB만 복사해서는 같은 판정이 보장되지 않습니다. 크롤러·backfill·스키마 마이그레이션은 실행하지 않습니다.
 - Firestore에는 상세 정보용 `publicBookMetadataV1`과 서재 기본 카탈로그의 게시 원본인
@@ -12,7 +14,7 @@
 
 파일체크의 플랫폼 수집과 태그 대조가 끝나면 해당 작업의 비공개 `handoff-ids.json`을 사용합니다. 게시기는 수집 영수증과 검수 결과를 다시 읽어 새 연결의 작품 일치가 확인되지 않으면 AI 전용 항목까지 보류합니다. `collectionLinkHolds`는 그 수입니다. 인계 파일을 지정하면 웹 목록과 표지 색인의 기준 해시, 보류·로컬 전용 작품의 표지와 링크, 최초 표지와 수리·연결 반영 여부를 검사합니다. 삭제된 공개 ID는 별도로 검수 사유를 대조합니다.
 
-1. 새 비공개 작업 폴더에 미리보기를 생성합니다. 아래에서 `HANDOFF`는 인계 파일 경로이고 `BATCH`는 새 작업 이름입니다. 파일체크의 Python 환경과 Pillow·requests를 사용합니다.
+1. 새 비공개 작업 폴더에 미리보기를 생성합니다. 아래에서 `HANDOFF`는 인계 파일 경로이고 `BATCH`는 새 작업 이름입니다. 게시 환경에 Pillow와 requests가 필요합니다.
 2. 다음 명령으로 변경된 플랫폼 표지만 준비하고 `.superloopy/serial-covers/$BATCH/upload/`의 WebP만 ImageKit의 `web-reader-serial`에 올립니다. 이미 등록된 파일은 건너뜁니다. 후보가 0개이면 준비와 등록을 생략합니다.
 
 ```sh
