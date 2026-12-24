@@ -184,9 +184,9 @@ function PinnedBookSummary({ title, heading, author, cover, identity, platforms,
           <BookCover url={cover} identity={identity} title={title} large coverLoading="direct-with-proxy-fallback" />
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="flex items-baseline gap-2">
+          <span className="grid grid-flow-col auto-cols-[minmax(0,max-content)] items-baseline justify-start gap-2">
             <span className="truncate text-sm font-semibold">{title}</span>
-            {author && <span className="max-w-[35%] shrink-0 truncate text-xs opacity-75">{author}</span>}
+            {author && <span title={author} className="truncate text-xs opacity-75">{author}</span>}
           </span>
           {(platforms || keywords) && <span className="flex items-center gap-2 text-xs">
             {platforms && <span className="max-w-[55%] shrink-0 truncate font-medium">{platforms}</span>}
