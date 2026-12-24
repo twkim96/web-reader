@@ -217,14 +217,14 @@ export function ReadingDashboard({ ownerKey, active = true, onRefresh, records, 
       {notice}
 
       <div className="grid items-start gap-6 sm:gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <section aria-label="독서 달력">
+        <section aria-label="독서 달력" className="reading-calendar">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-semibold tracking-tight sm:text-xl">독서 달력</h2>
             </div>
             <div className="flex items-center gap-1">
               <button type="button" onClick={() => changeMonth(-1)} aria-label="이전 달" className="rounded-full p-2 hover:bg-[color-mix(in_srgb,currentColor_8%,transparent)]"><ChevronLeft size={17} /></button>
-              <span className="min-w-[6.5rem] text-center text-sm font-semibold tabular-nums">{year}년 {monthIndex + 1}월</span>
+              <span className="min-[360px]:min-w-[6.5rem] text-center text-sm font-semibold tabular-nums">{year}년 {monthIndex + 1}월</span>
               <button type="button" onClick={() => changeMonth(1)} aria-label="다음 달" className="rounded-full p-2 hover:bg-[color-mix(in_srgb,currentColor_8%,transparent)]"><ChevronRight size={17} /></button>
             </div>
           </div>

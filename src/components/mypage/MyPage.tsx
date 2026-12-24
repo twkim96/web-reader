@@ -893,7 +893,7 @@ export function MyPage(props: Props) {
 
   const exploreLayout = Boolean(bookId || browse || showOverview || showRecommendationList || tab === 'browse');
   return (
-    <div data-my-page="true" data-explore-layout={exploreLayout || undefined} data-explore-home={showOverview && !bookId || undefined} data-wide-explore={wide && (bookId || browse || showOverview || showRecommendationList) ? true : undefined} className={`min-h-dvh ${theme.bg} ${theme.text} font-sans transition-colors duration-300`} style={themeVariables}>
+    <div data-my-page="true" data-glass-panels={dockStyle === 'glass' || undefined} data-explore-layout={exploreLayout || undefined} data-explore-home={showOverview && !bookId || undefined} data-wide-explore={wide && (bookId || browse || showOverview || showRecommendationList) ? true : undefined} className={`min-h-dvh ${theme.bg} ${theme.text} font-sans transition-colors duration-300`} style={themeVariables}>
       <LibraryHeader title={heading} icon={personal ? UserRound : activeGroup?.icon}
         leading={leading}>
         {shortcuts}
