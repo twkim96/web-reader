@@ -54,12 +54,12 @@ export function CatalogFilters(props: Props) {
         close();
       }}>
       {field && <FilterOptions key={field} {...props} id={id} field={field} close={close} />}
-      <div className="catalog-filters pointer-events-auto grid grid-cols-1 overflow-y-auto overscroll-contain rounded-3xl px-2 py-1">
+      <div className="catalog-filters pointer-events-auto grid grid-cols-1 overflow-y-auto overscroll-contain rounded-3xl p-1">
         {fields.map(name => (
           <button key={name} type="button" aria-label={`도서 ${name} 필터`} aria-haspopup="listbox"
             aria-expanded={field === name} aria-controls={field === name ? id : undefined}
             aria-description={name === '플랫폼' ? current.label : undefined}
-            className="flex min-h-11 items-center justify-between gap-1 px-1 font-medium aria-expanded:text-accent-500 focus-visible:outline-accent-500"
+            className="flex min-h-11 items-center justify-between gap-1 px-2 font-medium aria-expanded:rounded-xl aria-expanded:font-bold focus-visible:outline-accent-500"
             onClick={event => {
               trigger.current = event.currentTarget;
               setField(field === name ? null : name);
