@@ -369,7 +369,7 @@ export const LibraryReadingStatisticsModal: React.FC<Props> = ({
                 ))}
               </div>
 
-              <div className={`flex overflow-x-auto ${embedded ? 'period-picker mt-5 w-fit max-w-full gap-1' : `${sectionClass} mt-2.5 gap-0.5 rounded-xl p-0.5 sm:rounded-2xl`}`}>
+              <div className={`period-picker flex overflow-x-auto gap-1 ${embedded ? 'mt-5 w-fit max-w-full' : 'mt-2.5'}`}>
                 {rangeLabels.map((item) => (
                   <button
                     key={item.value}
@@ -377,9 +377,9 @@ export const LibraryReadingStatisticsModal: React.FC<Props> = ({
                     data-reading-statistics-range={item.value}
                     onClick={() => setRange(item.value)}
                     aria-pressed={range === item.value}
-                    className={embedded
-                      ? 'min-h-11 shrink-0 whitespace-nowrap rounded-full px-3 text-sm font-medium transition-colors hover:bg-current/5 focus-visible:-outline-offset-2 aria-pressed:bg-current/15 aria-pressed:opacity-100 opacity-75 sm:px-4'
-                      : `min-h-8 min-w-[3.75rem] flex-1 rounded-lg px-2 text-[11px] font-bold sm:min-h-9 sm:rounded-xl sm:text-xs ${range === item.value ? 'bg-accent-600 text-white' : 'opacity-60 hover:opacity-100'}`}
+                    className={`whitespace-nowrap rounded-full font-medium opacity-75 transition-colors hover:bg-current/5 focus-visible:-outline-offset-2 aria-pressed:bg-current/15 aria-pressed:opacity-100 ${embedded
+                      ? 'min-h-11 shrink-0 px-3 text-sm sm:px-4'
+                      : 'min-h-8 min-w-[3.75rem] flex-1 px-2 text-[11px] sm:min-h-9 sm:text-xs'}`}
                   >
                     {local?.recentOnly && item.value === 'all' ? '확인된 기록' : item.label}
                   </button>
