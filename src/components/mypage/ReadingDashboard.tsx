@@ -188,7 +188,7 @@ export function ReadingDashboard({ ownerKey, active = true, onRefresh, records, 
         { title: '', rows: [{ label: '내 설정', icon: Settings, action: () => records('sharing') }] },
       ].map(({ title, rows }) => (
         <div key={title}>
-          {title && <h2 className="mb-1 text-sm font-bold">{title}</h2>}
+          {title && <h2 className="sr-only">{title}</h2>}
           <div className="menu-panel">
             {rows.map(({ label, icon: Icon, action }) => (
               <button key={label} type="button" className="flex min-h-12 w-full items-center gap-3 border-b border-current/10 text-sm font-medium hover:text-accent-500" onClick={action}>
@@ -205,8 +205,7 @@ export function ReadingDashboard({ ownerKey, active = true, onRefresh, records, 
   return (
     <div className="flex flex-col gap-[var(--explore-section-gap,1.5rem)] sm:gap-[var(--explore-section-gap,2rem)]">
       <section aria-label="독서 시간 요약" className="summary-panel">
-        <h2 className="text-lg font-semibold tracking-tight sm:text-xl">독서 시간</h2>
-        <dl className="explore-heading-content mt-4 grid grid-cols-3 gap-3 sm:gap-6">
+        <dl className="grid grid-cols-3 gap-3 sm:gap-6">
           {['오늘', '이번 달', currentData?.recentOnly ? '확인된 기록' : '전체'].map((label, index) => (
             <div key={label} className="min-w-0">
               <dt className="text-xs opacity-60 sm:text-sm">{label}</dt>
@@ -220,15 +219,10 @@ export function ReadingDashboard({ ownerKey, active = true, onRefresh, records, 
 
       <div className="grid items-start gap-6 sm:gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <section aria-label="독서 달력" className="reading-calendar">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-lg font-semibold tracking-tight sm:text-xl">독서 달력</h2>
-            </div>
-            <div className="flex items-center gap-1">
-              <button type="button" onClick={() => changeMonth(-1)} aria-label="이전 달" className="rounded-full p-2 hover:bg-[color-mix(in_srgb,currentColor_8%,transparent)]"><ChevronLeft size={17} /></button>
-              <span className="min-[360px]:min-w-[6.5rem] text-center text-sm font-semibold tabular-nums">{year}년 {monthIndex + 1}월</span>
-              <button type="button" onClick={() => changeMonth(1)} aria-label="다음 달" className="rounded-full p-2 hover:bg-[color-mix(in_srgb,currentColor_8%,transparent)]"><ChevronRight size={17} /></button>
-            </div>
+          <div className="flex items-center justify-center gap-2">
+            <button type="button" onClick={() => changeMonth(-1)} aria-label="이전 달" className="rounded-full p-2 hover:bg-[color-mix(in_srgb,currentColor_8%,transparent)]"><ChevronLeft size={17} /></button>
+            <span className="min-w-[6.5rem] text-center text-sm font-semibold tabular-nums">{year}년 {monthIndex + 1}월</span>
+            <button type="button" onClick={() => changeMonth(1)} aria-label="다음 달" className="rounded-full p-2 hover:bg-[color-mix(in_srgb,currentColor_8%,transparent)]"><ChevronRight size={17} /></button>
           </div>
           <div className="explore-heading-content mt-3 grid grid-cols-7 text-center text-xs">
             {['일', '월', '화', '수', '목', '금', '토'].map((day) => <span key={day} className="py-2 opacity-65">{day}</span>)}
