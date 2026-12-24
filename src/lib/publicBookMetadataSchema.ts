@@ -21,6 +21,19 @@ export type PublicBookPlatformMetadata = {
   lastSuccessAt: string;
 };
 
+export function getMostViewedPlatform(platforms: readonly PublicBookPlatformMetadata[]) {
+  let best: PublicBookPlatformMetadata | undefined;
+  let highest = -1;
+  for (const entry of platforms) {
+    const count = entry.viewCount ?? entry.downloadCount ?? -1;
+    if (count > highest) {
+      best = entry;
+      highest = count;
+    }
+  }
+  return best;
+}
+
 export type PublicBookMetadata = {
   schemaVersion: 1;
   titleKey: string;

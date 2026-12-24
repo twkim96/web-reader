@@ -10,6 +10,7 @@ import { platformLabels, getDiscoveryAuthorBooks, getDiscoveryTagGraph, getDisco
 import { getUnifiedDisplayTags, previewTagsForBook, type UnifiedDisplayTag } from '../../lib/discoveryTagSlots';
 import { useLocalReadingReportSessions } from '../../hooks/useLocalReadingReportSessions';
 import { isGuestOwner, type OwnerKey } from '../../lib/ownerIdentity';
+import { getMostViewedPlatform } from '../../lib/publicBookMetadataSchema';
 import type { PublicBookMetadata } from '../../lib/publicBookMetadata';
 import { getPublicBookCoverCandidates } from '../../lib/publicBookMetadataSchema';
 import { parsePublicBookReview, PUBLIC_BOOK_REVIEW_LIMIT } from '../../lib/publicBookReviews';
@@ -141,11 +142,11 @@ function CommunityReviews({ workId }: { workId: string }) {
   );
 }
 
-function PinnedBookSummary({ title, heading, author, cover, identity, platforms, tags }: {
+function PinnedBookSummary({ title, heading, author, cover, identity, platform, tags }: {
   author?: string | null;
   cover: string | null;
   identity: string;
-  platforms: string;
+  platform: string;
   tags: readonly UnifiedDisplayTag[];
   title: string;
   heading: React.RefObject<HTMLHeadingElement | null>;
@@ -188,10 +189,10 @@ function PinnedBookSummary({ title, heading, author, cover, identity, platforms,
             <span className="truncate text-sm font-semibold">{title}</span>
             {author && <span title={author} className="truncate text-xs opacity-75">{author}</span>}
           </span>
-          {(platforms || keywords) && <span className="flex items-center gap-2 text-xs">
-            {platforms && <span className="max-w-[55%] shrink-0 truncate font-medium">{platforms}</span>}
+          <span className="flex items-center gap-2 text-xs">
+            <span className="shrink-0 font-medium">{platform}</span>
             {keywords && <span className="truncate opacity-75">{keywords}</span>}
-          </span>}
+          </span>
         </span>
       </button>
     </div>
@@ -388,8 +389,8 @@ export function BookDetail({ hiddenWorks, bookId, discovery, readBook, ownerKey,
   return (
     <div className="explore-detail">
       <PinnedBookSummary title={title} heading={titleHeading} cover={cover} identity={lookupId} author={author}
-        platforms={[...new Set([...platforms.values()].map(item => item.label))].join(' · ')
-          || (discovery?.aiOnly ? platformLabels[discovery.coverPlatform ?? 'general'] : '')}
+        platform={getMostViewedPlatform(metadata?.platforms ?? [])?.label
+          || platforms.values().next().value?.label || platformLabels.general}
         tags={detailTags} />
       <section className="mypage-section explore-profile" aria-label="도서 기본정보">
         <div className="flex items-start gap-4 sm:gap-6">

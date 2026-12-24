@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import {
   FILE_CHECK_TITLE_NORMALIZER_VERSION,
+  getMostViewedPlatform,
   getPublicBookCoverCandidates,
   getPublicBookMetadataAliasCandidates,
   normalizePublicBookMetadataAlias,
@@ -163,4 +164,14 @@ export const getDoc = (ref) => globalThis.publicMetadataTestRead(ref);`;
     delete globalThis.publicMetadataTestRead;
     hooks.deregister();
   }
+});
+
+test('selects one platform by views or Series downloads and leaves missing metrics to the catalog', () => {
+  const series = { downloadCount: 100 };
+  const kakao = { viewCount: 300 };
+  const novelpia = { viewCount: 200 };
+  assert.equal(getMostViewedPlatform([series, kakao, novelpia]), kakao);
+  assert.equal(getMostViewedPlatform([novelpia, { downloadCount: 400 }]).downloadCount, 400);
+  assert.equal(getMostViewedPlatform([{}, { viewCount: null }]), undefined);
+  assert.equal(getMostViewedPlatform([]), undefined);
 });

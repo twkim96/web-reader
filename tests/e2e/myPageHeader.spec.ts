@@ -632,6 +632,7 @@ test('mobile book detail scrolls related covers and opens a material match from 
   await expect(pinned).toBeVisible();
   await expect(pinned).toContainText('모험가');
   await expect(pinned).toContainText('네이버 시리즈');
+  await expect(pinned).not.toContainText('카카오페이지');
   await expect(pinned).toContainText('#크툴루');
   const header = page.getByRole('heading', { name: '상세정보', exact: true });
   const headerBox = await header.boundingBox();
