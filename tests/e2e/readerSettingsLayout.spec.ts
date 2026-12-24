@@ -13,7 +13,7 @@ test('additional bundled fonts decode Korean and Latin text', async ({ page }) =
   }
 });
 
-test('reader fonts expand into a vertical list and selected local font reaches the book', async ({ page }) => {
+test('reader font picker previews local fonts and selected local font reaches the book', async ({ page }) => {
   const remoteFontRequests: string[] = [];
   await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, route => {
     remoteFontRequests.push(route.request().url());
@@ -39,6 +39,10 @@ test('reader fonts expand into a vertical list and selected local font reaches t
   await expect(page.getByRole('button', { name: '단락 간격 늘리기' })).toBeVisible();
   await page.getByRole('button', { name: /^글꼴/ }).click();
   const row = page.locator('[data-reader-font-options]');
+  await expect(row.getByText('고운돋움')).toHaveCSS('font-family', /GowunDodum/);
+  await page.mouse.click(8, 8);
+  await expect(row).toBeHidden();
+  await page.getByRole('button', { name: /^글꼴/ }).click();
   await expect(row.locator('button')).toHaveText(['리디 바탕', '조선 명조', '조선 굴림', '고운바탕', '고운돋움']);
   const rows = await row.locator('button').evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().toJSON()));
   for (let i = 1; i < rows.length; i++) expect(rows[i].top).toBeGreaterThanOrEqual(rows[i - 1].bottom);
@@ -154,6 +158,8 @@ test('Korean spacing controls apply and persist seven levels without texturing d
   await mode.click();
   expect(await tabs.boundingBox()).toEqual(before);
   await expect(dialog.getByRole('group', { name: '열람방식 선택' }).getByRole('button')).toHaveText(['스크롤', '상/하', '좌/우', '4방향']);
+  await page.keyboard.press('Escape');
+  await expect(mode).toBeFocused();
   for (const label of ['열람방식', '상/하 탭 영역', '좌/우 탭 영역']) {
     await expect(dialog.getByText(label, { exact: true })).toBeVisible();
   }

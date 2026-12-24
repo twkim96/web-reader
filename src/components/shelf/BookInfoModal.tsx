@@ -503,7 +503,7 @@ export const BookInfoModal: React.FC<Props> = ({
                 </h3>
                 <p className="app-menu-secondary mt-1 break-all text-xs leading-relaxed">{book.name}</p>
 
-                <div className="reader-group mt-auto py-2">
+                <div className="mt-auto pt-3">
                   <div className="flex flex-wrap items-baseline justify-between gap-x-2 text-xs">
                     <span className="app-menu-secondary">읽기 진행률</span>
                     <strong className="text-base font-bold tabular-nums">{progressPercent.toFixed(1)}%</strong>

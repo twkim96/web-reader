@@ -2706,8 +2706,7 @@ try {
       { voiceURI: 'voice-ja', name: 'Regression Japanese', lang: 'ja-JP', default: false, localService: true },
     ]);
     await new Promise((resolve) => setTimeout(resolve, 50));
-    const selectionTtsVoiceOptions = selectionTtsControls
-      ?.querySelectorAll('select')[1]?.querySelectorAll('option').length ?? 0;
+    let selectionTtsVoiceOptions = 0;
     const selectionTtsOverlayShown = renderer.getContents().some(({ overlayer }) => (
       overlayer?.element?.querySelector('[data-reader-tts-highlight="true"]')
     ));
@@ -2725,11 +2724,13 @@ try {
     const selectionTtsOverlayCleared = !renderer.getContents().some(({ overlayer }) => (
       overlayer?.element?.querySelector('[data-reader-tts-highlight="true"]')
     ));
-    const voiceSelect = document.querySelector('[data-reader-tts-controls="true"]')?.querySelectorAll('select')[1];
+    const voiceSelect = document.querySelector('[data-reader-tts-controls="true"]')?.querySelector('[data-reader-picker="음성"]');
     if (voiceSelect) {
-      const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set;
-      setter?.call(voiceSelect, 'voice-en');
-      voiceSelect.dispatchEvent(new Event('change', { bubbles: true }));
+      voiceSelect.closest('details').open = true;
+      voiceSelect.click();
+      await window.__regressionNextFrame();
+      selectionTtsVoiceOptions = document.querySelectorAll('dialog[open] [data-picker-value]').length;
+      document.querySelector('dialog[open] [data-picker-value="voice-en"]').click();
       await new Promise((resolve) => setTimeout(resolve, 50));
       document.querySelector('[data-reader-tts-controls="true"] button[aria-label="재생"]')?.click();
       const explicitVoiceDeadline = performance.now() + 2000;
@@ -2737,8 +2738,10 @@ try {
         await new Promise((resolve) => setTimeout(resolve, 20));
       }
       window.__finishBrowserSpeech?.();
-      setter?.call(voiceSelect, '');
-      voiceSelect.dispatchEvent(new Event('change', { bubbles: true }));
+      voiceSelect.closest('details').open = true;
+      voiceSelect.click();
+      await window.__regressionNextFrame();
+      document.querySelector('dialog[open] [data-picker-value=""]').click();
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
     document.querySelector('[data-reader-tts-controls="true"] button[aria-label="TTS 중지"]')
@@ -4365,12 +4368,12 @@ try {
     const chapterControls = document.querySelector('[data-reader-tts-controls="true"]');
     const lastChapterIndex = Number(chapterControls?.dataset.readerTtsIndex ?? -1);
     const hasNextLinearChapter = view.book.sections.slice(content.index + 1).some(section => section.linear !== 'no');
-    const endActionSelect = [...(chapterControls?.querySelectorAll('label') ?? [])]
-      .find((label) => label.textContent?.includes('장 끝 동작'))?.querySelector('select');
+    const endActionSelect = chapterControls?.querySelector('[data-reader-picker="장 끝 동작"]');
     if (endActionSelect) {
-      const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set;
-      setter.call(endActionSelect, 'next');
-      endActionSelect.dispatchEvent(new Event('change', { bubbles: true }));
+      endActionSelect.closest('details').open = true;
+      endActionSelect.click();
+      await window.__regressionNextFrame();
+      document.querySelector('dialog[open] [data-picker-value="next"]').click();
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
     const cancelBeforeLastSkip = window.__browserSpeechStats.cancel;
@@ -4387,9 +4390,10 @@ try {
     const lastChapterFinished = Boolean(document.querySelector('[data-reader-tts-controls="true"]')
       ?.textContent?.includes('현재 장 완료'));
     if (endActionSelect) {
-      const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set;
-      setter.call(endActionSelect, 'stop');
-      endActionSelect.dispatchEvent(new Event('change', { bubbles: true }));
+      endActionSelect.closest('details').open = true;
+      endActionSelect.click();
+      await window.__regressionNextFrame();
+      document.querySelector('dialog[open] [data-picker-value="stop"]').click();
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
     document.querySelector('[data-reader-tts-controls="true"] button[aria-label="TTS 중지"]')

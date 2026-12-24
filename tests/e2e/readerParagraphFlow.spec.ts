@@ -66,8 +66,10 @@ for (const format of ['epub', 'txt'] as const) {
     await openOptions();
     await wrapToggle.click();
     await expect(wrap).toBeVisible();
-    await indentToggle.click();
+    await page.keyboard.press('Escape');
     await expect(wrap).toBeHidden();
+    await expect(wrapToggle).toBeFocused();
+    await indentToggle.click();
     await indent.getByRole('button', { name: '한 글자' }).click();
     await expect(indent).toBeHidden();
     await expect(indentToggle).toContainText('한 글자');

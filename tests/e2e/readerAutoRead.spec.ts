@@ -156,7 +156,12 @@ test('skipping the last TTS sentence starts the following chapter', async ({ pag
   await expect(controls).toContainText('현재 장 연속 읽는 중');
   const options = controls.getByText('음성·언어·속도', { exact: true });
   await options.click();
-  await controls.getByLabel('장 끝 동작').selectOption('next');
+  await controls.getByRole('button', { name: /^언어/ }).click();
+  await controls.getByRole('searchbox').fill('한국어');
+  await expect(controls.getByRole('group', { name: '언어 선택' })).toContainText('한국어');
+  await page.keyboard.press('Escape');
+  await controls.getByRole('button', { name: /^장 끝 동작/ }).click();
+  await controls.getByRole('button', { name: '다음 장 계속 듣기', exact: true }).click();
   await options.click();
   const next = controls.getByRole('button', { name: '다음 문장', exact: true });
   const sentences = Number(await controls.getAttribute('data-reader-tts-total'));

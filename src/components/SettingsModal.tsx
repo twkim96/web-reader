@@ -1,6 +1,7 @@
 // src/components/SettingsModal.tsx
 import React, { useState } from 'react';
-import { Check, ChevronDown, Languages, RotateCcw, Minus, Plus } from 'lucide-react';
+import { ReaderPicker } from './reader/ReaderPicker';
+import { ChevronDown, Languages, RotateCcw, Minus, Plus } from 'lucide-react';
 import type {
   AnnotationPaletteItem,
   HighlightColorId,
@@ -34,43 +35,6 @@ const fonts = [
   ['ridi', '리디 바탕'], ['chosunIlboMyungjo', '조선 명조'],
   ['chosunGu', '조선 굴림'], ['gowunBatang', '고운바탕'], ['gowunDodum', '고운돋움'],
 ] as const;
-
-function SettingChoices<T extends string>({ label, options, value, onSelect, border, fontOptions, expanded, onToggle }: {
-  label: string;
-  options: readonly { value: T; label: string }[];
-  value: string;
-  onSelect: (value: T) => void;
-  border: string;
-  fontOptions?: boolean;
-  expanded: boolean;
-  onToggle: () => void;
-}) {
-  const trigger = React.useRef<HTMLButtonElement>(null);
-  const current = options.find(option => option.value === value) ?? options[0];
-  return <>
-    <button type="button" ref={trigger} aria-expanded={expanded} onClick={onToggle}
-      className="flex min-h-12 w-full items-center justify-between gap-2 text-sm">
-      <span>{label}</span>
-      <span className="flex items-center gap-1 font-semibold">{current.label}
-        <ChevronDown size={15} className={expanded ? 'rotate-180' : '-rotate-90'} />
-      </span>
-    </button>
-    {expanded && <div data-reader-font-options={fontOptions} role="group" aria-label={label + ' 선택'} className="pl-3">
-      {options.map(option => (
-        <button key={option.value} type="button" aria-pressed={option.value === current.value}
-          onClick={() => {
-            trigger.current?.focus({ preventScroll: true });
-            onToggle();
-            onSelect(option.value);
-          }}
-          className={`flex min-h-11 w-full items-center justify-between border-t ${border} px-1 text-sm hover:text-accent-500`}>
-          {option.label}
-          {option.value === current.value && <Check size={18} aria-hidden="true" />}
-        </button>
-      ))}
-    </div>}
-  </>;
-}
 
 interface SettingsModalProps {
   settings: ViewerSettings;
@@ -116,7 +80,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   });
   const showAnnotationPalette = openGroup === 'palette';
   const showLanguageTools = openGroup === 'language';
-  const labelStyle = "text-xs font-semibold block text-left mb-1 app-menu-secondary";
   const stepperBtnStyle = 'grid size-10 place-items-center rounded-full hover:bg-current/5 active:scale-95 disabled:opacity-30';
   const resetTypography = () => {
     setOpenGroup(null);
@@ -170,7 +133,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const textChoice = <K extends 'firstLineIndent' | 'koreanWordWrap',>(
     label: string, key: K, options: ReadonlyArray<readonly [NonNullable<ViewerSettings[K]>, string]>,
   ) => (
-    <SettingChoices label={label} {...disclosure(key)} border={theme.border} value={settings[key] ?? 'book'}
+    <ReaderPicker label={label} value={settings[key] ?? 'book'}
       options={options.map(([value, label]) => ({ value, label }))}
       onSelect={value => onUpdateSettings({ [key]: value })} />
   );
@@ -241,7 +204,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       <div ref={content} key={String(behavior)} data-reader-settings-content="true" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4 sm:px-6">
         {!isFixedLayout && <div hidden={behavior} className="space-y-3">
           <div className="reader-group">
-            <SettingChoices label="글꼴" {...disclosure("font")} fontOptions border={theme.border} value={settings.fontFamily}
+            <ReaderPicker label="글꼴" fontOptions value={settings.fontFamily}
               options={fonts.map(([value, label]) => ({ value, label }))}
               onSelect={fontFamily => onUpdateSettings({ fontFamily })} />
             {renderStepperRow({
@@ -308,7 +271,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </div>}
         <div hidden={!behavior} className="space-y-4">
           <div data-reader-settings-navigation="true" className="reader-group">
-            <SettingChoices label="열람방식" {...disclosure("mode")} border={theme.border} value={selectedNavMode}
+            <ReaderPicker label="열람방식" value={selectedNavMode}
               options={navOptions} onSelect={navMode => onUpdateSettings({ navMode })} />
             {!isFixedLayout && (
               <label
@@ -381,81 +344,24 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </button>
 
               {showLanguageTools && (
-                <div className={`space-y-3 border-t ${theme.border} p-3`}>
-                  <label className="block">
-                    <span className={labelStyle}>Translation path</span>
-                    <select
-                      aria-label="기본 번역 경로"
-                      value={settings.translationProvider}
-                      onChange={(event) => onUpdateSettings({
-                        translationProvider: event.target.value as ViewerSettings['translationProvider'],
-                      })}
-                      className={`app-menu-sheet-action min-h-10 w-full rounded-xl border ${theme.border} px-3 text-xs font-bold outline-none`}
-                    >
-                      {READER_TRANSLATION_PROVIDERS.map((provider) => (
-                        <option
-                          key={provider.value}
-                          value={provider.value}
-                          disabled={provider.value === 'browser' && !browserTranslatorAvailable}
-                        >
-                          {provider.label}
-                          {provider.value === 'auto' ? ' (내장 우선, Google fallback)' : ''}
-                          {provider.value === 'browser' && !browserTranslatorAvailable ? ' (현재 미지원)' : ''}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-
-                  <div className="grid grid-cols-2 gap-2">
-                    <label className="block min-w-0">
-                      <span className={labelStyle}>Source</span>
-                      <select
-                        aria-label="번역 원문 언어"
-                        value={settings.translationSourceLanguage}
-                        onChange={(event) => onUpdateSettings({
-                          translationSourceLanguage: event.target.value as ViewerSettings['translationSourceLanguage'],
-                        })}
-                        className={`app-menu-sheet-action min-h-10 w-full rounded-xl border ${theme.border} px-2 text-xs font-bold outline-none`}
-                      >
-                        <option value="auto">자동 추정</option>
-                        {READER_LANGUAGE_OPTIONS.map((language) => (
-                          <option key={language.value} value={language.value}>{language.label}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="block min-w-0">
-                      <span className={labelStyle}>Target</span>
-                      <select
-                        aria-label="번역 대상 언어"
-                        value={settings.translationTargetLanguage}
-                        onChange={(event) => onUpdateSettings({
-                          translationTargetLanguage: event.target.value as ViewerSettings['translationTargetLanguage'],
-                        })}
-                        className={`app-menu-sheet-action min-h-10 w-full rounded-xl border ${theme.border} px-2 text-xs font-bold outline-none`}
-                      >
-                        {READER_LANGUAGE_OPTIONS.map((language) => (
-                          <option key={language.value} value={language.value}>{language.label}</option>
-                        ))}
-                      </select>
-                    </label>
-                  </div>
-
-                  <label className="block">
-                    <span className={labelStyle}>Dictionary</span>
-                    <select
-                      aria-label="기본 사전 경로"
-                      value={settings.dictionaryProvider}
-                      onChange={(event) => onUpdateSettings({
-                        dictionaryProvider: event.target.value as ViewerSettings['dictionaryProvider'],
-                      })}
-                      className={`app-menu-sheet-action min-h-10 w-full rounded-xl border ${theme.border} px-3 text-xs font-bold outline-none`}
-                    >
-                      {READER_DICTIONARY_PROVIDERS.map((provider) => (
-                        <option key={provider.value} value={provider.value}>{provider.label}</option>
-                      ))}
-                    </select>
-                  </label>
-
+                <div className={`divide-y divide-current/10 border-t ${theme.border}`}>
+                  <ReaderPicker label="기본 번역 경로" value={settings.translationProvider}
+                    options={READER_TRANSLATION_PROVIDERS.map(provider => ({
+                      ...provider,
+                      disabled: provider.value === 'browser' && !browserTranslatorAvailable,
+                      label: provider.label + (provider.value === 'auto' ? ' (내장 우선, Google 대체)'
+                        : provider.value === 'browser' && !browserTranslatorAvailable ? ' (현재 미지원)' : ''),
+                    }))}
+                    onSelect={translationProvider => onUpdateSettings({ translationProvider })} />
+                  <ReaderPicker label="번역 원문 언어" value={settings.translationSourceLanguage}
+                    options={[{ value: 'auto' as const, label: '자동 추정' }, ...READER_LANGUAGE_OPTIONS]}
+                    onSelect={translationSourceLanguage => onUpdateSettings({ translationSourceLanguage })} />
+                  <ReaderPicker label="번역 대상 언어" value={settings.translationTargetLanguage}
+                    options={READER_LANGUAGE_OPTIONS}
+                    onSelect={translationTargetLanguage => onUpdateSettings({ translationTargetLanguage })} />
+                  <ReaderPicker label="기본 사전 경로" value={settings.dictionaryProvider}
+                    options={READER_DICTIONARY_PROVIDERS}
+                    onSelect={dictionaryProvider => onUpdateSettings({ dictionaryProvider })} />
                   <p className="text-xs font-bold leading-relaxed app-menu-secondary">
                     내장 Translator API는 지원되는 데스크톱 브라우저에서만 표시됩니다. 외부 경로는 실행할 때 선택 원문을 새 탭으로 전달합니다.
                   </p>

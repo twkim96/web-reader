@@ -1,5 +1,6 @@
 'use client';
 
+import { ReaderPicker } from './ReaderPicker';
 import React from 'react';
 import {
   ChevronLeft,
@@ -173,37 +174,14 @@ export const ReaderTtsControls = ({
         <summary className="min-h-11 cursor-pointer select-none px-2 py-3 text-xs font-bold app-menu-secondary">
           음성·언어·속도
         </summary>
-        <div className="grid grid-cols-1 gap-3 pb-1 sm:grid-cols-2 [&>label]:min-w-0 [&_select]:min-w-0 [&_select]:max-w-full">
-          <label className="grid gap-1 text-[10px] font-black uppercase tracking-wider opacity-70">
-            언어
-            <select
-              value={settings.ttsLanguage}
-              onChange={(event) => onUpdateSettings({
-                ttsLanguage: event.target.value as ViewerSettings['ttsLanguage'],
-                ttsVoiceURI: '',
-              })}
-              className={`app-menu-sheet-action min-h-11 rounded-xl border ${theme.border} px-3 text-xs font-bold normal-case tracking-normal outline-none`}
-            >
-              {READER_TTS_LANGUAGE_OPTIONS.map(({ value, label }) => (
-                <option key={value} value={value}>{label}</option>
-              ))}
-            </select>
-          </label>
-          <label className="grid gap-1 text-[10px] font-black uppercase tracking-wider opacity-70">
-            음성
-            <select
-              value={selectedVoice ? settings.ttsVoiceURI : ''}
-              onChange={(event) => onUpdateSettings({ ttsVoiceURI: event.target.value })}
-              className={`app-menu-sheet-action min-h-11 min-w-0 rounded-xl border ${theme.border} px-3 text-xs font-bold normal-case tracking-normal outline-none`}
-            >
-              <option value="">시스템·브라우저 기본 음성</option>
-              {visibleVoices.map((voice) => (
-                <option key={voice.voiceURI} value={voice.voiceURI}>
-                  {voice.name} · {voice.lang}{voice.localService ? ' · 기기' : ''}
-                </option>
-              ))}
-            </select>
-          </label>
+        <div className="grid min-w-0 grid-cols-1 gap-2 pb-1 sm:grid-cols-2">
+          <ReaderPicker searchable label="언어" value={settings.ttsLanguage} options={READER_TTS_LANGUAGE_OPTIONS}
+            onSelect={ttsLanguage => onUpdateSettings({ ttsLanguage, ttsVoiceURI: '' })} />
+          <ReaderPicker searchable label="음성" value={selectedVoice ? settings.ttsVoiceURI : ''}
+            options={[{ value: '', label: '시스템·브라우저 기본 음성' }, ...visibleVoices.map(voice => ({
+              value: voice.voiceURI, label: voice.name + ' · ' + voice.lang + (voice.localService ? ' · 기기' : ''),
+            }))]}
+            onSelect={ttsVoiceURI => onUpdateSettings({ ttsVoiceURI })} />
           <label className="grid gap-1 text-[10px] font-black uppercase tracking-wider opacity-70 sm:col-span-2">
             속도 {settings.ttsRate.toFixed(1)}×
             <input
@@ -218,19 +196,11 @@ export const ReaderTtsControls = ({
               className="min-h-11 w-full accent-accent-500"
             />
           </label>
-          <label className="grid gap-1 text-[10px] font-black uppercase tracking-wider opacity-70 sm:col-span-2">
-            장 끝 동작
-            <select
-              value={settings.ttsChapterEndAction}
-              onChange={(event) => onUpdateSettings({
-                ttsChapterEndAction: event.target.value as ViewerSettings['ttsChapterEndAction'],
-              })}
-              className={`app-menu-sheet-action min-h-11 rounded-xl border ${theme.border} px-3 text-xs font-bold normal-case tracking-normal outline-none`}
-            >
-              <option value="stop">현재 장에서 멈춤</option>
-              <option value="next">다음 장 계속 듣기</option>
-            </select>
-          </label>
+          <div className="sm:col-span-2">
+            <ReaderPicker label="장 끝 동작" value={settings.ttsChapterEndAction}
+              options={[{ value: 'stop', label: '현재 장에서 멈춤' }, { value: 'next', label: '다음 장 계속 듣기' }] as const}
+              onSelect={ttsChapterEndAction => onUpdateSettings({ ttsChapterEndAction })} />
+          </div>
           <div className="grid gap-2 sm:col-span-2">
             <div className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider opacity-70">
               <Timer size={14} />
