@@ -427,7 +427,7 @@ html[data-viewer-menu-style='glass'] .app-dialog-backdrop,
     width: 100% !important;
     max-width: none !important;
     max-height: 60dvh !important;
-    border-radius: 22px !important;
+    border-radius: var(--app-radius-surface) !important;
     transform: none !important;
     translate: 0 var(--sheet-drag-y, 0px);
     transition: translate 180ms ease-out;

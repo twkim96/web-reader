@@ -48,7 +48,7 @@ function WeeklyReading({ today, totals }: { today: number; totals?: ReadonlyMap<
   });
   const maximum = Math.max(1, ...values.map(item => item.duration));
   const total = values.reduce((sum, item) => sum + item.duration, 0);
-  return <section aria-label="일주일간 독서기록" className="weekly-reading rounded-[22px] bg-gradient-to-br from-accent-500/15 to-current/5 p-5">
+  return <section aria-label="일주일간 독서기록" className="weekly-reading bg-gradient-to-br from-accent-500/15 to-current/5 p-5">
     <h2 className="flex items-center justify-between text-sm font-bold">일주일간 독서기록<ChartNoAxesColumn size={19} aria-hidden="true" /></h2>
     <p className="mt-3 text-3xl font-bold tracking-tight tabular-nums">{totals ? formatReadingDuration(total) : '—'}</p>
     <p className="mt-1 text-xs opacity-75">{totals && `7일 중 ${values.filter(item => item.duration > 0).length}일 읽었어요`}</p>

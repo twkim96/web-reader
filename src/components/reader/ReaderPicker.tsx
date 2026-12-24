@@ -74,7 +74,7 @@ export function ReaderPicker<T extends string>({ label, options, value, onSelect
       </span>
     </button>
     {open && <dialog ref={popup} id={id} aria-label={label}
-      className="reader-picker app-picker-surface app-menu-dock fixed m-0 flex flex-col overflow-hidden rounded-3xl p-1 text-sm backdrop:bg-black/10"
+      className="reader-picker app-picker-surface app-menu-dock fixed m-0 flex flex-col overflow-hidden text-sm backdrop:bg-black/10"
       onCancel={event => { event.preventDefault(); setOpen(false); }}
       onClick={event => {
         event.stopPropagation();
@@ -99,7 +99,7 @@ export function ReaderPicker<T extends string>({ label, options, value, onSelect
         className="min-h-0 overflow-y-auto overscroll-contain">
         {visible.map(item => <button key={item.value} type="button" disabled={item.disabled}
           data-picker-value={item.value} aria-pressed={item.value === current.value}
-          className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left break-words hover:bg-current/5 focus-visible:-outline-offset-2 disabled:opacity-45 aria-pressed:font-semibold"
+          className="flex min-h-11 w-full items-center justify-between gap-3 px-3 py-2 text-left break-words hover:bg-current/5 focus-visible:-outline-offset-2 disabled:opacity-45 aria-pressed:font-semibold"
           onClick={() => { setOpen(false); onSelect(item.value); }}>
           <span className="min-w-0" style={fontOptions ? { fontFamily: READER_FONT_FAMILIES[item.value], fontSize: '1rem' } : undefined}>{item.label}</span>
           {item.value === current.value && <Check size={17} className="shrink-0" aria-hidden="true" />}

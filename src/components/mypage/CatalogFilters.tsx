@@ -54,12 +54,12 @@ export function CatalogFilters(props: Props) {
         close();
       }}>
       {field && <FilterOptions key={field} {...props} id={id} field={field} close={close} />}
-      <div className="catalog-filters pointer-events-auto grid grid-cols-1 overflow-y-auto overscroll-contain rounded-3xl p-1">
+      <div className="catalog-filters pointer-events-auto grid grid-cols-1 overflow-y-auto overscroll-contain">
         {fields.map(name => (
           <button key={name} type="button" aria-label={`도서 ${name} 필터`} aria-haspopup="listbox"
             aria-expanded={field === name} aria-controls={field === name ? id : undefined}
             aria-description={name === '플랫폼' ? current.label : undefined}
-            className="flex min-h-11 items-center justify-between gap-1 px-2 font-medium aria-expanded:rounded-xl aria-expanded:font-bold focus-visible:outline-accent-500"
+            className="flex min-h-11 items-center justify-between gap-1 px-2 font-medium aria-expanded:font-bold focus-visible:outline-accent-500"
             onClick={event => {
               trigger.current = event.currentTarget;
               setField(field === name ? null : name);
@@ -108,7 +108,7 @@ function FilterOptions({ field, id, close, source, selected, tags, genres, onTag
     close();
   };
   return (
-    <div className={`catalog-filter-options app-picker-surface pointer-events-auto flex min-w-0 flex-col rounded-3xl p-1 text-sm ${platform ? 'w-40' : 'flex-1'}`}
+    <div className={`catalog-filter-options app-picker-surface pointer-events-auto flex min-w-0 flex-col text-sm ${platform ? 'w-40' : 'flex-1'}`}
       onKeyDown={event => {
         if (event.nativeEvent.isComposing || event.keyCode === 229) return;
         if (event.key === 'Enter' || (event.target === list.current && event.key === ' ')) {
@@ -131,7 +131,7 @@ function FilterOptions({ field, id, close, source, selected, tags, genres, onTag
         {options.slice(0, limit).map(({ value, label }, i) => (
           <div key={value} id={id + '-' + i} role="option" aria-selected={platform && source === value}
             aria-setsize={options.length} aria-posinset={i + 1} data-active={i === index}
-            className="flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-1 break-all hover:bg-current/10 aria-selected:font-semibold"
+            className="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-3 py-1 break-all hover:bg-current/10 aria-selected:font-semibold"
             onPointerMove={event => { if (event.pointerType === 'mouse') setIndex(i); }}
             onClick={() => choose(value)}>
             {label}{platform && source === value && <Check size={16} aria-hidden />}

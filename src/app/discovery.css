@@ -1,5 +1,35 @@
 @reference "tailwindcss";
 
+/* Shared surface geometry. Keep circular actions and pill tabs independent. */
+:root {
+  --app-radius-surface: 22px;
+  --app-radius-group: 16px;
+  --app-radius-tile: 14px;
+}
+
+.app-panel-radius:is(.app-menu-sheet, .app-menu-material):not(.app-search-modal-radius),
+.explore-profile, .weekly-reading,
+[data-glass-panels] :is(.reading-calendar, .summary-panel, .menu-panel) {
+  border-radius: var(--app-radius-surface);
+}
+
+/* Keep the inner arc concentric with the menu, including its 1px rim. */
+.catalog-filters, .app-picker-surface {
+  --picker-inset: .25rem;
+  padding: var(--picker-inset);
+  border-radius: var(--app-radius-surface);
+}
+.catalog-filters button[aria-expanded='true'],
+.app-picker-surface :is(button, [role='option']) {
+  border-radius: calc(var(--app-radius-surface) - var(--picker-inset) - 1px);
+}
+
+.app-panel-radius :is(.app-menu-sheet-section, .app-menu-sheet-action):is(.rounded-xl, .rounded-2xl),
+.app-panel-radius :is(button, input, textarea).rounded-xl {
+  border-radius: var(--app-radius-2xl);
+}
+.app-panel-radius [data-shelf-view-option] { border-radius: var(--app-radius-tile); }
+
 /* Shade the shelf edges behind the floating glass menus. */
 .shelf-menu-edge-shade {
   display: none;
@@ -66,7 +96,7 @@ html[data-viewer-menu-style="glass"] .period-picker [aria-pressed="true"] {
 /* Keep controls inside sheets light enough to leave the text legible. */
 .reader-group {
   padding-inline: .75rem;
-  border-radius: 1.125rem;
+  border-radius: var(--app-radius-group);
   background-color: color-mix(in srgb, currentColor 5%, transparent);
 }
 .reader-group > :first-child { border-top-width: 0; }
@@ -170,13 +200,11 @@ html[data-viewer-menu-style="glass"] .period-picker [aria-pressed="true"] {
 }
 
 .explore-profile {
-  border-radius: 1.5rem;
   background: color-mix(in srgb, currentColor 4%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 7%, transparent);
   padding: 1rem .75rem;
 }
 
-[data-glass-panels] :is(.reading-calendar, .summary-panel, .menu-panel) { border-radius: 1.5rem; }
 html[data-viewer-menu-style="glass"] .reader-group,
 [data-glass-panels] :is(.explore-profile, .reading-calendar, .summary-panel, .menu-panel) {
   background: linear-gradient(155deg, #ffffff09, transparent 55%), color-mix(in srgb, currentColor 6%, transparent);

@@ -138,7 +138,7 @@ export const ThemeModal: React.FC<ThemeModalProps> = ({
       aria-pressed={settings.theme === key}
       onClick={() => handleThemeClick(key)}
       className={`
-        relative flex aspect-square min-w-0 flex-col items-center justify-center rounded-[14px] border border-current/15 text-center transition-all active:scale-95
+        relative flex aspect-square min-w-0 flex-col items-center justify-center rounded-[var(--app-radius-tile)] border border-current/15 text-center transition-all active:scale-95
         ${t.bg} ${t.text}
         ${settings.theme === key ? 'outline outline-2 outline-offset-2 outline-current' : ''}
       `}
@@ -244,7 +244,7 @@ export const ThemeModal: React.FC<ThemeModalProps> = ({
           </div>
 
           <div
-            className="rounded-[14px] border border-current/10 p-3"
+            className="rounded-[var(--app-radius-tile)] border border-current/10 p-3"
             style={{
               backgroundColor: previewBg,
               color: previewText,
@@ -357,7 +357,7 @@ export const ThemeModal: React.FC<ThemeModalProps> = ({
                   aria-label={`${customTheme.title} 커스텀 테마`}
                   aria-pressed={settings.theme === customTheme.id}
                   onClick={() => handleThemeClick(customTheme.id)}
-                  className={`relative flex aspect-square min-w-0 flex-col items-center justify-center rounded-[14px] border border-current/15 text-center transition-all active:scale-95 ${settings.theme === customTheme.id ? 'outline outline-2 outline-offset-2 outline-current' : ''}`}
+                  className={`relative flex aspect-square min-w-0 flex-col items-center justify-center rounded-[var(--app-radius-tile)] border border-current/15 text-center transition-all active:scale-95 ${settings.theme === customTheme.id ? 'outline outline-2 outline-offset-2 outline-current' : ''}`}
                   style={{
                     backgroundColor: customTheme.bgColor,
                     color: customTheme.textColor,
@@ -385,7 +385,7 @@ export const ThemeModal: React.FC<ThemeModalProps> = ({
             ] as const).map(([value, label, Icon]) => (
               <button key={value} type="button" aria-pressed={shelfView === value}
                 data-shelf-view-option={value} onClick={() => setShelfViewMode(value)}
-                className="reader-choice flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl text-xs font-medium aria-pressed:font-semibold">
+                className="reader-choice flex min-h-14 flex-col items-center justify-center gap-1 text-xs font-medium aria-pressed:font-semibold">
                 <Icon size={18} />{label}
               </button>
             ))}
@@ -408,7 +408,7 @@ export const ThemeModal: React.FC<ThemeModalProps> = ({
                   data-shelf-dock-style-option={value}
                   data-menu-style-material={value}
                   onClick={() => onUpdateSettings({ shelfDockStyle: value })}
-                  className="app-menu-style-preview relative flex aspect-square min-w-0 flex-col items-center justify-center gap-1 overflow-hidden rounded-[14px] border p-1.5 text-center transition-all active:scale-95"
+                  className="app-menu-style-preview relative flex aspect-square min-w-0 flex-col items-center justify-center gap-1 overflow-hidden rounded-[var(--app-radius-tile)] border p-1.5 text-center transition-all active:scale-95"
                 >
                   <span data-menu-style-texture-preview="true" className="relative z-[1] flex h-7.5 w-[90%] items-end justify-center gap-1 overflow-hidden rounded-lg border border-current/10 bg-current/5 p-1">
                     <span className="h-2.5 w-1 rounded-full bg-current opacity-30" />
@@ -420,7 +420,7 @@ export const ThemeModal: React.FC<ThemeModalProps> = ({
                     <>
                       <span
                         data-shelf-dock-style-selected-box="true"
-                        className="pointer-events-none absolute inset-0 z-[2] rounded-[14px] border-2 border-current"
+                        className="pointer-events-none absolute inset-0 z-[2] rounded-[inherit] border-2 border-current"
                         aria-hidden="true"
                       />
                       <Check className="absolute right-1.5 top-1.5 z-[3] text-current" size={13} strokeWidth={3} />
