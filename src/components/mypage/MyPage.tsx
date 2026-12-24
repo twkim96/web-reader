@@ -1014,7 +1014,7 @@ export function MyPage(props: Props) {
           {tab === 'reviews' && (signedIn ? <MyReviews key={ownerKey} owner={ownerKey} onOpenBook={openBookById} />
             : <p className="mypage-section text-sm">내 평가는 로그인 후 이용할 수 있습니다.</p>)}
           {tab === 'sharing' && <>
-            <section className="mypage-section max-w-md space-y-2" aria-label="화면 설정">
+            <section className="mypage-section summary-panel max-w-md space-y-2" aria-label="화면 설정">
               <h2 className="text-xl font-semibold">화면 설정</h2>
               <label className="flex min-h-10 items-center justify-between gap-4 text-sm">
                 추천 도서 보기

@@ -103,7 +103,7 @@ export function MyPageSharingSettings({ owner }: { owner: OwnerKey }) {
   };
 
   return (
-    <section className="mypage-section space-y-4" aria-label="프로필 및 공개 설정">
+    <section className="mypage-section summary-panel space-y-4" aria-label="프로필 및 공개 설정">
       <h2 className="text-xl font-semibold">프로필 및 공개 설정</h2>
       {!draft && !error && <p role="status" className="text-sm opacity-70">설정을 불러오는 중…</p>}
       {error && <p role="alert" className="text-sm text-accent-500">{error} <button type="button" className="underline" onClick={() => { setError(''); setAttempt((count) => count + 1); }}>서버 설정 다시 불러오기</button></p>}

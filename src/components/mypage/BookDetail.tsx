@@ -376,7 +376,7 @@ export function BookDetail({ hiddenWorks, bookId, discovery, readBook, ownerKey,
       <div className="explore-content explore-sections min-w-0">
       {discovery?.synopsis && <BookSynopsis key={`${discovery.synopsis.workId}:${discovery.synopsis.shard}`} reference={discovery.synopsis} platformKeys={platformKeys} />}
       {hasPersonal && (
-        <section className="mypage-section" aria-label="내 독서 기록">
+        <section className="mypage-section summary-panel" aria-label="내 독서 기록">
           <h2 className="explore-subheading">내 독서 기록</h2>
           {personal.hasRead && (
             <dl className="mt-3 flex items-start gap-8 text-sm sm:gap-10">

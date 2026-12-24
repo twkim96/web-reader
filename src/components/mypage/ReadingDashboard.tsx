@@ -48,7 +48,7 @@ function WeeklyReading({ today, totals }: { today: number; totals?: ReadonlyMap<
   });
   const maximum = Math.max(1, ...values.map(item => item.duration));
   const total = values.reduce((sum, item) => sum + item.duration, 0);
-  return <section aria-label="일주일간 독서기록" className="rounded-[22px] bg-gradient-to-br from-accent-500/15 to-current/5 p-5">
+  return <section aria-label="일주일간 독서기록" className="weekly-reading rounded-[22px] bg-gradient-to-br from-accent-500/15 to-current/5 p-5">
     <h2 className="flex items-center justify-between text-sm font-bold">일주일간 독서기록<ChartNoAxesColumn size={19} aria-hidden="true" /></h2>
     <p className="mt-3 text-3xl font-bold tracking-tight tabular-nums">{totals ? formatReadingDuration(total) : '—'}</p>
     <p className="mt-1 text-xs opacity-75">{totals && `7일 중 ${values.filter(item => item.duration > 0).length}일 읽었어요`}</p>
@@ -189,12 +189,14 @@ export function ReadingDashboard({ ownerKey, active = true, onRefresh, records, 
       ].map(({ title, rows }) => (
         <div key={title}>
           {title && <h2 className="mb-1 text-sm font-bold">{title}</h2>}
-          {rows.map(({ label, icon: Icon, action }) => (
-            <button key={label} type="button" className="flex min-h-12 w-full items-center gap-3 border-b border-current/10 text-sm font-medium hover:text-accent-500" onClick={action}>
-              <Icon size={18} aria-hidden="true" />{label}
-              <ChevronRight size={16} className="ml-auto opacity-50" aria-hidden="true" />
-            </button>
-          ))}
+          <div className="menu-panel">
+            {rows.map(({ label, icon: Icon, action }) => (
+              <button key={label} type="button" className="flex min-h-12 w-full items-center gap-3 border-b border-current/10 text-sm font-medium hover:text-accent-500" onClick={action}>
+                <Icon size={18} aria-hidden="true" />{label}
+                <ChevronRight size={16} className="ml-auto opacity-50" aria-hidden="true" />
+              </button>
+            ))}
+          </div>
         </div>
       ))}
     </nav>
@@ -202,7 +204,7 @@ export function ReadingDashboard({ ownerKey, active = true, onRefresh, records, 
 
   return (
     <div className="flex flex-col gap-[var(--explore-section-gap,1.5rem)] sm:gap-[var(--explore-section-gap,2rem)]">
-      <section aria-label="독서 시간 요약">
+      <section aria-label="독서 시간 요약" className="summary-panel">
         <h2 className="text-lg font-semibold tracking-tight sm:text-xl">독서 시간</h2>
         <dl className="explore-heading-content mt-4 grid grid-cols-3 gap-3 sm:gap-6">
           {['오늘', '이번 달', currentData?.recentOnly ? '확인된 기록' : '전체'].map((label, index) => (

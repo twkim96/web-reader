@@ -360,7 +360,7 @@ export const LibraryReadingStatisticsModal: React.FC<Props> = ({
             <p role="status" className="py-16 text-center text-sm app-menu-secondary">통계를 불러오는 중...</p>
           ) : (
             <>
-              <div className={embedded ? 'grid grid-cols-3 gap-3 sm:gap-6' : 'grid grid-cols-3 gap-1.5'}>
+              <div className={embedded ? 'summary-panel grid grid-cols-3 gap-3 sm:gap-6' : 'grid grid-cols-3 gap-1.5'}>
                 {(['today', 'week', 'month'] as const).map((value) => (
                   <div key={value} data-reading-statistics-headline={value} className={`min-w-0 ${embedded ? '' : `${sectionClass} rounded-xl px-2 py-1.5 sm:rounded-2xl sm:px-2.5 sm:py-2`}`}>
                     <div className={embedded ? 'text-xs app-menu-secondary' : 'text-xs font-bold app-menu-secondary'}>{rangeLabels.find((item) => item.value === value)?.label}</div>
@@ -384,7 +384,7 @@ export const LibraryReadingStatisticsModal: React.FC<Props> = ({
                 ))}
               </div>
 
-              <div className={embedded ? 'mt-5 grid grid-cols-2 gap-3 sm:gap-6' : 'mt-2.5 grid grid-cols-2 gap-1.5'}>
+              <div className={embedded ? 'summary-panel mt-5 grid grid-cols-2 gap-3 sm:gap-6' : 'mt-2.5 grid grid-cols-2 gap-1.5'}>
                 <div className={embedded ? '' : `${sectionClass} rounded-xl px-2.5 py-2 sm:rounded-2xl`}>
                   <div className="flex items-center gap-1.5 text-[11px] font-bold app-menu-secondary"><Monitor size={14} /> 화면 독서</div>
                   <div data-reading-statistics-mode-total="screen" className="mt-0.5 text-sm font-black">{formatReadingDuration(summary.screenMs)}</div>
