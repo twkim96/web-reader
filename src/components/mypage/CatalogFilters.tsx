@@ -108,7 +108,7 @@ function FilterOptions({ field, id, close, source, selected, tags, genres, onTag
     close();
   };
   return (
-    <div className={`catalog-filter-options pointer-events-auto flex min-w-0 flex-col rounded-3xl p-1 text-sm ${platform ? 'w-40' : 'flex-1'}`}
+    <div className={`catalog-filter-options app-picker-surface pointer-events-auto flex min-w-0 flex-col rounded-3xl p-1 text-sm ${platform ? 'w-40' : 'flex-1'}`}
       onKeyDown={event => {
         if (event.nativeEvent.isComposing || event.keyCode === 229) return;
         if (event.key === 'Enter' || (event.target === list.current && event.key === ' ')) {

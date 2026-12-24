@@ -61,9 +61,11 @@ html[data-viewer-menu-style="glass"] .period-picker [aria-pressed="true"] {
 .catalog-filters button + button { border-top: 1px solid color-mix(in srgb, currentColor 16%, transparent); }
 .catalog-filter-options {
   max-height: min(19rem, var(--filter-space));
+}
+.app-picker-surface {
   color: var(--app-menu-ink, var(--viewer-theme-text));
 }
-.catalog-filter-options [role='option'][data-active='true'] {
+.app-picker-surface :is([role='option'][data-active='true'], [aria-pressed='true']) {
   background-color: color-mix(in srgb, var(--color-accent-500) 20%, transparent);
 }
 .catalog-filter-options [aria-selected='true'] svg { color: var(--color-accent-500); }
@@ -303,29 +305,19 @@ html[data-viewer-menu-style="glass"] .reader-group,
   :is([data-explore-home], .explore-detail) .strip-title { font-size: var(--text-xs); }
 }
 
-.reader-picker {
-  width: 14rem;
-  color: var(--viewer-theme-text);
-  background: color-mix(in srgb, var(--viewer-theme-bg) 94%, var(--viewer-theme-text));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 12%, transparent), 0 8px 28px #0003;
-}
+.reader-picker { width: 14rem; }
 .reader-picker:has(input) { width: 19rem; }
-html[data-viewer-menu-style="glass"] .reader-picker {
-  background: color-mix(in srgb, var(--viewer-theme-bg) 88%, transparent);
-  -webkit-backdrop-filter: blur(20px) saturate(1.25);
-  backdrop-filter: blur(20px) saturate(1.25);
-}
 
 .auto-read-range {
   appearance: none;
   background: linear-gradient(currentColor, currentColor) left center no-repeat,
     linear-gradient(#8885, #8885) left center no-repeat;
-  color: var(--color-accent-500);
+  color: inherit;
 }
 .auto-read-range::-webkit-slider-thumb {
   appearance: none;
-  width: 14px;
-  height: 14px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
   background: currentColor;
 }

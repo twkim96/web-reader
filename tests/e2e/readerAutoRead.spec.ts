@@ -65,12 +65,20 @@ test('auto reading controls, continuous playback, chapter continuation and retur
   await expect(modal.getByRole('switch')).toHaveCount(0);
   await expect(page.getByRole('button', { name: '자동읽기 재생', exact: true })).toHaveText('');
   await expect(word.locator('.text-accent-500')).toHaveText('첫');
+  const speed = modal.getByRole('button', { name: /^속도 조절/ });
+  await speed.click();
+  await expect(position).toBeHidden();
   await page.getByRole('slider', { name: '자동읽기 속도' }).press('End');
+  await expect(speed).toContainText('1000');
+  await speed.click();
+  await expect(position).toHaveValue('0');
+  await speed.click();
   await page.getByRole('button', { name: '자동읽기 재생', exact: true }).click();
   await page.evaluate(() => {
     Object.defineProperty(document, 'hidden', { configurable: true, value: true });
     document.dispatchEvent(new Event('visibilitychange'));
   });
+  await expect(position).toBeVisible();
   await expect(state).toHaveAttribute('data-auto-read-playing', 'false');
   await page.evaluate(() => {
     Reflect.deleteProperty(document, 'hidden');

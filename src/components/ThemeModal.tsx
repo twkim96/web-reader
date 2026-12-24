@@ -385,7 +385,7 @@ export const ThemeModal: React.FC<ThemeModalProps> = ({
             ] as const).map(([value, label, Icon]) => (
               <button key={value} type="button" aria-pressed={shelfView === value}
                 data-shelf-view-option={value} onClick={() => setShelfViewMode(value)}
-                className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl border border-current/15 text-xs font-medium aria-pressed:border-current aria-pressed:bg-current/10 aria-pressed:text-accent-500">
+                className="reader-choice flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl text-xs font-medium aria-pressed:font-semibold">
                 <Icon size={18} />{label}
               </button>
             ))}

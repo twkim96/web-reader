@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Pause, Play, RotateCcw, ScanText } from 'lucide-react';
+import { SkipBack, SkipForward, Pause, Play, RotateCcw } from 'lucide-react';
 import { ReaderModalFrame } from './ReaderModalFrame';
 import { MenuSheetHeader } from '../MenuSheetHeader';
 import type { AutoReadContent } from '../../lib/readerAutoReadContent';
@@ -33,8 +33,8 @@ function AutoReadRange({ label, valueText, min, max, step, value, onChange }: {
   return (
     <input type="range" aria-label={label} aria-valuetext={valueText}
       min={min} max={max} step={step} value={value} onChange={event => onChange(Number(event.target.value))}
-      className="auto-read-range block h-6 w-full cursor-pointer"
-      style={{ backgroundSize: `${percent}% 4px, 100% 4px` }} />
+      className="auto-read-range block h-8 w-full cursor-pointer"
+      style={{ backgroundSize: `${percent}% 3px, 100% 3px` }} />
   );
 }
 
@@ -42,6 +42,7 @@ export function ReaderAutoReadModal({ content: initialContent, theme, fontFamily
   const [cursor, setCursor] = useState({ content: initialContent, index: initialContent.initialIndex });
   const { content, index } = cursor;
   const [playing, setPlaying] = useState(false);
+  const [adjustSpeed, setAdjustSpeed] = useState(false);
   const [wpm, setWpm] = useState(330);
   const [loading, setLoading] = useState(false);
   const [ended, setEnded] = useState(false);
@@ -88,6 +89,7 @@ export function ReaderAutoReadModal({ content: initialContent, theme, fontFamily
   }, [content, index, loadNextChapter]);
 
   const toggle = useCallback(() => {
+    setAdjustSpeed(false);
     if (loading) return;
     setError('');
     if (ended) {
@@ -156,10 +158,10 @@ export function ReaderAutoReadModal({ content: initialContent, theme, fontFamily
           title="자동읽기"
           onClose={close}
           borderClass={theme.border}
-          trailing={<ScanText size={18} className="text-accent-500" />}
+          trailing={<span className="pr-1 text-xs tabular-nums opacity-65">{index + 1} / {content.words.length} 단어</span>}
         />
 
-        <div tabIndex={0} data-auto-read-stage="true" aria-label="자동읽기 본문" className="relative flex min-h-36 items-center justify-center overflow-hidden px-4 py-4 outline-none sm:min-h-42" style={{ fontFamily }}>
+        <div tabIndex={0} data-auto-read-stage="true" aria-label="자동읽기 본문" className="relative flex min-h-44 items-center justify-center overflow-hidden px-4 py-4 outline-none sm:min-h-52" style={{ fontFamily }}>
           <div data-auto-read-word="true" className="w-full text-center text-[clamp(2.1rem,8.4vw,2.8rem)] leading-snug [overflow-wrap:anywhere]" aria-label={word}>
             <span className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-baseline">
               <span className="text-right">{focused.before}</span><span className="text-accent-500">{focused.focus}</span><span className="text-left">{focused.after}</span>
@@ -167,25 +169,33 @@ export function ReaderAutoReadModal({ content: initialContent, theme, fontFamily
           </div>
         </div>
 
-        <div className="reader-group mx-3 mb-3 space-y-2 py-3 text-xs font-medium tabular-nums">
-          <div>
-            <div className="flex items-center justify-between">
-              <span>{index + 1} / {content.words.length} 단어</span>
-              <button type="button" className={`${buttonClass} -my-2 -mr-2`} onClick={() => seek(0)} aria-label="자동읽기 장 처음으로"><RotateCcw size={18} /></button>
+        <div className="px-5 pb-4 text-xs tabular-nums">
+          {error && <p role="alert" className="text-center text-accent-500">{error}</p>}
+          {adjustSpeed ? (
+            <div className="flex items-center gap-3 text-accent-500">
+              <span>60</span>
+              <AutoReadRange label="자동읽기 속도" valueText={`${wpm} WPM`}
+                min={60} max={1000} step={10} value={wpm} onChange={setWpm} />
+              <span>1000</span>
             </div>
+          ) : (
             <AutoReadRange label="자동읽기 위치" valueText={`${index + 1}/${content.words.length} 단어`}
               min={0} max={Math.max(0, content.words.length - 1)} value={index} onChange={seek} />
-          </div>
-          <label className="block">
-            <span className="flex justify-between"><span>속도</span><span className="tabular-nums text-accent-500">{wpm} <span className="text-[10px]">WPM</span></span></span>
-            <AutoReadRange label="자동읽기 속도" valueText={`${wpm} WPM`}
-              min={60} max={1000} step={10} value={wpm} onChange={setWpm} />
-          </label>
-          {error && <p role="alert" className="text-center text-xs text-accent-500">{error}</p>}
-          <div className="flex items-center justify-center gap-6">
-            <button type="button" className={buttonClass} disabled={index === 0 || loading} onClick={() => seek(index - 1)} aria-label="이전 단어"><ChevronLeft size={20} /></button>
-            <button type="button" className="flex size-12 items-center justify-center rounded-full bg-accent-600 text-white disabled:opacity-40" disabled={loading} onClick={toggle} aria-label={playing ? '자동읽기 일시정지' : '자동읽기 재생'}>{playing ? <Pause size={19} /> : <Play size={19} />}</button>
-            <button type="button" className={buttonClass} disabled={loading || ended} onClick={() => { setPlaying(false); void advance(); }} aria-label="다음 단어"><ChevronRight size={20} /></button>
+          )}
+          <div className="grid grid-cols-[1fr_auto_1fr] items-center">
+            <button type="button" className={`${buttonClass} -ml-2 opacity-70`} onClick={() => seek(0)} aria-label="자동읽기 장 처음으로"><RotateCcw size={18} /></button>
+            <div className="flex items-center gap-1 sm:gap-3">
+              <button type="button" className={buttonClass} disabled={index === 0 || loading} onClick={() => seek(index - 1)} aria-label="이전 단어"><SkipBack size={19} fill="currentColor" /></button>
+              <button type="button" className={`${buttonClass} size-14`} disabled={loading} onClick={toggle} aria-label={playing ? '자동읽기 일시정지' : '자동읽기 재생'}>
+                {playing ? <Pause size={30} fill="currentColor" /> : <Play size={30} fill="currentColor" />}
+              </button>
+              <button type="button" className={buttonClass} disabled={loading || ended} onClick={() => { setPlaying(false); void advance(); }} aria-label="다음 단어"><SkipForward size={19} fill="currentColor" /></button>
+            </div>
+            <button type="button" aria-pressed={adjustSpeed} aria-label={`속도 조절 ${wpm} WPM`}
+              className="reader-choice -mr-2 flex min-h-11 min-w-11 flex-col items-center justify-center justify-self-end rounded-xl leading-tight"
+              onClick={() => setAdjustSpeed(value => !value)}>
+              <span className="text-sm font-semibold">{wpm}</span><span className="text-[10px]">WPM</span>
+            </button>
           </div>
         </div>
       </div>
