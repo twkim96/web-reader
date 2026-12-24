@@ -157,7 +157,7 @@ export function ReaderAutoReadModal({ content: initialContent, theme, fontFamily
             <span className="pointer-events-none absolute inset-0 flex items-center px-3 text-[9px] font-normal tabular-nums opacity-45">{index + 1}/{content.words.length} 단어</span>
             <input type="range" aria-label="자동읽기 위치" aria-valuetext={`${index + 1}/${content.words.length} 단어`} min={0} max={Math.max(0, content.words.length - 1)} value={index} onChange={(event) => seek(Number(event.target.value))} className="absolute inset-0 m-0 h-full w-full cursor-pointer opacity-0" />
           </div>
-          <label className="block text-[11px] font-bold">
+          <label className="reader-group block py-2 text-[11px] font-bold">
             <span className="flex justify-between"><span>속도</span><span className="tabular-nums text-accent-500">{wpm} <span className="text-[10px]">WPM</span></span></span>
             <input type="range" aria-label="자동읽기 속도" min={60} max={1000} step={10} value={wpm} onChange={(event) => setWpm(Number(event.target.value))} className="mt-1 w-full accent-accent-600" />
           </label>

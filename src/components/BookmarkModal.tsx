@@ -89,7 +89,7 @@ export const BookmarkModal: React.FC<BookmarkModalProps> = ({
       <div
         role="tablist"
         aria-label="읽기 기록"
-        className={`grid shrink-0 ${annotationsEnabled ? 'grid-cols-3' : 'grid-cols-2'} border-b ${theme.border} px-2.5`}
+        className={`grid shrink-0 ${annotationsEnabled ? 'grid-cols-3' : 'grid-cols-2'} gap-1 px-2.5 pb-1`}
       >
         {tabs.map(({ id, label, count }) => (
           <button
@@ -99,11 +99,10 @@ export const BookmarkModal: React.FC<BookmarkModalProps> = ({
             aria-selected={activeTab === id}
             data-reader-records-tab={id}
             onClick={() => setActiveTab(id)}
-            className={`relative flex min-h-11 items-center justify-center gap-1.5 px-3 text-sm font-black transition-colors ${activeTab === id ? 'text-accent-500' : 'opacity-55 hover:opacity-80'}`}
+            className="reader-choice flex min-h-11 items-center justify-center gap-1 rounded-full px-1 text-sm font-semibold"
           >
             {label}
             {count > 0 && <span className="text-[10px] tabular-nums">{count}</span>}
-            {activeTab === id && <span className="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-accent-500" />}
           </button>
         ))}
       </div>
@@ -125,23 +124,19 @@ export const BookmarkModal: React.FC<BookmarkModalProps> = ({
       ) : activeTab === 'bookmarks' ? (
         <div data-reader-bookmark-panel="true" className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
           <section className="space-y-2">
-            <div className="flex items-end justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider app-menu-secondary">나만의 책갈피 ({manualBookmarks.length}) · 이 기기 추가 한도 {LOCAL_MANUAL_BOOKMARK_ADD_LIMIT}</span>
-            </div>
-
+            {manualBookmarks.length >= LOCAL_MANUAL_BOOKMARK_ADD_LIMIT - 1 && (
+              <p className="text-right text-xs app-menu-secondary">이 기기 추가 한도 {manualBookmarks.length}/{LOCAL_MANUAL_BOOKMARK_ADD_LIMIT}</p>
+            )}
             <button
               type="button"
               onClick={onAdd}
               disabled={localAddLimitReached}
-              className={`flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed px-3 py-2 text-sm font-bold transition-all ${localAddLimitReached
-                ? 'cursor-not-allowed border-gray-500/20 text-gray-500/40'
-                : 'border-accent-500/30 text-accent-500 hover:bg-accent-500/5 active:scale-95'
-              }`}
+              className="reader-group flex min-h-11 w-full items-center justify-center text-sm font-semibold hover:bg-current/10 disabled:opacity-50"
             >
               {localAddLimitReached ? '이 기기에서 더 추가할 수 없습니다' : '+ 현재 위치 추가하기'}
             </button>
 
-            <div className="mt-2 space-y-1.5">
+            <div className="mt-2 divide-y divide-current/10">
               {manualBookmarks.map((bookmark) => (
                 <div key={bookmark.id} className="group relative">
                   <button

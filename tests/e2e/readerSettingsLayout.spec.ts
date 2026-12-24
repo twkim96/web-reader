@@ -45,8 +45,12 @@ test('reader fonts expand into a vertical list and selected local font reaches t
   await expect(row.getByRole('button', { name: '리디 바탕', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await row.getByRole('button', { name: '고운돋움', exact: true }).focus();
   await row.getByRole('button', { name: '고운돋움', exact: true }).press('Enter');
+  await expect(row).toBeHidden();
+  await page.getByRole('button', { name: /^글꼴.*고운돋움/ }).click();
   await expect(row.getByRole('button', { name: '고운돋움', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await row.getByRole('button', { name: '조선 명조', exact: true }).click();
+  await expect(row).toBeHidden();
+  await page.getByRole('button', { name: /^글꼴.*조선 명조/ }).click();
   await expect(row.getByRole('button', { name: '조선 명조', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(() => page.evaluate(async () => {
     const view = document.querySelector('foliate-view') as HTMLElement & { renderer?: { getContents(): Array<{ doc: Document }> } };

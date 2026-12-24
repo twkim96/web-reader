@@ -160,7 +160,7 @@ export const AnnotationPanel: React.FC<AnnotationPanelProps> = ({
             >
               {sortLabels.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
             </select>
-            <label className={`app-menu-sheet-action flex min-h-9 items-center gap-1.5 rounded-lg border ${theme.border} px-2 text-[11px] font-bold`}>
+            <label className={`reader-note-filter flex min-h-9 items-center gap-1.5 rounded-full border ${theme.border} px-2 text-[11px] font-bold`}>
               <input
                 type="checkbox"
                 data-reader-annotation-note-filter="true"
@@ -245,7 +245,7 @@ export const AnnotationPanel: React.FC<AnnotationPanelProps> = ({
                       else next.add(colorId);
                       return next;
                     })}
-                    className="flex min-h-10 w-full items-center gap-2 px-2.5 py-0.5 text-left hover:bg-black/5 dark:hover:bg-white/5"
+                    className="rounded-xl aria-expanded:bg-current/5 flex min-h-10 w-full items-center gap-2 px-2.5 py-0.5 text-left hover:bg-black/5 dark:hover:bg-white/5"
                   >
                     <span className="size-3.5 shrink-0 rounded-full" style={{ backgroundColor: color.color }} />
                     <span className="min-w-0 flex-1">

@@ -3164,14 +3164,16 @@ try {
     await window.__regressionNextFrame();
     settingsFrame?.querySelector('[data-reader-settings-navigation] button[aria-expanded="false"]')?.click();
     await window.__regressionNextFrame();
-    const navButtons = settingsFrame?.querySelectorAll('[data-reader-settings-navigation] button[aria-pressed]') ?? [];
-    const scrollModeButton = [...navButtons]
+    const navButtons = () => settingsFrame?.querySelectorAll('[data-reader-settings-navigation] button[aria-pressed]') ?? [];
+    const scrollModeButton = [...navButtons()]
       .find((button) => button.textContent?.trim() === '스크롤');
     scrollModeButton?.click();
     await new Promise((resolve) => setTimeout(resolve, 250));
     const visibleTextAfterScrollMode = countVisibleReaderTextRects();
     const flowAfterScrollMode = renderer.getAttribute('flow');
-    const tapModeButton = [...navButtons]
+    settingsFrame?.querySelector('[data-reader-settings-navigation] button[aria-expanded="false"]')?.click();
+    await window.__regressionNextFrame();
+    const tapModeButton = [...navButtons()]
       .find((button) => button.textContent?.trim() === '좌/우');
     tapModeButton?.click();
     await new Promise((resolve) => setTimeout(resolve, 250));
@@ -4841,13 +4843,13 @@ try {
   const settingsModalHeader = await evaluate(`(() => {
     const header = document.querySelector('[data-modal-header="settings"]');
     const navigation = document.querySelector('[data-reader-settings-navigation="true"]');
-    const landscapeRow = document.querySelector(
-      '[data-reader-settings-landscape-two-page="true"]',
+    const titleRow = document.querySelector(
+      '[data-reader-settings-summarize-titles="true"]',
     );
     const autoOpenRow = document.querySelector('[data-reader-settings-auto-open="true"]');
     const headerRect = document.querySelector('[data-settings-panel="behavior"]')?.parentElement?.getBoundingClientRect();
     const navigationRect = navigation?.getBoundingClientRect();
-    const landscapeRect = landscapeRow?.getBoundingClientRect();
+    const titleRect = titleRow?.getBoundingClientRect();
     const autoOpenRect = autoOpenRow?.getBoundingClientRect();
     return {
       close: Boolean(header?.querySelector('[data-menu-sheet-close="true"]')),
@@ -4855,8 +4857,8 @@ try {
       navigationGap: headerRect && navigationRect
         ? navigationRect.top - headerRect.bottom
         : -1,
-      toggleGap: landscapeRect && autoOpenRect
-        ? autoOpenRect.top - landscapeRect.bottom
+      toggleGap: titleRect && autoOpenRect
+        ? autoOpenRect.top - titleRect.bottom
         : -1,
     };
   })()`);

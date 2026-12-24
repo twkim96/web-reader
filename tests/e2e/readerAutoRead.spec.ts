@@ -50,7 +50,8 @@ test('auto reading controls, continuous playback, chapter continuation and retur
   await expect(modal).toBeVisible();
   await expect(word).toHaveText('첫째');
   await expect(modal).not.toContainText('숨겨진문장');
-  await expect(page.locator('[data-reader-modal-backdrop]')).toHaveCSS('backdrop-filter', /blur/);
+  await expect(page.locator('[data-reader-content]')).toHaveCSS('filter', /blur/);
+  await expect(modal).toHaveCSS('backdrop-filter', /blur/);
   await page.getByRole('button', { name: '다음 단어', exact: true }).click();
   await expect(word).toHaveText('단어');
   await page.getByRole('button', { name: '이전 단어', exact: true }).click();

@@ -169,11 +169,11 @@ export const ReaderTtsControls = ({
         </div>
       )}
 
-      <details className="mt-2">
+      <details className="reader-group mt-2 open:pb-2">
         <summary className="min-h-11 cursor-pointer select-none px-2 py-3 text-xs font-bold app-menu-secondary">
           음성·언어·속도
         </summary>
-        <div className="grid gap-3 px-1 pb-1 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 pb-1 sm:grid-cols-2 [&>label]:min-w-0 [&_select]:min-w-0 [&_select]:max-w-full">
           <label className="grid gap-1 text-[10px] font-black uppercase tracking-wider opacity-70">
             언어
             <select

@@ -338,7 +338,7 @@ export const ThemeModal: React.FC<ThemeModalProps> = ({
       ))}
 
       <div data-theme-modal-scroll-body="true" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:p-6">
-        <section className="mb-4">
+        <section className="reader-group mb-4 py-3">
           <p className="mb-3 text-xs font-bold uppercase tracking-widest app-menu-secondary">읽기 테마</p>
           <div data-theme-list-scroll="true" className={previewGrid}>
             {BUILT_IN_THEME_OPTIONS.map(([key, label]) => renderThemeCard(key, THEMES[key], label))}
@@ -346,7 +346,7 @@ export const ThemeModal: React.FC<ThemeModalProps> = ({
         </section>
 
         {customThemes.length > 0 && (
-          <section className="mb-4">
+          <section className="reader-group mb-4 py-3">
             <p className="mb-3 text-xs font-bold uppercase tracking-widest app-menu-secondary">커스텀 테마</p>
             <div data-custom-theme-list-scroll="true" className={`${previewGrid} -mx-1 max-h-48 overflow-y-auto overscroll-y-auto p-1`}>
               {customThemes.map((customTheme) => (
@@ -375,9 +375,9 @@ export const ThemeModal: React.FC<ThemeModalProps> = ({
           </section>
         )}
 
-        <fieldset className="mb-5">
-          <legend className="mb-3 text-xs font-bold tracking-widest app-menu-secondary">서재 보기</legend>
-          <div className="grid grid-cols-3 gap-2">
+        <fieldset className="reader-group mb-5 min-w-0 py-3">
+          <legend className="float-left mb-3 w-full text-xs font-bold tracking-widest app-menu-secondary">서재 보기</legend>
+          <div className="clear-both grid grid-cols-3 gap-2">
             {([
               ['simple', '표지', Library],
               ['grid', '압축 표지', LayoutGrid],
@@ -392,7 +392,7 @@ export const ThemeModal: React.FC<ThemeModalProps> = ({
           </div>
         </fieldset>
 
-        <div className="mb-4">
+        <div className="reader-group mb-4 py-3">
           <p className="mb-3 text-xs font-bold uppercase tracking-widest app-menu-secondary">메뉴 스타일</p>
           <div className={previewGrid}>
             {([

@@ -42,7 +42,7 @@ export const TocModal: React.FC<TocModalProps> = ({ toc, theme, onClose, onJump,
                 key={idx}
                 onClick={() => onJump(item.href, item.progress)}
                 className={`w-full flex items-center justify-between p-3 rounded-xl transition-all group ${currentChapter === item.label
-                    ? 'bg-accent-500/10 text-accent-500'
+                    ? 'reader-highlight bg-accent-500/10 text-accent-500'
                     : 'hover:bg-white/5'
                   }`}
               >

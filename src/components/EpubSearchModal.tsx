@@ -137,7 +137,7 @@ export const EpubSearchModal: React.FC<EpubSearchModalProps> = ({ theme, onClose
                        <button
                          key={`${si}-${i}`}
                          onClick={() => { close(); onSelect(res.cfi, section.progress * 100); }}
-                         className="w-full text-left px-6 py-4 hover:bg-accent-500/10 transition-colors group flex flex-col gap-1.5 border-b border-black/5 dark:border-white/5 last:border-none"
+                         className="reader-search-hit w-full rounded-xl text-left px-6 py-4 hover:bg-accent-500/10 transition-colors group flex flex-col gap-1.5 border-b border-black/5 dark:border-white/5 last:border-none"
                        >
                          <div className="flex items-center justify-between">
                            <div className="flex items-center gap-2">
