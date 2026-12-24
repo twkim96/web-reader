@@ -8,7 +8,7 @@ import { ReadListAction } from './ReadListAction';
 import type { SharedDriveConnection } from './SharedDriveImport';
 
 import { useCallback, useDeferredValue, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowUp, Archive, AtSign, BookCopy, BookOpen, ChartNoAxesColumn, Compass, Hash, Heart, House, Library, UserRound, Plus, RefreshCw, Search, X } from 'lucide-react';
+import { ArrowLeft, ArrowUp, Archive, AtSign, BookCopy, BookOpen, ChartNoAxesColumn, Compass, Hash, Heart, House, Library, UserRound, Plus, RefreshCw, Search, Star, X } from 'lucide-react';
 import type { ShelfAction } from '../../hooks/useMyPageNavigation';
 import { DockSearch, FilterChipRow, LibraryActionButton, LibraryDock, LibraryFilterButton, LibraryFooter, LibraryHeader, ResumeSummary, scrollLibraryToTop, ShelfDock } from '../shelf/ShelfHeader';
 import { LibraryActions, useResumeBook } from '../LibraryActions';
@@ -228,6 +228,13 @@ function SectionNavigation({ label, personal, background, children }: {
 }) {
   const nav = useRef<HTMLElement>(null);
   const [hidden, setHidden] = useState(false);
+  useLayoutEffect(() => {
+    const list = nav.current;
+    const active = list?.querySelector<HTMLElement>('[aria-current]');
+    if (list && active && list.scrollWidth > list.clientWidth) {
+      list.scrollLeft = active.offsetLeft + (active.offsetWidth - list.clientWidth) / 2;
+    }
+  }, []);
   useEffect(() => {
     if (!personal) return;
     let previous = window.scrollY;
@@ -246,7 +253,7 @@ function SectionNavigation({ label, personal, background, children }: {
 
   return (
     <nav ref={nav} aria-label={label} onFocus={() => setHidden(false)}
-      className={`sticky top-[calc(var(--library-header-height)+18px+env(safe-area-inset-top))] z-[75] mb-6 flex flex-wrap gap-x-5 ${background} sm:mb-8 sm:gap-x-7 motion-safe:transition-[translate,opacity] motion-safe:duration-150 ${hidden ? 'pointer-events-none -translate-y-full opacity-0' : ''}`}>
+      className={`sticky top-[calc(var(--library-header-height)+18px+env(safe-area-inset-top))] z-[75] mb-5 flex gap-1 overflow-x-auto [scrollbar-width:none] ${background} sm:mb-6 motion-safe:transition-[translate,opacity] motion-safe:duration-150 ${hidden ? 'pointer-events-none -translate-y-full opacity-0' : ''}`}>
       {children}
     </nav>
   );
@@ -933,7 +940,8 @@ export function MyPage(props: Props) {
           <SectionNavigation key={tab} label={`${activeGroup?.label} 메뉴`} personal={personal} background={theme.bg}>
             {sectionTabs.map(({ id, label, selected, select }) => (
               <button key={id} type="button" onClick={select} aria-current={selected ? (tab === 'browse' ? 'true' : 'page') : undefined}
-                className={`min-h-11 whitespace-nowrap border-b-2 px-1 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-accent-500 ${selected ? 'border-accent-500 font-semibold text-accent-500' : 'border-transparent opacity-65 hover:opacity-100'}`}>
+                className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-500 ${personal ? 'px-3 text-sm sm:px-4' : 'px-4 text-base'} ${selected ? 'bg-current/15' : 'opacity-75 hover:bg-current/5 hover:opacity-100'}`}>
+                {tab === 'browse' && (id === 'reviews' ? <Star size={18} aria-hidden="true" /> : <Heart size={18} aria-hidden="true" />)}
                 {label}
               </button>
             ))}
