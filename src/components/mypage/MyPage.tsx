@@ -940,7 +940,7 @@ export function MyPage(props: Props) {
           <SectionNavigation key={tab} label={`${activeGroup?.label} 메뉴`} personal={personal} background={theme.bg}>
             {sectionTabs.map(({ id, label, selected, select }) => (
               <button key={id} type="button" onClick={select} aria-current={selected ? (tab === 'browse' ? 'true' : 'page') : undefined}
-                className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-500 ${personal ? 'px-3 text-sm sm:px-4' : 'px-4 text-base'} ${selected ? 'bg-current/15' : 'opacity-75 hover:bg-current/5 hover:opacity-100'}`}>
+                className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-500 ${personal ? 'px-3 text-sm sm:px-4' : 'px-4 text-base'} ${selected ? (dockStyle === 'glass' ? 'section-pill-glass' : 'bg-current/15') : 'opacity-75 hover:bg-current/5 hover:opacity-100'}`}>
                 {tab === 'browse' && (id === 'reviews' ? <Star size={18} aria-hidden="true" /> : <Heart size={18} aria-hidden="true" />)}
                 {label}
               </button>
