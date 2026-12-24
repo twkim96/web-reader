@@ -231,7 +231,7 @@ test('mobile menu sheets use a floating height-bounded themed surface', async ()
   assert.match(globals, /\.app-menu-sheet\s*\{[\s\S]*?background-color:\s*var\(--viewer-theme-bg\)\s*!important/);
   assert.match(globals, /@media \(max-width:\s*639px\)[\s\S]*?\.app-menu-sheet-backdrop\s*\{[\s\S]*?align-items:\s*flex-end\s*!important/);
   assert.match(globals, /\.app-menu-sheet-backdrop\s*\{[\s\S]*?padding:\s*0 1\.25rem max\(0\.75rem, env\(safe-area-inset-bottom\)\)\s*!important/);
-  assert.match(globals, /\.app-menu-sheet\s*\{[\s\S]*?max-height:\s*60dvh\s*!important[\s\S]*?border-radius:\s*22px\s*!important/);
+  assert.match(globals, /\.app-menu-sheet\s*\{[\s\S]*?max-height:\s*60dvh\s*!important[\s\S]*?border-radius:\s*var\(--app-radius-surface\)\s*!important/);
   assert.match(globals, /data-viewer-menu-style='standard'\]\s*\{[^}]*--app-menu-filter:\s*blur\(28px\) saturate\(1\.32\)/);
   assert.match(globals, /data-viewer-menu-style='glass'\]\s*\{[^}]*--app-menu-filter:\s*blur\(1\.5px\) saturate\(90%\) contrast\(82%\)/);
   assert.match(globals, /data-viewer-menu-style='modern'\]\s*\{[^}]*--app-menu-filter:\s*blur\(24px\)/);

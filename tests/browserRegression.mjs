@@ -399,7 +399,7 @@ try {
   }, JSON.stringify(loginDisclosure));
   assert.equal(loginDisclosure.appView, 'shelf', JSON.stringify(loginDisclosure));
   assert.equal(loginDisclosure.mode, 'firebase', JSON.stringify(loginDisclosure));
-  assert.equal(loginDisclosure.borderRadius, '14px', JSON.stringify(loginDisclosure));
+  assert.equal(loginDisclosure.borderRadius, '22px', JSON.stringify(loginDisclosure));
   assert.equal(loginDisclosure.cancelBorderRadius, '10px', JSON.stringify(loginDisclosure));
   assert.equal(loginDisclosure.headerIconBorderRadius, '7px', JSON.stringify(loginDisclosure));
   assert.equal(loginDisclosure.closeIsFirst, true, JSON.stringify(loginDisclosure));

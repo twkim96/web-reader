@@ -112,7 +112,7 @@ test('every shelf layout follows the summary setting without modifying the book 
   assert.equal(book.name, '예시 소설 1-215 완.epub');
 });
 
-test('uses one 14px outer radius for grid cards and every modal surface', async () => {
+test('uses the shared panel class for grid cards and modals with a 14px base radius', async () => {
   const [globals, bookCardSource, ...modalSources] = await Promise.all([
     readFile(new URL('../src/app/globals.css', import.meta.url), 'utf8'),
     readFile(new URL('../src/components/shelf/BookCard.tsx', import.meta.url), 'utf8'),
