@@ -1,5 +1,6 @@
 'use client';
 
+import { scrollLibraryToTop } from '../shelf/ShelfHeader';
 import { BookTags } from '../BookTags';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, Bookmark as BookmarkIcon, Check, ChevronDown, Heart, Star } from 'lucide-react';
@@ -137,6 +138,45 @@ function CommunityReviews({ workId }: { workId: string }) {
           </ul>
         </>}
     </section>
+  );
+}
+
+function PinnedBookTitle({ title, heading }: {
+  title: string;
+  heading: React.RefObject<HTMLHeadingElement | null>;
+}) {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const node = heading.current;
+    if (!node || typeof IntersectionObserver === 'undefined') return;
+    const profile = node.closest('.explore-profile');
+    const update = () => {
+      const top = Math.max(0, profile?.getBoundingClientRect().top ?? 0);
+      setVisible(node.getBoundingClientRect().bottom <= top);
+    };
+    const observer = new IntersectionObserver(update);
+    observer.observe(node);
+    // A fast scroll in a short desktop panel can skip the visible state entirely.
+    profile?.addEventListener('scroll', update, { passive: true });
+    return () => {
+      observer.disconnect();
+      profile?.removeEventListener('scroll', update);
+    };
+  }, [heading]);
+
+  if (!visible) return null;
+  return (
+    <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+10px+var(--library-header-height)+6px)] z-[79] mx-auto max-w-7xl px-5">
+      <button type="button" title={title} aria-label={`${title} 맨 위로 이동`}
+        className="shelf-mobile-header-pill pointer-events-auto flex h-11 max-w-full items-center px-4 text-sm font-semibold"
+        onClick={() => {
+          const profile = heading.current?.closest('.explore-profile');
+          if (profile?.scrollTop) profile.scrollTop = 0;
+          scrollLibraryToTop();
+        }}>
+        <span className="truncate">{title}</span>
+      </button>
+    </div>
   );
 }
 
@@ -300,6 +340,7 @@ export function BookDetail({ hiddenWorks, bookId, discovery, readBook, ownerKey,
       || confirmedReading.progressPercent < (previous.progressPercent ?? 0));
   const readingSnapshot = losesEvidence ? null : confirmedReading;
   const reviewPlatformKeys = [...new Set([...work.platformWorkKeys, ...(readBook?.platformWorkKeys ?? [])])];
+  const titleHeading = useRef<HTMLHeadingElement>(null);
   const title = discovery?.title ?? metadata?.displayTitle ?? readBook?.title;
   const driveImport = useSharedDriveImport({ owner: ownerKey, drive: isGuestOwner(ownerKey) ? undefined : sharedDrive, title, onReconnect: onSharedDriveReconnect });
   useEffect(() => {
@@ -328,13 +369,14 @@ export function BookDetail({ hiddenWorks, bookId, discovery, readBook, ownerKey,
 
   return (
     <div className="explore-detail">
+      <PinnedBookTitle title={title} heading={titleHeading} />
       <section className="mypage-section explore-profile" aria-label="도서 기본정보">
         <div className="flex items-start gap-4 sm:gap-6">
           <div className="profile-art w-20 shrink-0 sm:w-28"><BookCover backdrop zoomable url={cover} identity={lookupId} title={title} large coverLoading="direct-with-proxy-fallback" /></div>
           <div className="min-w-0 flex-1">
             <div className="profile-summary">
               <div className="profile-genre min-w-0 break-words text-xs font-semibold text-accent-500">{discovery?.aiOnly ? platformLabels[discovery.coverPlatform ?? 'general'] : discovery?.genre}</div>
-              <h2 className="break-words text-xl font-semibold leading-snug tracking-tight">{title}</h2>
+              <h2 ref={titleHeading} className="break-words text-xl font-semibold leading-snug tracking-tight">{title}</h2>
               {author && <button type="button" onClick={() => onSearchCatalog(`@${author}`)}
                 className="mt-1 block text-left break-words text-xs opacity-70 hover:text-accent-500 hover:underline hover:opacity-100">{author}</button>}
               <div className="profile-actions flex shrink-0 items-center gap-2.5">

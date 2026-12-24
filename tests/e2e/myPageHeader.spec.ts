@@ -624,6 +624,18 @@ test('mobile book detail scrolls related covers and opens a material match from 
   });
 
   await page.goto('/#mypage/book/related-0');
+  const title = page.getByRole('heading', { name: '모험 도서 0', exact: true });
+  const pinned = page.getByRole('button', { name: '모험 도서 0 맨 위로 이동' });
+  await expect(title).toBeVisible();
+  await expect(pinned).toBeHidden();
+  await title.evaluate(node => window.scrollBy(0, node.getBoundingClientRect().bottom + 8));
+  await expect(pinned).toBeVisible();
+  const header = page.getByRole('heading', { name: '상세정보', exact: true });
+  const headerBox = await header.boundingBox();
+  expect((await pinned.boundingBox())!.y).toBeGreaterThan(headerBox!.y + headerBox!.height);
+  await pinned.click();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(pinned).toBeHidden();
   const more = page.getByRole('button', { name: '태그 1개 더보기' });
   const secondary = page.getByRole('button', { name: '#시스템', exact: true });
   await expect(more).toBeVisible();
