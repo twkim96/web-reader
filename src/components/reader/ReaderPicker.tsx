@@ -74,7 +74,7 @@ export function ReaderPicker<T extends string>({ label, options, value, onSelect
       </span>
     </button>
     {open && <dialog ref={popup} id={id} aria-label={label}
-      className="reader-picker app-picker-surface fixed m-0 flex flex-col overflow-hidden rounded-3xl p-1 text-sm backdrop:bg-black/10"
+      className="reader-picker app-picker-surface app-menu-dock fixed m-0 flex flex-col overflow-hidden rounded-3xl p-1 text-sm backdrop:bg-black/10"
       onCancel={event => { event.preventDefault(); setOpen(false); }}
       onClick={event => {
         event.stopPropagation();

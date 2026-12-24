@@ -25,7 +25,7 @@ test('reader font picker previews local fonts and selected local font reaches th
   await page.evaluate(() => {
     localStorage.setItem('isGuest', 'true');
     localStorage.setItem('neverShowInstallPrompt', 'true');
-    localStorage.setItem('viewer_settings', JSON.stringify({ theme: 'midnight', fontFamily: 'ridi', autoOpenLastBook: false }));
+    localStorage.setItem('viewer_settings', JSON.stringify({ theme: 'midnight', shelfDockStyle: 'glass', fontFamily: 'ridi', autoOpenLastBook: false }));
   });
   await page.reload();
   await page.getByRole('button', { name: '샘플 도서를 추가', exact: true }).click();
@@ -38,6 +38,9 @@ test('reader font picker previews local fonts and selected local font reaches th
   await expect(page.getByRole('button', { name: /글자 크기 상세/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '단락 간격 늘리기' })).toBeVisible();
   await page.getByRole('button', { name: /^글꼴/ }).click();
+  const picker = page.getByRole('dialog', { name: '글꼴', exact: true });
+  await expect(picker).toHaveCSS('backdrop-filter', /blur/);
+  await expect(picker).not.toHaveCSS('background-color', 'rgb(255, 255, 255)');
   const row = page.locator('[data-reader-font-options]');
   await expect(row.getByText('고운돋움')).toHaveCSS('font-family', /GowunDodum/);
   await page.mouse.click(8, 8);
