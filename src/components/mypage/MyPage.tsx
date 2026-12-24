@@ -935,19 +935,19 @@ export function MyPage(props: Props) {
         {readList.notice.undo && <button className="min-h-8 shrink-0 font-bold underline underline-offset-4" disabled={readList.pending}
           onClick={() => readList.notice?.undo && void readList.change(readList.notice.undo, false)}>실행 취소</button>}
       </div>}
-      <div className={`explore-frame ${exploreLayout ? 'explore-type' : ''} mx-auto max-w-5xl px-6 pt-3 ${discovering && !bookId ? 'pb-[calc(45dvh+5rem+env(safe-area-inset-bottom))]' : 'pb-[calc(10rem+env(safe-area-inset-bottom))]'} sm:px-8`}>
+      <div className={`explore-frame mx-auto max-w-5xl px-6 pt-3 ${discovering && !bookId ? 'pb-[calc(45dvh+5rem+env(safe-area-inset-bottom))]' : 'pb-[calc(10rem+env(safe-area-inset-bottom))]'} sm:px-8`}>
         {showSectionTabs && (
           <SectionNavigation key={tab} label={`${activeGroup?.label} 메뉴`} personal={personal} background={theme.bg}>
             {sectionTabs.map(({ id, label, selected, select }) => (
               <button key={id} type="button" onClick={select} aria-current={selected ? (tab === 'browse' ? 'true' : 'page') : undefined}
-                className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-500 ${personal ? 'px-3 text-sm sm:px-4' : 'px-4 text-base'} ${selected ? (dockStyle === 'glass' ? 'section-pill-glass' : 'bg-current/15') : 'opacity-75 hover:bg-current/5 hover:opacity-100'}`}>
-                {tab === 'browse' && (id === 'reviews' ? <Star size={18} aria-hidden="true" /> : <Heart size={18} aria-hidden="true" />)}
+                className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-500 px-3 text-sm sm:px-4 ${selected ? (dockStyle === 'glass' ? 'section-pill-glass' : 'bg-current/15') : 'opacity-75 hover:bg-current/5 hover:opacity-100'}`}>
+                {tab === 'browse' && (id === 'reviews' ? <Star size={16} aria-hidden="true" /> : <Heart size={16} aria-hidden="true" />)}
                 {label}
               </button>
             ))}
           </SectionNavigation>
         )}
-        <main className={exploreLayout ? 'min-w-0 explore-sections' : 'min-w-0 space-y-4 sm:space-y-6'} aria-label={bookId ? '도서 상세정보' : detailLabel}>
+        <main className={exploreLayout ? 'min-w-0 explore-type explore-sections' : 'min-w-0 space-y-4 sm:space-y-6'} aria-label={bookId ? '도서 상세정보' : detailLabel}>
           {readTabActive && <div hidden={Boolean(bookId)}>
             {signedIn ? <ReadBooks hidden={readList.hidden} controls={controls} key={ownerKey} ownerKey={ownerKey} active={!bookId} onOpenBook={openBook} getDetailId={readBookDetailId} onRetryCatalog={catalogError ? retryCatalog : undefined} reviews={reviews.data?.reviews} reviewError={reviews.error} onRetryReviews={reviews.refresh} />
               : <section aria-label={controls.hiddenTab ? '숨긴 도서' : '이 기기에서 읽은 책'}>
