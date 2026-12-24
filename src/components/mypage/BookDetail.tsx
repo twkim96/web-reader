@@ -7,7 +7,7 @@ import { ArrowUpRight, Bookmark as BookmarkIcon, Check, ChevronDown, Heart, Star
 import type { Book, UserProgress } from '../../types';
 import { buildLocalReviewReading, buildPersonalBookReading, getWorkReadingTitles } from '../../lib/bookDetail';
 import { platformLabels, getDiscoveryAuthorBooks, getDiscoveryTagGraph, getDiscoveryTagSlots, getGroupedBookDiscovery, getMaterialDiscoveryBooks, getRelatedDiscoveryBooks, loadDiscoverySynopsis, type DiscoveryBook } from '../../lib/bookDiscovery';
-import { getUnifiedDisplayTags } from '../../lib/discoveryTagSlots';
+import { getUnifiedDisplayTags, previewTagsForBook, type UnifiedDisplayTag } from '../../lib/discoveryTagSlots';
 import { useLocalReadingReportSessions } from '../../hooks/useLocalReadingReportSessions';
 import { isGuestOwner, type OwnerKey } from '../../lib/ownerIdentity';
 import type { PublicBookMetadata } from '../../lib/publicBookMetadata';
@@ -141,7 +141,12 @@ function CommunityReviews({ workId }: { workId: string }) {
   );
 }
 
-function PinnedBookTitle({ title, heading }: {
+function PinnedBookSummary({ title, heading, author, cover, identity, platforms, tags }: {
+  author?: string | null;
+  cover: string | null;
+  identity: string;
+  platforms: string;
+  tags: readonly UnifiedDisplayTag[];
   title: string;
   heading: React.RefObject<HTMLHeadingElement | null>;
 }) {
@@ -165,16 +170,29 @@ function PinnedBookTitle({ title, heading }: {
   }, [heading]);
 
   if (!visible) return null;
+  const keywords = previewTagsForBook(tags).map(tag => '#' + tag.label).join(' ');
   return (
     <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+10px+var(--library-header-height)+6px)] z-[79] mx-auto max-w-7xl px-5">
       <button type="button" title={title} aria-label={`${title} 맨 위로 이동`}
-        className="shelf-mobile-header-pill pointer-events-auto flex h-11 max-w-full items-center px-4 text-sm font-semibold"
+        className="app-menu-dock pointer-events-auto flex w-full max-w-lg items-center gap-3 rounded-[var(--app-radius-group)] py-2 pl-2.5 pr-4 text-left"
         onClick={() => {
           const profile = heading.current?.closest('.explore-profile');
           if (profile?.scrollTop) profile.scrollTop = 0;
           scrollLibraryToTop();
         }}>
-        <span className="truncate">{title}</span>
+        <span className="w-8 shrink-0 [&_img]:object-contain">
+          <BookCover url={cover} identity={identity} title={title} large coverLoading="direct-with-proxy-fallback" />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="flex items-baseline gap-2">
+            <span className="truncate text-sm font-semibold">{title}</span>
+            {author && <span className="max-w-[35%] shrink-0 truncate text-xs opacity-75">{author}</span>}
+          </span>
+          {(platforms || keywords) && <span className="flex items-center gap-2 text-xs">
+            {platforms && <span className="max-w-[55%] shrink-0 truncate font-medium">{platforms}</span>}
+            {keywords && <span className="truncate opacity-75">{keywords}</span>}
+          </span>}
+        </span>
       </button>
     </div>
   );
@@ -369,7 +387,10 @@ export function BookDetail({ hiddenWorks, bookId, discovery, readBook, ownerKey,
 
   return (
     <div className="explore-detail">
-      <PinnedBookTitle title={title} heading={titleHeading} />
+      <PinnedBookSummary title={title} heading={titleHeading} cover={cover} identity={lookupId} author={author}
+        platforms={[...new Set([...platforms.values()].map(item => item.label))].join(' · ')
+          || (discovery?.aiOnly ? platformLabels[discovery.coverPlatform ?? 'general'] : '')}
+        tags={detailTags} />
       <section className="mypage-section explore-profile" aria-label="도서 기본정보">
         <div className="flex items-start gap-4 sm:gap-6">
           <div className="profile-art w-20 shrink-0 sm:w-28"><BookCover backdrop zoomable url={cover} identity={lookupId} title={title} large coverLoading="direct-with-proxy-fallback" /></div>
