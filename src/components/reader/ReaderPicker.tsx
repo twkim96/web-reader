@@ -102,7 +102,7 @@ export function ReaderPicker<T extends string>({ label, options, value, onSelect
           className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left break-words hover:bg-current/5 focus-visible:-outline-offset-2 disabled:opacity-45 aria-pressed:font-semibold"
           onClick={() => { setOpen(false); onSelect(item.value); }}>
           <span className="min-w-0" style={fontOptions ? { fontFamily: READER_FONT_FAMILIES[item.value], fontSize: '1rem' } : undefined}>{item.label}</span>
-          {item.value === current.value && <Check size={17} className="shrink-0 text-accent-500" aria-hidden="true" />}
+          {item.value === current.value && <Check size={17} className="shrink-0" aria-hidden="true" />}
         </button>)}
         {!visible.length && <p role="status" className="p-3 opacity-70">검색 결과가 없습니다.</p>}
       </div>

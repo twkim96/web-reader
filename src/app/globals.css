@@ -777,51 +777,6 @@ html[data-viewer-menu-style='glass'] :is(.app-menu-dock, .catalog-filters, .cata
   content: none;
 }
 
-/* Shade the shelf edges behind the floating glass menus. */
-.shelf-menu-edge-shade {
-  display: none;
-}
-
-html[data-viewer-menu-style='glass'] .shelf-menu-edge-shade {
-  display: block;
-  position: fixed;
-  right: 0;
-  left: 0;
-  z-index: 70;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.6s;
-}
-
-.shelf-menu-edge-shade[data-edge='top'] {
-  top: 0;
-  height: calc(env(safe-area-inset-top) + 136px);
-  background: linear-gradient(to bottom, rgb(0 0 0 / 50%), transparent);
-}
-
-.shelf-menu-edge-shade[data-edge='bottom'] {
-  bottom: 0;
-  height: calc(env(safe-area-inset-bottom) + 10rem);
-  background: linear-gradient(transparent, #09090d96);
-}
-
-html[data-viewer-menu-style='glass'] .shelf-menu-edge-shade[data-visible='true'] {
-  opacity: 1;
-}
-
-@media (width < 768px) {
-  .shelf-menu-edge-shade[data-edge='top'] {
-    height: calc(env(safe-area-inset-top) + 108px);
-    background: linear-gradient(to bottom, rgb(20 21 23 / 50%) 10%, rgb(20 21 23 / 35.7%) 60%, rgb(20 21 23 / 21.4%) 80%, transparent);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .shelf-menu-edge-shade {
-    transition: none !important;
-  }
-}
-
 /* Fade the frosted surface in behind compact-cover text, leaving the artwork visible. */
 .shelf-compact-glass-caption {
   isolation: isolate;

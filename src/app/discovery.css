@@ -1,5 +1,50 @@
 @reference "tailwindcss";
 
+/* Shade the shelf edges behind the floating glass menus. */
+.shelf-menu-edge-shade {
+  display: none;
+}
+
+html[data-viewer-menu-style='glass'] .shelf-menu-edge-shade {
+  display: block;
+  position: fixed;
+  right: 0;
+  left: 0;
+  z-index: 70;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.6s;
+}
+
+.shelf-menu-edge-shade[data-edge='top'] {
+  top: 0;
+  height: calc(env(safe-area-inset-top) + 136px);
+  background: linear-gradient(to bottom, rgb(0 0 0 / 50%), transparent);
+}
+
+.shelf-menu-edge-shade[data-edge='bottom'] {
+  bottom: 0;
+  height: calc(env(safe-area-inset-bottom) + 10rem);
+  background: linear-gradient(transparent, #09090d96);
+}
+
+html[data-viewer-menu-style='glass'] .shelf-menu-edge-shade[data-visible='true'] {
+  opacity: .4;
+}
+
+@media (width < 768px) {
+  .shelf-menu-edge-shade[data-edge='top'] {
+    height: calc(env(safe-area-inset-top) + 108px);
+    background: linear-gradient(to bottom, rgb(20 21 23 / 50%) 10%, rgb(20 21 23 / 35.7%) 60%, rgb(20 21 23 / 21.4%) 80%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shelf-menu-edge-shade {
+    transition: none !important;
+  }
+}
+
 /* Shared reader and discovery selections. */
 .reader-choice { opacity: .72; }
 .reader-choice:is(:hover, [aria-selected="true"], [aria-pressed="true"]) { opacity: 1; }
@@ -65,10 +110,14 @@ html[data-viewer-menu-style="glass"] .period-picker [aria-pressed="true"] {
 .app-picker-surface {
   color: var(--app-menu-ink, var(--viewer-theme-text));
 }
-.app-picker-surface :is([role='option'][data-active='true'], [aria-pressed='true']) {
-  background-color: color-mix(in srgb, var(--color-accent-500) 20%, transparent);
+.app-picker-surface [role='option'][data-active='true'] {
+  background-color: color-mix(in srgb, currentColor 9%, transparent);
 }
-.catalog-filter-options [aria-selected='true'] svg { color: var(--color-accent-500); }
+/* The menu already blurs its backdrop. Keep the selected row translucent. */
+.app-picker-surface :is([aria-selected='true'], [aria-pressed='true']) {
+  background-color: color-mix(in srgb, currentColor 15%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 12%, transparent);
+}
 .catalog-search[data-compact]:has(.catalog-filter-options) {
   & .catalog-suggestions { display: none; }
   & .catalog-filter-stack { --filter-space: max(7rem, calc(var(--visible-height, 100dvh) - 8.5rem - env(safe-area-inset-bottom))); }
