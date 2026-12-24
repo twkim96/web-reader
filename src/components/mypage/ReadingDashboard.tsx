@@ -21,6 +21,7 @@ import { readingRollupWeekForDay, type ReadingRollupActivity } from '../../lib/r
 type Props = {
   ownerKey: OwnerKey;
   active?: boolean;
+  showTimeHeading?: boolean;
   onRefresh?: () => void;
   records?: (tab: 'calendar' | 'read' | 'wishlist' | 'reviews' | 'hidden' | 'sharing') => void;
   onOpenStatistics: () => void;
@@ -72,7 +73,7 @@ function WeeklyReading({ today, totals }: { today: number; totals?: ReadonlyMap<
   </section>;
 }
 
-export function ReadingDashboard({ ownerKey, active = true, onRefresh, records, onOpenStatistics, onOpenAnnotations }: Props) {
+export function ReadingDashboard({ ownerKey, active = true, showTimeHeading, onRefresh, records, onOpenStatistics, onOpenAnnotations }: Props) {
   const displayBookTitle = useBookTitleDisplay();
   const today = useLocalReadingDate();
   const [month, setMonth] = useState(() => {
@@ -204,8 +205,9 @@ export function ReadingDashboard({ ownerKey, active = true, onRefresh, records, 
 
   return (
     <div className="flex flex-col gap-[var(--explore-section-gap,1.5rem)] sm:gap-[var(--explore-section-gap,2rem)]">
-      <section aria-label="독서 시간 요약" className="summary-panel">
-        <dl className="grid grid-cols-3 gap-3 sm:gap-6">
+      <section aria-label="독서 시간 요약">
+        {showTimeHeading && <h2 className="explore-subheading mb-[var(--explore-heading-gap)]">독서 시간</h2>}
+        <dl className="summary-panel grid grid-cols-3 gap-3 sm:gap-6">
           {['오늘', '이번 달', currentData?.recentOnly ? '확인된 기록' : '전체'].map((label, index) => (
             <div key={label} className="min-w-0">
               <dt className="text-xs opacity-60 sm:text-sm">{label}</dt>

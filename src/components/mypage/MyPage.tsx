@@ -999,6 +999,7 @@ export function MyPage(props: Props) {
                 ? <p role="alert" className="text-sm opacity-65">도서 정보를 불러오지 못했습니다. <button type="button" onClick={retryCatalog} className="text-accent-500">다시 시도</button></p>
                 : renderRecommendationList(undefined)))}
             {!showRecommendationList && <ReadingDashboard
+              showTimeHeading={showOverview}
               ownerKey={ownerKey}
               active={!bookId}
               onRefresh={props.canRefresh && !bookId ? props.onRefresh : undefined}
